@@ -1,0 +1,170 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type PressableProps,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import * as Haptics from 'expo-haptics';
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { spring, useTheme, verdictLabel, type Verdict } from '@/theme';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Pressable that shrinks on touch and springs back, with a light haptic tap. */
+export function PressScale({
+  style,
+  children,
+  onPress,
+  haptic = true,
+  ...rest
+}: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; haptic?: boolean; children?: ReactNode }) {
+  const scale = useSharedValue(1);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <AnimatedPressable
+      {...rest}
+      onPressIn={() => scale.set(withSpring(0.95, spring))}
+      onPressOut={() => scale.set(withSpring(1, spring))}
+      onPress={(e) => {
+        if (haptic) Haptics.selectionAsync().catch(() => {});
+        onPress?.(e);
+      }}
+      style={[style, anim]}
+    >
+      {children}
+    </AnimatedPressable>
+  );
+}
+
+/** Runs a quick overshoot "pop" every time `trigger` changes. */
+export function usePop(trigger: unknown) {
+  const s = useSharedValue(1);
+  useEffect(() => {
+    s.set(withSequence(withTiming(0.9, { duration: 90 }), withSpring(1, { damping: 8, stiffness: 260 })));
+  }, [trigger, s]);
+  return useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+}
+
+/** Staggered rise-in for lists and cards. */
+export function Rise({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Animated.View entering={FadeInDown.delay(60 + index * 80).springify().damping(18)} style={style}>
+      {children}
+    </Animated.View>
+  );
+}
+
+export function Avatar({ initials, color, size = 38 }: { initials: string; color: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: size * 0.37 }}>{initials}</Text>
+    </View>
+  );
+}
+
+export function VerdictPill({ verdict }: { verdict: Verdict }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.verdictBg[verdict] }}>
+      <Text style={{ fontSize: 12, fontWeight: '600', color: colors.verdictFg[verdict] }}>{verdictLabel[verdict]}</Text>
+    </View>
+  );
+}
+
+/** iOS-style segmented control with a sliding thumb. */
+export function Segmented({ options, value, onChange }: { options: string[]; value: number; onChange: (i: number) => void }) {
+  const { colors } = useTheme();
+  const [width, setWidth] = useState(0);
+  const x = useSharedValue(0);
+  const seg = width > 0 ? (width - 4) / options.length : 0;
+  useEffect(() => {
+    x.set(withSpring(value * seg, { damping: 20, stiffness: 240 }));
+  }, [value, seg, x]);
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  return (
+    <View
+      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+      style={{ flexDirection: 'row', backgroundColor: colors.fill, borderRadius: 9, padding: 2 }}
+      accessibilityRole="tablist"
+    >
+      {seg > 0 && (
+        <Animated.View
+          style={[
+            { position: 'absolute', top: 2, bottom: 2, left: 2, width: seg, borderRadius: 7, backgroundColor: colors.thumb },
+            styles.thumbShadow,
+            thumb,
+          ]}
+        />
+      )}
+      {options.map((o, i) => (
+        <Pressable
+          key={o}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            onChange(i);
+          }}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: i === value }}
+          style={{ flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: i === value ? '600' : '500', color: colors.text }}>{o}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <PressScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={{ minHeight: 34, paddingHorizontal: 16, borderRadius: 17, justifyContent: 'center', backgroundColor: active ? colors.chip : colors.card }}
+    >
+      <Text style={{ fontSize: 14, fontWeight: '600', color: active ? colors.onChip : colors.text }}>{label}</Text>
+    </PressScale>
+  );
+}
+
+export function SectionLabel({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16, paddingBottom: 8 }}>{children.toUpperCase()}</Text>;
+}
+
+export function LargeTitle({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
+  const { colors } = useTheme();
+  return <Text style={[{ fontSize: 34, fontWeight: '800', letterSpacing: -0.6, color: colors.text, paddingHorizontal: 4 }, style]}>{children}</Text>;
+}
+
+export function Separator() {
+  const { colors } = useTheme();
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.sep, marginLeft: 16 }} />;
+}
+
+/** Colored block that stands in for a poster, cover or photo until real images load. */
+export function MediaBlock({ color, width, height, radius = 8, label }: { color: string; width?: number | `${number}%`; height: number; radius?: number; label?: string }) {
+  return (
+    <View style={{ width, height, borderRadius: radius, backgroundColor: color, justifyContent: 'flex-end', padding: label ? 10 : 0 }}>
+      {label ? <Text style={{ fontSize: 11, fontWeight: '500', color: 'rgba(255,255,255,0.9)' }}>{label}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  thumbShadow: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+});

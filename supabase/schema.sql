@@ -1,0 +1,177 @@
+-- Nextflix database schema (Supabase / Postgres).
+-- Run in the Supabase SQL editor, or save as a migration under supabase/migrations.
+
+create extension if not exists pg_trgm;
+
+-- Profiles ------------------------------------------------------------------
+create table public.profiles (
+  id uuid primary key references auth.users on delete cascade,
+  handle text unique not null check (handle ~ '^[a-z0-9_]{3,24}$'),
+  display_name text not null,
+  avatar_url text,
+  city text,
+  is_public boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- Friendships: one row per pair, user_a < user_b. Pending until accepted.
+create type friendship_status as enum ('pending', 'accepted');
+create table public.friendships (
+  user_a uuid not null references public.profiles on delete cascade,
+  user_b uuid not null references public.profiles on delete cascade,
+  requested_by uuid not null references public.profiles on delete cascade,
+  status friendship_status not null default 'pending',
+  created_at timestamptz not null default now(),
+  primary key (user_a, user_b),
+  check (user_a < user_b)
+);
+
+create or replace function public.are_friends(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from friendships
+    where user_a = least(a, b) and user_b = greatest(a, b) and status = 'accepted'
+  );
+$$;
+
+-- Items: one row per movie, show, book, game or place, cached from its source API.
+create type item_category as enum ('movie', 'tv', 'book', 'game', 'place', 'experience');
+create table public.items (
+  id uuid primary key default gen_random_uuid(),
+  category item_category not null,
+  source text not null,          -- tmdb | google_books | igdb | google_places | custom
+  external_id text not null,
+  title text not null,
+  subtitle text,                 -- year, author, city
+  image_url text,
+  backdrop_url text,
+  trailer_key text,              -- YouTube key from TMDB videos
+  meta jsonb not null default '{}',
+  updated_at timestamptz not null default now(),
+  unique (source, external_id)
+);
+create index items_title_trgm on public.items using gin (title gin_trgm_ops);
+
+-- Check-ins: "just watched / read / played / visited".
+create type verdict as enum ('loved', 'liked', 'timepass', 'skip');
+create type visibility as enum ('friends', 'public');
+create table public.checkins (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles on delete cascade,
+  item_id uuid not null references public.items on delete cascade,
+  verdict verdict not null,
+  note text check (char_length(note) <= 500),
+  visibility visibility not null default 'friends',
+  source text not null default 'manual', -- manual | netflix_import | trakt | android_now_playing
+  created_at timestamptz not null default now()
+);
+create index checkins_user_created on public.checkins (user_id, created_at desc);
+create index checkins_item on public.checkins (item_id);
+
+-- Direct picks sent to one friend.
+create table public.recommendations (
+  id uuid primary key default gen_random_uuid(),
+  from_user uuid not null references public.profiles on delete cascade,
+  to_user uuid not null references public.profiles on delete cascade,
+  item_id uuid not null references public.items on delete cascade,
+  message text,
+  created_at timestamptz not null default now()
+);
+
+-- Watch, Read, Play and Visit lists.
+create type list_kind as enum ('watch', 'read', 'play', 'visit');
+create table public.list_items (
+  user_id uuid not null references public.profiles on delete cascade,
+  item_id uuid not null references public.items on delete cascade,
+  kind list_kind not null,
+  recommended_by uuid references public.profiles on delete set null,
+  done_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (user_id, item_id)
+);
+
+-- Top 10 per category.
+create table public.top_ten (
+  user_id uuid not null references public.profiles on delete cascade,
+  category item_category not null,
+  rank smallint not null check (rank between 1 and 10),
+  item_id uuid not null references public.items on delete cascade,
+  primary key (user_id, category, rank),
+  unique (user_id, category, item_id)
+);
+
+-- Prompts created by watch sync: "You finished X. How was it?"
+create table public.watch_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles on delete cascade,
+  item_id uuid not null references public.items on delete cascade,
+  provider text not null,        -- netflix | prime | trakt | other
+  finished_at timestamptz not null,
+  answered_checkin uuid references public.checkins on delete set null,
+  unique (user_id, item_id, provider, finished_at)
+);
+
+-- Row level security ------------------------------------------------------
+alter table public.profiles enable row level security;
+alter table public.friendships enable row level security;
+alter table public.items enable row level security;
+alter table public.checkins enable row level security;
+alter table public.recommendations enable row level security;
+alter table public.list_items enable row level security;
+alter table public.top_ten enable row level security;
+alter table public.watch_events enable row level security;
+
+create policy "profiles readable by signed-in users" on public.profiles for select to authenticated using (true);
+create policy "own profile insert" on public.profiles for insert to authenticated with check (id = auth.uid());
+create policy "own profile update" on public.profiles for update to authenticated using (id = auth.uid());
+
+create policy "see own friendships" on public.friendships for select to authenticated using (auth.uid() in (user_a, user_b));
+create policy "send request" on public.friendships for insert to authenticated with check (requested_by = auth.uid() and auth.uid() in (user_a, user_b) and status = 'pending');
+create policy "accept request" on public.friendships for update to authenticated using (auth.uid() in (user_a, user_b) and requested_by <> auth.uid());
+create policy "remove friendship" on public.friendships for delete to authenticated using (auth.uid() in (user_a, user_b));
+
+create policy "items readable" on public.items for select to authenticated using (true);
+-- Items are written by the edge function that calls the media APIs (service role), so no insert policy.
+
+create policy "checkins visible" on public.checkins for select to authenticated using (
+  user_id = auth.uid()
+  or are_friends(auth.uid(), user_id)
+  or (visibility = 'public' and exists (select 1 from profiles p where p.id = user_id and p.is_public))
+);
+create policy "own checkins write" on public.checkins for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create policy "recs between friends" on public.recommendations for select to authenticated using (auth.uid() in (from_user, to_user));
+create policy "send rec to friend" on public.recommendations for insert to authenticated with check (from_user = auth.uid() and are_friends(from_user, to_user));
+
+create policy "own lists" on public.list_items for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create policy "top ten visible" on public.top_ten for select to authenticated using (
+  user_id = auth.uid()
+  or are_friends(auth.uid(), user_id)
+  or exists (select 1 from profiles p where p.id = user_id and p.is_public)
+);
+create policy "own top ten write" on public.top_ten for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create policy "own watch events" on public.watch_events for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Feed: friends' check-ins plus your own, newest first.
+create or replace view public.feed with (security_invoker = true) as
+  select c.*, p.display_name, p.avatar_url, i.title, i.category, i.image_url, i.backdrop_url
+  from checkins c
+  join profiles p on p.id = c.user_id
+  join items i on i.id = c.item_id;
+
+-- Taste match: share of items you both rated where your verdicts sit within one step.
+create or replace function public.taste_match(other uuid, cat item_category)
+returns integer language sql stable security invoker set search_path = public as $$
+  with mine as (
+    select distinct on (item_id) item_id, array_position(enum_range(null::verdict), verdict) v
+    from checkins where user_id = auth.uid() order by item_id, created_at desc
+  ), theirs as (
+    select distinct on (item_id) item_id, array_position(enum_range(null::verdict), verdict) v
+    from checkins where user_id = other order by item_id, created_at desc
+  )
+  select coalesce(round(100.0 * avg(case when abs(m.v - t.v) <= 1 then 1 else 0 end))::int, 0)
+  from mine m join theirs t using (item_id) join items i on i.id = m.item_id
+  where i.category = cat;
+$$;
