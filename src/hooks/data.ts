@@ -1,0 +1,90 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { repo } from '@/lib/repo';
+import type { Category, CheckInInput, Item, ListKind, WatchEventInput } from '@/lib/types';
+
+export function useDebounced<T>(value: T, ms = 300): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+export const useFeed = () => useQuery({ queryKey: ['feed'], queryFn: () => repo.feed() });
+export const useActivity = () => useQuery({ queryKey: ['activity'], queryFn: () => repo.activity() });
+export const useWatchPrompts = () => useQuery({ queryKey: ['prompts'], queryFn: () => repo.watchPrompts() });
+export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => repo.friends() });
+export const useLists = (kind: ListKind) => useQuery({ queryKey: ['lists', kind], queryFn: () => repo.lists(kind) });
+export const useSavedIds = () => useQuery({ queryKey: ['saved'], queryFn: () => repo.savedIds() });
+export const useItemDetails = (id: string) => useQuery({ queryKey: ['item', id], queryFn: () => repo.itemDetails(id) });
+export const useProfileView = (id: string) => useQuery({ queryKey: ['profile', id], queryFn: () => repo.profileView(id) });
+export const useTopTen = (id: string, c: Category) => useQuery({ queryKey: ['top10', id, c], queryFn: () => repo.topTen(id, c) });
+export const useTasteMatch = (id: string, c: Category, enabled: boolean) =>
+  useQuery({ queryKey: ['taste', id, c], queryFn: () => repo.tasteMatch(id, c), enabled });
+
+export function usePeopleSearch(q: string) {
+  const d = useDebounced(q.trim());
+  return useQuery({ queryKey: ['people', d], queryFn: () => repo.searchPeople(d), enabled: d.length >= 2 });
+}
+
+export function useMediaSearch(q: string, categories?: Category[]) {
+  const d = useDebounced(q.trim(), 400);
+  return useQuery({ queryKey: ['media', d, categories ?? 'all'], queryFn: () => repo.searchMedia(d, categories), enabled: d.length >= 2 });
+}
+
+function useInvalidate() {
+  const qc = useQueryClient();
+  return (...keys: string[]) => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+}
+
+export function useToggleSave() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: async (a: { item: Item; saved: boolean; recommendedBy?: string }) =>
+      a.saved ? repo.unsaveItem(a.item.id) : repo.saveItem(a.item, a.recommendedBy),
+    onSuccess: () => inv('saved', 'lists'),
+  });
+}
+
+export function useSetDone() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (a: { id: string; done: boolean }) => repo.setDone(a.id, a.done), onSuccess: () => inv('lists') });
+}
+
+export function usePostCheckIn() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (i: CheckInInput) => repo.postCheckIn(i),
+    onSuccess: () => inv('feed', 'activity', 'prompts', 'item', 'profile'),
+  });
+}
+
+export function useDismissPrompt() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => repo.dismissPrompt(id), onSuccess: () => inv('prompts') });
+}
+
+export function useImportHistory() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (e: WatchEventInput[]) => repo.importWatchHistory(e), onSuccess: () => inv('prompts') });
+}
+
+export function useFriendActions() {
+  const inv = useInvalidate();
+  const done = () => inv('people', 'friends', 'profile', 'activity', 'feed');
+  return {
+    request: useMutation({ mutationFn: (id: string) => repo.sendRequest(id), onSuccess: done }),
+    accept: useMutation({ mutationFn: (id: string) => repo.acceptRequest(id), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => repo.removeFriend(id), onSuccess: done }),
+  };
+}
+
+export function useSetTopTen() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (a: { category: Category; items: Item[] }) => repo.setTopTen(a.category, a.items),
+    onSuccess: () => inv('top10', 'taste'),
+  });
+}

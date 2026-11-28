@@ -1,0 +1,240 @@
+/// <reference lib="deno.ns" />
+// Edge Function: search and details for movies, TV, books, games and places.
+// Deploy: supabase functions deploy media
+// Secrets: TMDB_READ_TOKEN (required), GOOGLE_BOOKS_KEY, GOOGLE_PLACES_KEY, TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET (optional)
+// A provider without its key is skipped, so search still works with just TMDB.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+// deno-lint-ignore no-explicit-any
+type Admin = ReturnType<typeof createClient<any>>;
+type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience';
+type Row = {
+  category: Category;
+  source: string;
+  external_id: string;
+  title: string;
+  subtitle?: string | null;
+  image_url?: string | null;
+  backdrop_url?: string | null;
+  trailer_key?: string | null;
+};
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+const env = (k: string) => Deno.env.get(k) ?? '';
+const TMDB = 'https://api.themoviedb.org/3';
+const tmdbHeaders = () => ({ Authorization: `Bearer ${env('TMDB_READ_TOKEN')}`, Accept: 'application/json' });
+
+async function getJson(url: string, init?: RequestInit) {
+  const r = await fetch(url, init);
+  if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
+  return r.json();
+}
+
+// Providers -----------------------------------------------------------------
+
+async function searchTmdb(q: string, want: Category[]): Promise<Row[]> {
+  if (!env('TMDB_READ_TOKEN')) return [];
+  const data = await getJson(`${TMDB}/search/multi?query=${encodeURIComponent(q)}&include_adult=false`, { headers: tmdbHeaders() });
+  return (data.results ?? [])
+    .filter((r: any) => (r.media_type === 'movie' || r.media_type === 'tv') && want.includes(r.media_type))
+    .slice(0, 10)
+    .map((r: any): Row => {
+      const date: string = r.release_date ?? r.first_air_date ?? '';
+      return {
+        category: r.media_type,
+        source: 'tmdb',
+        external_id: `${r.media_type}:${r.id}`,
+        title: r.title ?? r.name,
+        subtitle: date ? date.slice(0, 4) : null,
+        image_url: r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : null,
+        backdrop_url: r.backdrop_path ? `https://image.tmdb.org/t/p/w780${r.backdrop_path}` : null,
+      };
+    });
+}
+
+async function searchBooks(q: string): Promise<Row[]> {
+  const key = env('GOOGLE_BOOKS_KEY');
+  const data = await getJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=10&printType=books${key ? `&key=${key}` : ''}`);
+  return (data.items ?? []).map((v: any): Row => {
+    const i = v.volumeInfo ?? {};
+    const cover: string | undefined = i.imageLinks?.thumbnail ?? i.imageLinks?.smallThumbnail;
+    return {
+      category: 'book',
+      source: 'google_books',
+      external_id: v.id,
+      title: i.title ?? 'Untitled',
+      subtitle: [(i.authors ?? []).join(', '), (i.publishedDate ?? '').slice(0, 4)].filter(Boolean).join(' · ') || null,
+      image_url: cover ? cover.replace('http://', 'https://') : null,
+    };
+  });
+}
+
+async function searchPlaces(q: string): Promise<Row[]> {
+  const key = env('GOOGLE_PLACES_KEY');
+  if (!key) return [];
+  const data = await getJson('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress' },
+    body: JSON.stringify({ textQuery: q, pageSize: 10 }),
+  });
+  return (data.places ?? []).map((p: any): Row => ({
+    category: 'place',
+    source: 'google_places',
+    external_id: p.id,
+    title: p.displayName?.text ?? 'Place',
+    subtitle: p.formattedAddress ?? null,
+  }));
+}
+
+let twitch: { token: string; exp: number } | null = null;
+async function twitchToken(): Promise<string> {
+  if (twitch && twitch.exp > Date.now() + 60_000) return twitch.token;
+  const r = await getJson(`https://id.twitch.tv/oauth2/token?client_id=${env('TWITCH_CLIENT_ID')}&client_secret=${env('TWITCH_CLIENT_SECRET')}&grant_type=client_credentials`, { method: 'POST' });
+  twitch = { token: r.access_token, exp: Date.now() + r.expires_in * 1000 };
+  return twitch.token;
+}
+
+async function searchGames(q: string): Promise<Row[]> {
+  if (!env('TWITCH_CLIENT_ID') || !env('TWITCH_CLIENT_SECRET')) return [];
+  const safe = q.replace(/["\;]/g, ' ');
+  const data = await getJson('https://api.igdb.com/v4/games', {
+    method: 'POST',
+    headers: { 'Client-ID': env('TWITCH_CLIENT_ID'), Authorization: `Bearer ${await twitchToken()}` },
+    body: `search "${safe}"; fields name,first_release_date,cover.image_id,artworks.image_id; limit 10;`,
+  });
+  return data.map((g: any): Row => ({
+    category: 'game',
+    source: 'igdb',
+    external_id: String(g.id),
+    title: g.name,
+    subtitle: g.first_release_date ? String(new Date(g.first_release_date * 1000).getUTCFullYear()) : null,
+    image_url: g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
+    backdrop_url: g.artworks?.[0]?.image_id ? `https://images.igdb.com/igdb/image/upload/t_1080p/${g.artworks[0].image_id}.jpg` : null,
+  }));
+}
+
+// Handlers ------------------------------------------------------------------
+
+async function search(admin: Admin, q: string, categories?: Category[]) {
+  const want: Category[] = categories?.length ? categories : ['movie', 'tv', 'book', 'game', 'place'];
+  const jobs: Promise<Row[]>[] = [];
+  if (want.includes('movie') || want.includes('tv')) jobs.push(searchTmdb(q, want));
+  if (want.includes('book')) jobs.push(searchBooks(q));
+  if (want.includes('game')) jobs.push(searchGames(q));
+  if (want.includes('place') || want.includes('experience')) jobs.push(searchPlaces(q));
+
+  // One failing provider must not break the rest.
+  const settled = await Promise.allSettled(jobs);
+  const seen = new Set<string>();
+  const rows: Row[] = [];
+  for (const s of settled) {
+    if (s.status === 'rejected') {
+      console.error(String(s.reason));
+      continue;
+    }
+    for (const r of s.value) {
+      const k = `${r.source}:${r.external_id}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        // Drop null fields so a later search never wipes data a details call filled in.
+        rows.push(Object.fromEntries(Object.entries(r).filter(([, v]) => v != null)) as Row);
+      }
+    }
+  }
+  if (rows.length === 0) return [];
+  const { data, error } = await admin.from('items').upsert(rows, { onConflict: 'source,external_id' }).select('*');
+  if (error) throw new Error(error.message);
+  // Keep provider order: TMDB, books, games, places.
+  const order = new Map(rows.map((r, i) => [`${r.source}:${r.external_id}`, i]));
+  return (data ?? []).sort((a: any, b: any) => (order.get(`${a.source}:${a.external_id}`) ?? 0) - (order.get(`${b.source}:${b.external_id}`) ?? 0));
+}
+
+async function details(admin: Admin, itemId: string, country: string) {
+  const { data: item, error } = await admin.from('items').select('*').eq('id', itemId).single();
+  if (error || !item) throw new Error('Item not found');
+  const patch: Record<string, unknown> = {};
+  let providers: { name: string; type: 'flatrate' | 'rent' | 'buy'; logoUrl?: string; link?: string }[] = [];
+
+  if (item.source === 'tmdb' && env('TMDB_READ_TOKEN')) {
+    const [kind, id] = String(item.external_id).split(':');
+    const [videos, prov] = await Promise.allSettled([
+      getJson(`${TMDB}/${kind}/${id}/videos`, { headers: tmdbHeaders() }),
+      getJson(`${TMDB}/${kind}/${id}/watch/providers`, { headers: tmdbHeaders() }),
+    ]);
+    if (videos.status === 'fulfilled') {
+      const yt = (videos.value.results ?? []).filter((v: any) => v.site === 'YouTube');
+      const best = yt.find((v: any) => v.type === 'Trailer' && v.official) ?? yt.find((v: any) => v.type === 'Trailer') ?? yt[0];
+      if (best?.key) patch.trailer_key = best.key;
+    }
+    if (prov.status === 'fulfilled') {
+      const region = prov.value.results?.[country] ?? {};
+      const link: string | undefined = region.link;
+      for (const type of ['flatrate', 'rent', 'buy'] as const) {
+        for (const p of region[type] ?? []) {
+          if (!providers.some((x) => x.name === p.provider_name)) {
+            providers.push({ name: p.provider_name, type, logoUrl: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : undefined, link });
+          }
+        }
+      }
+    }
+  }
+
+  if (item.source === 'google_places' && env('GOOGLE_PLACES_KEY') && !item.image_url) {
+    try {
+      const key = env('GOOGLE_PLACES_KEY');
+      const place = await getJson(`https://places.googleapis.com/v1/places/${item.external_id}`, { headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'photos' } });
+      const name: string | undefined = place.photos?.[0]?.name;
+      if (name) {
+        // skipHttpRedirect returns a plain image URL, so the API key never reaches the app.
+        const media = await getJson(`https://places.googleapis.com/v1/${name}/media?maxHeightPx=900&skipHttpRedirect=true`, { headers: { 'X-Goog-Api-Key': key } });
+        if (media.photoUri) {
+          patch.image_url = media.photoUri;
+          patch.backdrop_url = media.photoUri;
+        }
+      }
+    } catch (e) {
+      console.error(String(e));
+    }
+  }
+
+  let out = item;
+  if (Object.keys(patch).length) {
+    const { data } = await admin.from('items').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', itemId).select('*').single();
+    if (data) out = data;
+  }
+  return { item: out, providers };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  try {
+    const auth = req.headers.get('Authorization') ?? '';
+    const url = env('SUPABASE_URL');
+    const asUser = createClient(url, env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } } });
+    const { data: u } = await asUser.auth.getUser();
+    if (!u.user) return json({ error: 'Sign in required' }, 401);
+
+    const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'));
+    const body = await req.json();
+    if (body.action === 'search') {
+      const q = String(body.q ?? '').trim().slice(0, 100);
+      if (q.length < 2) return json({ items: [] });
+      return json({ items: await search(admin, q, body.categories) });
+    }
+    if (body.action === 'details') {
+      const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
+      return json(await details(admin, String(body.itemId), country));
+    }
+    return json({ error: 'Unknown action' }, 400);
+  } catch (e) {
+    console.error(String(e));
+    return json({ error: 'Something went wrong' }, 500);
+  }
+});

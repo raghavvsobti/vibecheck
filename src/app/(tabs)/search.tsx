@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
-import { Link } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Link } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
-import { Avatar, Chip, LargeTitle, MediaBlock, PressScale, Rise, SectionLabel } from '@/components/ui';
-import { friends, items, type Category } from '@/data/mock';
-import { useSaved } from '@/state/saved';
+import { Avatar, Chip, EmptyState, LargeTitle, PressScale, Rise, SectionLabel } from '@/components/ui';
+import { useFriendActions, useFriends, useMediaSearch, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
+import { avatarColor, initials } from '@/lib/format';
+import { categoryLabel, type Category, type Person } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 const SCOPES: [string, Category[] | 'people' | null][] = [
@@ -19,19 +21,23 @@ const SCOPES: [string, Category[] | 'people' | null][] = [
 
 export default function Search() {
   const { colors } = useTheme();
-  const { saved, toggleSaved } = useSaved();
-  const [q, setQ] = useState('Ram');
+  const [q, setQ] = useState('');
   const [scope, setScope] = useState(0);
-  const [requested, setRequested] = useState(new Set<string>());
   const s = SCOPES[scope][1];
-  const needle = q.trim().toLowerCase();
+  const wantsPeople = s === null || s === 'people';
+  const wantsMedia = s !== 'people';
+  const mediaScope = Array.isArray(s) ? s : undefined;
 
-  // TODO: replace with search_everything() RPC plus TMDB, Google Books, IGDB and Places lookups.
-  const people = useMemo(() => (s === null || s === 'people' ? friends.filter((f) => f.name.toLowerCase().includes(needle)) : []), [s, needle]);
-  const found = useMemo(
-    () => (s === 'people' ? [] : items.filter((i) => i.title.toLowerCase().includes(needle) && (s === null || s.includes(i.category)))),
-    [s, needle],
-  );
+  const people = usePeopleSearch(wantsPeople ? q : '');
+  const media = useMediaSearch(wantsMedia ? q : '', mediaScope);
+  const friends = useFriends();
+  const { data: savedMap } = useSavedIds();
+  const toggle = useToggleSave();
+  const { request } = useFriendActions();
+  const searching = q.trim().length >= 2;
+  const loading = searching && (people.isFetching || media.isFetching);
+  const peopleRows = wantsPeople && searching ? (people.data ?? []) : [];
+  const mediaRows = wantsMedia && searching ? (media.data ?? []) : [];
 
   return (
     <Screen gap={14}>
@@ -44,10 +50,13 @@ export default function Search() {
           placeholder="Friends, movies, books, places"
           placeholderTextColor={colors.muted}
           accessibilityLabel="Search"
+          autoCapitalize="none"
+          autoCorrect={false}
           style={{ flex: 1, fontSize: 17, color: colors.text }}
           selectionColor={colors.accent}
           returnKeyType="search"
         />
+        {loading ? <ActivityIndicator size="small" color={colors.muted} /> : null}
       </Rise>
       <Rise index={2}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -55,22 +64,65 @@ export default function Search() {
         </ScrollView>
       </Rise>
 
-      {people.length > 0 && (
+      {!searching ? (
+        <Rise index={3}>
+          <SectionLabel>Your friends</SectionLabel>
+          {(friends.data?.length ?? 0) === 0 ? (
+            <EmptyState title="Find your people" body="Search a name or handle to add friends. Search a title to save it or check in." />
+          ) : (
+            <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
+              {friends.data!.map((f) => (
+                <Link key={f.id} href={`/friend/${f.id}`} asChild>
+                  <PressScale haptic={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
+                    <Avatar initials={initials(f.displayName)} color={avatarColor(f.id)} size={44} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{f.displayName}</Text>
+                      <Text style={{ fontSize: 13, color: colors.muted }}>{`@${f.handle}`}</Text>
+                    </View>
+                  </PressScale>
+                </Link>
+              ))}
+            </View>
+          )}
+        </Rise>
+      ) : null}
+
+      {peopleRows.length > 0 && (
         <Rise index={3}>
           <SectionLabel>People</SectionLabel>
           <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
-            {people.map((f) => {
-              const on = requested.has(f.id);
+            {peopleRows.map((f) => (
+              <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
+                <Avatar initials={initials(f.displayName)} color={avatarColor(f.id)} size={44} />
+                <Link href={`/friend/${f.id}`} asChild>
+                  <PressScale haptic={false} style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{f.displayName}</Text>
+                    <Text style={{ fontSize: 13, color: colors.muted }}>{`@${f.handle} · ${f.isPublic ? 'Public' : 'Private'}`}</Text>
+                  </PressScale>
+                </Link>
+                <PersonAction person={f} onAdd={() => request.mutate(f.id)} />
+              </View>
+            ))}
+          </View>
+        </Rise>
+      )}
+
+      {mediaRows.length > 0 && (
+        <Rise index={4}>
+          <SectionLabel>Titles and places</SectionLabel>
+          <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
+            {mediaRows.map((it) => {
+              const on = !!savedMap?.[it.id];
               return (
-                <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
-                  <Avatar initials={f.initials} color={f.color} size={44} />
-                  <Link href={`/friend/${f.id}`} asChild>
+                <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
+                  <Poster item={it} width={40} height={56} radius={6} />
+                  <Link href={`/item/${it.id}`} asChild>
                     <PressScale haptic={false} style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{f.name}</Text>
-                      <Text style={{ fontSize: 13, color: colors.muted }}>{f.handle} · {f.isPublic ? 'Public' : 'Private'}</Text>
+                      <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{it.title}</Text>
+                      <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{[categoryLabel[it.category], it.subtitle].filter(Boolean).join(' · ')}</Text>
                     </PressScale>
                   </Link>
-                  <ActionButton on={on} idle="Add" done="Requested" onPress={() => setRequested((r) => toggleIn(r, f.id))} />
+                  <ActionButton on={on} idle="Save" done="Saved" onPress={() => toggle.mutate({ item: it, saved: on })} />
                 </View>
               );
             })}
@@ -78,38 +130,18 @@ export default function Search() {
         </Rise>
       )}
 
-      {found.length > 0 && (
-        <Rise index={4}>
-          <SectionLabel>Titles and places</SectionLabel>
-          <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
-            {found.map((it) => (
-              <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
-                <MediaBlock color={it.color} width={40} height={56} radius={6} />
-                <Link href={`/item/${it.id}`} asChild>
-                  <PressScale haptic={false} style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{it.title}</Text>
-                    <Text style={{ fontSize: 13, color: colors.muted }}>{it.meta}</Text>
-                  </PressScale>
-                </Link>
-                <ActionButton on={saved.has(it.id)} idle="Save" done="Saved" onPress={() => toggleSaved(it.id)} />
-              </View>
-            ))}
-          </View>
-        </Rise>
-      )}
-
-      {people.length === 0 && found.length === 0 && (
-        <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 15, marginTop: 40 }}>{`No results for "${q}"`}</Text>
-      )}
+      {searching && !loading && peopleRows.length === 0 && mediaRows.length === 0 ? (
+        <EmptyState title={`No results for "${q.trim()}"`} body="Check the spelling or try another scope." />
+      ) : null}
     </Screen>
   );
 }
 
-function toggleIn(set: Set<string>, id: string) {
-  const next = new Set(set);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  return next;
+function PersonAction({ person, onAdd }: { person: Person; onAdd: () => void }) {
+  const { colors } = useTheme();
+  if (person.relation === 'friend') return <Text style={{ fontSize: 14, color: colors.muted }}>Friends</Text>;
+  if (person.relation === 'requested') return <ActionButton on idle="Add" done="Requested" onPress={() => {}} />;
+  return <ActionButton on={false} idle={person.relation === 'incoming' ? 'Accept' : 'Add'} done="" onPress={onAdd} />;
 }
 
 function ActionButton({ on, idle, done, onPress }: { on: boolean; idle: string; done: string; onPress: () => void }) {

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { BlurView } from 'expo-blur';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useActivity, useWatchPrompts } from '@/hooks/data';
 import { useTheme } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -14,6 +15,7 @@ const icon = (on: IconName, off: IconName) =>
 
 export default function TabsLayout() {
   const { colors, isDark } = useTheme();
+  const badge = (useWatchPrompts().data?.length ?? 0) + (useActivity().data?.filter((e) => e.type === 'request').length ?? 0);
   return (
     <Tabs
       screenOptions={{
@@ -37,7 +39,7 @@ export default function TabsLayout() {
           },
         }}
       />
-      <Tabs.Screen name="activity" options={{ title: 'Activity', tabBarIcon: icon('notifications', 'notifications-outline'), tabBarBadge: 3 }} />
+      <Tabs.Screen name="activity" options={{ title: 'Activity', tabBarIcon: icon('notifications', 'notifications-outline'), tabBarBadge: badge > 0 ? badge : undefined }} />
       <Tabs.Screen name="lists" options={{ title: 'Lists', tabBarIcon: icon('list', 'list-outline') }} />
     </Tabs>
   );

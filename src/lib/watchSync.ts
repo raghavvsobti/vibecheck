@@ -2,32 +2,58 @@
 //
 // Netflix and Prime Video have no public API for viewing history. Supported paths:
 //
-// 1. Netflix CSV import. Users download "Viewing activity" from their Netflix account
-//    and pick the file here. One-time, not live. Parsed below.
+// 1. Netflix CSV import (built, Settings > Import Netflix history). Users download
+//    "Viewing activity" from their Netflix account and pick the file. One-time, not live.
 // 2. Trakt. Users connect Trakt (public OAuth API), which logs plays from browser
-//    extensions and media players. Poll /sync/history on the server and write watch_events.
+//    extensions and media players. Poll /sync/history from a server job and write watch_events.
 // 3. Android now-playing. With notification access, a native module reads media sessions
 //    from other apps. Needs a config plugin and a dev build. Test with each streaming app.
 // 4. Fallback. When a saved title's runtime has passed, ask "Did you finish it?"
 
 export type WatchEvent = { title: string; finishedAt: Date; provider: 'netflix' | 'prime' | 'trakt' | 'other' };
 
-/** Parses Netflix's ViewingActivity CSV ("Title","Date"). Episodes come as "Show: Season 1: Episode". */
-export function parseNetflixCsv(csv: string): WatchEvent[] {
-  const rows = csv.trim().split(/\r?\n/).slice(1);
-  const out: WatchEvent[] = [];
-  for (const row of rows) {
-    const m = row.match(/^"((?:[^"]|"")*)","([^"]+)"/);
-    if (!m) continue;
-    const title = m[1].replace(/""/g, '"').split(':')[0].trim();
-    const date = new Date(m[2]);
-    if (!Number.isNaN(date.getTime())) out.push({ title, finishedAt: date, provider: 'netflix' });
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
   }
-  // Keep the latest event per show so one series makes one prompt.
+  out.push(cur);
+  return out;
+}
+
+/** Parses Netflix's ViewingActivity CSV. Columns: Profile Name, Start Time, Duration, ..., Title, ... */
+export function parseNetflixCsv(csv: string): WatchEvent[] {
+  const lines = csv.replace(/^﻿/, '').trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const header = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
+  const titleCol = header.indexOf('title');
+  let dateCol = header.indexOf('start time');
+  if (dateCol < 0) dateCol = header.indexOf('date');
+  if (titleCol < 0 || dateCol < 0) return [];
+
   const latest = new Map<string, WatchEvent>();
-  for (const e of out) {
-    const prev = latest.get(e.title);
-    if (!prev || prev.finishedAt < e.finishedAt) latest.set(e.title, e);
+  for (const line of lines.slice(1)) {
+    const cols = parseCsvLine(line);
+    const raw = cols[titleCol]?.trim();
+    const when = new Date((cols[dateCol] ?? '').replace(' ', 'T'));
+    if (!raw || Number.isNaN(when.getTime())) continue;
+    // Episodes look like "Show: Season 1: Episode". Keep the show name so one series makes one prompt.
+    const title = raw.split(':')[0].trim();
+    const prev = latest.get(title.toLowerCase());
+    if (!prev || prev.finishedAt < when) latest.set(title.toLowerCase(), { title, finishedAt: when, provider: 'netflix' });
   }
   return [...latest.values()].sort((a, b) => b.finishedAt.getTime() - a.finishedAt.getTime());
 }

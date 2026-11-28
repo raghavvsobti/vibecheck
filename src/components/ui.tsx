@@ -168,3 +168,14 @@ export function MediaBlock({ color, width, height, radius = 8, label }: { color:
 const styles = StyleSheet.create({
   thumbShadow: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
 });
+
+export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24, gap: 8 }}>
+      <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' }}>{title}</Text>
+      {body ? <Text style={{ fontSize: 15, lineHeight: 21, color: colors.muted, textAlign: 'center' }}>{body}</Text> : null}
+      {action}
+    </View>
+  );
+}

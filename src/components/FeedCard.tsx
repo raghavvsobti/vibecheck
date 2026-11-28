@@ -1,33 +1,32 @@
-import { Text, View } from 'react-native';
 import { Link } from 'expo-router';
+import { Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Avatar, MediaBlock, PressScale, VerdictPill, usePop } from './ui';
-import { categoryLabel, friendById, itemById, type CheckIn } from '@/data/mock';
-import { useSaved } from '@/state/saved';
+import { Poster } from './Poster';
+import { Avatar, PressScale, VerdictPill, usePop } from './ui';
+import { avatarColor, initials, timeAgo } from '@/lib/format';
+import { categoryLabel, saveLabel, verbFor, type CheckIn } from '@/lib/types';
+import { useSavedIds, useToggleSave } from '@/hooks/data';
 import { useTheme } from '@/theme';
 
-const verb = { movie: 'just finished watching', tv: 'just finished watching', book: 'just finished reading', game: 'just finished playing', place: 'just visited', experience: 'just did' } as const;
-const saveLabel = { movie: 'Add to Watchlist', tv: 'Add to Watchlist', book: 'Add to Read List', game: 'Add to Play List', place: 'Add to Visit List', experience: 'Add to Visit List' } as const;
-
-export function FeedCard({ checkIn }: { checkIn: CheckIn }) {
+export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: boolean }) {
   const { colors } = useTheme();
-  const { saved, toggleSaved } = useSaved();
-  const friend = friendById(checkIn.friendId);
-  const item = itemById(checkIn.itemId);
-  const on = saved.has(item.id);
+  const { data: savedMap } = useSavedIds();
+  const toggle = useToggleSave();
+  const { user, item } = checkIn;
+  const on = !!savedMap?.[item.id];
   const pop = usePop(on);
 
   return (
     <View style={{ backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 2 }}>
-      <Link href={`/friend/${friend.id}`} asChild>
+      <Link href={`/friend/${mine ? 'me' : user.id}`} asChild>
         <PressScale haptic={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, paddingHorizontal: 16 }}>
-          <Avatar initials={friend.initials} color={friend.color} />
+          <Avatar initials={initials(user.displayName)} color={avatarColor(user.id)} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 15, color: colors.text }}>
-              <Text style={{ fontWeight: '600' }}>{friend.name.split(' ')[0]}</Text>
-              <Text style={{ color: colors.muted }}> {verb[item.category]}</Text>
+              <Text style={{ fontWeight: '600' }}>{mine ? 'You' : user.displayName.split(' ')[0]}</Text>
+              <Text style={{ color: colors.muted }}> {verbFor[item.category]}</Text>
             </Text>
-            <Text style={{ fontSize: 12, color: colors.muted }}>{categoryLabel[item.category]} · {checkIn.ago}</Text>
+            <Text style={{ fontSize: 12, color: colors.muted }}>{categoryLabel[item.category]} · {timeAgo(checkIn.createdAt)}</Text>
           </View>
           <VerdictPill verdict={checkIn.verdict} />
         </PressScale>
@@ -35,17 +34,18 @@ export function FeedCard({ checkIn }: { checkIn: CheckIn }) {
 
       <Link href={`/item/${item.id}`} asChild>
         <PressScale haptic={false}>
-          <MediaBlock color={item.color} height={190} radius={0} label={item.source} />
+          <Poster item={item} height={190} radius={0} backdrop />
         </PressScale>
       </Link>
 
       <View style={{ padding: 16, paddingTop: 14, gap: 6 }}>
         <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{item.title}</Text>
-        <Text style={{ fontSize: 15, lineHeight: 22, color: colors.text2 }}>{checkIn.note}</Text>
+        {item.subtitle ? <Text style={{ fontSize: 13, color: colors.muted }}>{item.subtitle}</Text> : null}
+        {checkIn.note ? <Text style={{ fontSize: 15, lineHeight: 22, color: colors.text2 }}>{checkIn.note}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
           <Animated.View style={[{ flex: 1.4 }, pop]}>
             <PressScale
-              onPress={() => toggleSaved(item.id)}
+              onPress={() => toggle.mutate({ item, saved: on, recommendedBy: mine ? undefined : user.id })}
               accessibilityRole="button"
               style={{ minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.okBg : colors.accent }}
             >

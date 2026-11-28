@@ -1,0 +1,55 @@
+import type {
+  ActivityEvent,
+  Category,
+  CheckIn,
+  CheckInInput,
+  Item,
+  ItemDetails,
+  ListEntry,
+  ListKind,
+  Person,
+  Profile,
+  ProfileInput,
+  ProfileView,
+  WatchEventInput,
+  WatchPrompt,
+} from './types';
+
+/** Everything the screens need. One implementation talks to Supabase, one runs offline for the demo. */
+export interface Repo {
+  mode: 'demo' | 'supabase';
+
+  getMyProfile(): Promise<Profile | null>;
+  saveMyProfile(input: ProfileInput): Promise<Profile>;
+  isHandleFree(handle: string): Promise<boolean>;
+  signOut(): Promise<void>;
+  deleteAccount(): Promise<void>;
+
+  searchPeople(q: string): Promise<Person[]>;
+  friends(): Promise<Profile[]>;
+  sendRequest(userId: string): Promise<void>;
+  acceptRequest(userId: string): Promise<void>;
+  removeFriend(userId: string): Promise<void>;
+
+  searchMedia(q: string, categories?: Category[]): Promise<Item[]>;
+  itemDetails(itemId: string): Promise<ItemDetails>;
+
+  feed(): Promise<CheckIn[]>;
+  postCheckIn(input: CheckInInput): Promise<void>;
+
+  lists(kind: ListKind): Promise<ListEntry[]>;
+  savedIds(): Promise<Record<string, ListKind>>;
+  saveItem(item: Item, recommendedBy?: string): Promise<void>;
+  unsaveItem(itemId: string): Promise<void>;
+  setDone(itemId: string, done: boolean): Promise<void>;
+
+  profileView(userId: string): Promise<ProfileView>;
+  topTen(userId: string, category: Category): Promise<Item[]>;
+  setTopTen(category: Category, items: Item[]): Promise<void>;
+  tasteMatch(userId: string, category: Category): Promise<number | null>;
+
+  activity(): Promise<ActivityEvent[]>;
+  watchPrompts(): Promise<WatchPrompt[]>;
+  dismissPrompt(id: string): Promise<void>;
+  importWatchHistory(events: WatchEventInput[]): Promise<number>;
+}

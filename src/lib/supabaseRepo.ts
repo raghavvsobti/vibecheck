@@ -1,0 +1,332 @@
+import { deviceRegion } from './format';
+import type { Repo } from './repoTypes';
+import { supabase } from './supabase';
+import {
+  listKindFor,
+  type ActivityEvent,
+  type Category,
+  type CheckIn,
+  type Item,
+  type ListKind,
+  type Person,
+  type Profile,
+  type Relation,
+  type Verdict,
+} from './types';
+
+const sb = () => {
+  if (!supabase) throw new Error('Supabase is not configured. Add the keys to .env.');
+  return supabase;
+};
+
+function check<T>(r: { data: T; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+
+async function uid(): Promise<string> {
+  const { data } = await sb().auth.getSession();
+  const id = data.session?.user.id;
+  if (!id) throw new Error('Not signed in');
+  return id;
+}
+
+const pair = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a]);
+
+const toProfile = (r: any): Profile => ({
+  id: r.id,
+  handle: r.handle,
+  displayName: r.display_name,
+  city: r.city ?? undefined,
+  isPublic: !!r.is_public,
+  avatarUrl: r.avatar_url ?? undefined,
+});
+
+const toItem = (r: any): Item => ({
+  id: r.id,
+  category: r.category,
+  title: r.title,
+  subtitle: r.subtitle ?? undefined,
+  imageUrl: r.image_url ?? undefined,
+  backdropUrl: r.backdrop_url ?? undefined,
+  trailerKey: r.trailer_key ?? undefined,
+  source: r.source,
+  externalId: r.external_id,
+});
+
+const toCheckIn = (r: any): CheckIn => ({
+  id: r.id,
+  user: toProfile(r.profile),
+  item: toItem(r.item),
+  verdict: r.verdict,
+  note: r.note ?? undefined,
+  visibility: r.visibility,
+  createdAt: r.created_at,
+});
+
+type FriendRow = { other: string; status: 'pending' | 'accepted'; requestedBy: string; createdAt: string };
+
+async function friendRows(me: string): Promise<FriendRow[]> {
+  const rows = check(await sb().from('friendships').select('user_a,user_b,status,requested_by,created_at').or(`user_a.eq.${me},user_b.eq.${me}`)) as any[];
+  return rows.map((r) => ({ other: r.user_a === me ? r.user_b : r.user_a, status: r.status, requestedBy: r.requested_by, createdAt: r.created_at }));
+}
+
+async function profilesByIds(ids: string[]): Promise<Map<string, Profile>> {
+  const uniq = [...new Set(ids)];
+  if (uniq.length === 0) return new Map();
+  const rows = check(await sb().from('profiles').select('*').in('id', uniq)) as any[];
+  return new Map(rows.map((r) => [r.id, toProfile(r)]));
+}
+
+async function itemsByIds(ids: string[]): Promise<Map<string, Item>> {
+  const uniq = [...new Set(ids)];
+  if (uniq.length === 0) return new Map();
+  const rows = check(await sb().from('items').select('*').in('id', uniq)) as any[];
+  return new Map(rows.map((r) => [r.id, toItem(r)]));
+}
+
+const cleanQuery = (q: string) => q.replace(/[%,()*\\]/g, ' ').trim();
+
+async function acceptedFriendIds(me: string) {
+  return (await friendRows(me)).filter((f) => f.status === 'accepted').map((f) => f.other);
+}
+
+async function searchMedia(q: string, categories?: Category[]): Promise<Item[]> {
+  const term = q.trim();
+  if (term.length < 2) return [];
+  const { data, error } = await sb().functions.invoke('media', { body: { action: 'search', q: term, categories } });
+  if (!error && data?.items) return (data.items as any[]).map(toItem);
+  // Function not deployed or a provider is down: fall back to titles already cached in the database.
+  let query = sb().from('items').select('*').ilike('title', `%${cleanQuery(term)}%`).limit(20);
+  if (categories?.length) query = query.in('category', categories);
+  return (check(await query) as any[]).map(toItem);
+}
+
+export const supabaseRepo: Repo = {
+  mode: 'supabase',
+
+  async getMyProfile() {
+    const me = await uid();
+    const row = check(await sb().from('profiles').select('*').eq('id', me).maybeSingle());
+    return row ? toProfile(row) : null;
+  },
+  async saveMyProfile(input) {
+    const me = await uid();
+    const row = check(
+      await sb()
+        .from('profiles')
+        .upsert({ id: me, handle: input.handle, display_name: input.displayName, city: input.city || null, is_public: input.isPublic })
+        .select('*')
+        .single(),
+    );
+    return toProfile(row);
+  },
+  async isHandleFree(handle) {
+    const me = await uid();
+    const rows = check(await sb().from('profiles').select('id').eq('handle', handle).neq('id', me)) as any[];
+    return rows.length === 0;
+  },
+  async signOut() {
+    await sb().auth.signOut();
+  },
+  async deleteAccount() {
+    check(await sb().rpc('delete_my_account'));
+    await sb().auth.signOut();
+  },
+
+  async searchPeople(q) {
+    const me = await uid();
+    const term = cleanQuery(q);
+    if (term.length < 2) return [];
+    const rows = check(await sb().from('profiles').select('*').or(`handle.ilike.%${term}%,display_name.ilike.%${term}%`).neq('id', me).limit(20)) as any[];
+    const rels = new Map((await friendRows(me)).map((f) => [f.other, f]));
+    return rows.map((r): Person => {
+      const f = rels.get(r.id);
+      const relation: Relation = !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requestedBy === me ? 'requested' : 'incoming';
+      return { ...toProfile(r), relation };
+    });
+  },
+  async friends() {
+    const me = await uid();
+    const ids = await acceptedFriendIds(me);
+    const map = await profilesByIds(ids);
+    return ids.map((id) => map.get(id)).filter((p): p is Profile => !!p);
+  },
+  async sendRequest(userId) {
+    const me = await uid();
+    const [a, b] = pair(me, userId);
+    check(await sb().from('friendships').insert({ user_a: a, user_b: b, requested_by: me, status: 'pending' }));
+  },
+  async acceptRequest(userId) {
+    const me = await uid();
+    const [a, b] = pair(me, userId);
+    check(await sb().from('friendships').update({ status: 'accepted' }).eq('user_a', a).eq('user_b', b));
+  },
+  async removeFriend(userId) {
+    const me = await uid();
+    const [a, b] = pair(me, userId);
+    check(await sb().from('friendships').delete().eq('user_a', a).eq('user_b', b));
+  },
+
+  searchMedia,
+  async itemDetails(itemId) {
+    const me = await uid();
+    const row = check(await sb().from('items').select('*').eq('id', itemId).single());
+    let item = toItem(row);
+    let providers: any[] = [];
+    try {
+      const { data, error } = await sb().functions.invoke('media', { body: { action: 'details', itemId, country: deviceRegion() } });
+      if (!error && data) {
+        providers = data.providers ?? [];
+        if (data.item) item = toItem(data.item);
+      }
+    } catch {
+      // Details are optional. The screen still works without trailer and providers.
+    }
+    const ids = [me, ...(await acceptedFriendIds(me))];
+    const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').eq('item_id', itemId).in('user_id', ids).order('created_at', { ascending: false })) as any[];
+    const counts: Record<Verdict, number> = { loved: 0, liked: 0, timepass: 0, skip: 0 };
+    const latest = new Map<string, any>();
+    for (const r of rows) if (!latest.has(r.user_id)) latest.set(r.user_id, r);
+    latest.forEach((r) => (counts[r.verdict as Verdict] += 1));
+    return {
+      item,
+      providers,
+      counts,
+      notes: [...latest.values()].filter((r) => r.note && r.user_id !== me).slice(0, 3).map(toCheckIn),
+      myVerdict: latest.get(me)?.verdict,
+    };
+  },
+
+  async feed() {
+    const me = await uid();
+    const ids = [me, ...(await acceptedFriendIds(me))];
+    const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).order('created_at', { ascending: false }).limit(60)) as any[];
+    return rows.map(toCheckIn);
+  },
+  async postCheckIn(input) {
+    const me = await uid();
+    const row = check(
+      await sb()
+        .from('checkins')
+        .insert({ user_id: me, item_id: input.item.id, verdict: input.verdict, note: input.note || null, visibility: input.visibility, source: input.promptId ? 'watch_sync' : 'manual' })
+        .select('id')
+        .single(),
+    ) as any;
+    if (input.recommendTo.length) {
+      check(await sb().from('recommendations').insert(input.recommendTo.map((to) => ({ from_user: me, to_user: to, item_id: input.item.id, message: input.note || null }))));
+    }
+    if (input.promptId) check(await sb().from('watch_events').update({ answered_checkin: row.id }).eq('id', input.promptId));
+  },
+
+  async lists(kind: ListKind) {
+    const me = await uid();
+    const rows = check(await sb().from('list_items').select('item_id,kind,recommended_by,done_at').eq('user_id', me).eq('kind', kind).order('created_at', { ascending: false })) as any[];
+    const items = await itemsByIds(rows.map((r) => r.item_id));
+    const people = await profilesByIds(rows.map((r) => r.recommended_by).filter(Boolean));
+    return rows
+      .filter((r) => items.has(r.item_id))
+      .map((r) => ({ item: items.get(r.item_id)!, kind: r.kind as ListKind, recommendedBy: r.recommended_by ? people.get(r.recommended_by) : undefined, doneAt: r.done_at ?? undefined }));
+  },
+  async savedIds() {
+    const me = await uid();
+    const rows = check(await sb().from('list_items').select('item_id,kind').eq('user_id', me)) as any[];
+    return Object.fromEntries(rows.map((r) => [r.item_id, r.kind as ListKind]));
+  },
+  async saveItem(item, recommendedBy) {
+    const me = await uid();
+    check(
+      await sb()
+        .from('list_items')
+        .upsert({ user_id: me, item_id: item.id, kind: listKindFor[item.category], recommended_by: recommendedBy && recommendedBy !== me ? recommendedBy : null }, { onConflict: 'user_id,item_id', ignoreDuplicates: true }),
+    );
+  },
+  async unsaveItem(itemId) {
+    const me = await uid();
+    check(await sb().from('list_items').delete().eq('user_id', me).eq('item_id', itemId));
+  },
+  async setDone(itemId, done) {
+    const me = await uid();
+    check(await sb().from('list_items').update({ done_at: done ? new Date().toISOString() : null }).eq('user_id', me).eq('item_id', itemId));
+  },
+
+  async profileView(userId) {
+    const me = await uid();
+    const id = userId === 'me' ? me : userId;
+    const profile = toProfile(check(await sb().from('profiles').select('*').eq('id', id).single()));
+    const rows = await friendRows(me);
+    const f = rows.find((r) => r.other === id);
+    const relation: Relation = id === me ? 'self' : !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requestedBy === me ? 'requested' : 'incoming';
+    const { count } = await sb().from('checkins').select('id', { count: 'exact', head: true }).eq('user_id', id);
+    const friendCount = (check(await sb().rpc('friend_count', { uid: id })) as number | null) ?? 0;
+    return { profile, relation, checkinCount: count ?? 0, friendCount, canSee: relation === 'self' || relation === 'friend' || profile.isPublic };
+  },
+  async topTen(userId, category) {
+    const me = await uid();
+    const id = userId === 'me' ? me : userId;
+    const rows = check(await sb().from('top_ten').select('rank,item_id').eq('user_id', id).eq('category', category).order('rank')) as any[];
+    const items = await itemsByIds(rows.map((r) => r.item_id));
+    return rows.map((r) => items.get(r.item_id)).filter((i): i is Item => !!i);
+  },
+  async setTopTen(category, items) {
+    check(await sb().rpc('set_top_ten', { cat: category, item_ids: items.slice(0, 10).map((i) => i.id) }));
+  },
+  async tasteMatch(userId, category) {
+    const n = check(await sb().rpc('taste_match', { other: userId, cat: category })) as number | null;
+    return n && n > 0 ? n : null;
+  },
+
+  async activity() {
+    const me = await uid();
+    const fr = (await friendRows(me)).filter((f) => f.status === 'pending' && f.requestedBy !== me);
+    const recsIn = check(await sb().from('recommendations').select('*').eq('to_user', me).order('created_at', { ascending: false }).limit(20)) as any[];
+    const recsOut = check(await sb().from('recommendations').select('*').eq('from_user', me).order('created_at', { ascending: false }).limit(30)) as any[];
+    let seen: any[] = [];
+    if (recsOut.length) {
+      seen = check(await sb().from('checkins').select('user_id,item_id,verdict,created_at').in('user_id', [...new Set(recsOut.map((r) => r.to_user))]).in('item_id', [...new Set(recsOut.map((r) => r.item_id))]).order('created_at', { ascending: false })) as any[];
+    }
+    const people = await profilesByIds([...fr.map((f) => f.other), ...recsIn.map((r) => r.from_user), ...recsOut.map((r) => r.to_user)]);
+    const items = await itemsByIds([...recsIn.map((r) => r.item_id), ...recsOut.map((r) => r.item_id)]);
+    const out: ActivityEvent[] = [];
+    for (const f of fr) {
+      const from = people.get(f.other);
+      if (from) out.push({ type: 'request', id: `req-${f.other}`, from, createdAt: f.createdAt });
+    }
+    for (const r of recsIn) {
+      const from = people.get(r.from_user);
+      const item = items.get(r.item_id);
+      if (from && item) out.push({ type: 'rec', id: r.id, from, item, message: r.message ?? undefined, createdAt: r.created_at });
+    }
+    for (const r of recsOut) {
+      const c = seen.find((s) => s.user_id === r.to_user && s.item_id === r.item_id && s.created_at > r.created_at);
+      const by = people.get(r.to_user);
+      const item = items.get(r.item_id);
+      if (c && by && item) out.push({ type: 'rec-seen', id: `seen-${r.id}`, by, item, verdict: c.verdict, createdAt: c.created_at });
+    }
+    return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+  async watchPrompts() {
+    const me = await uid();
+    const rows = check(await sb().from('watch_events').select('id,item_id,provider,finished_at').eq('user_id', me).is('answered_checkin', null).eq('dismissed', false).order('finished_at', { ascending: false }).limit(10)) as any[];
+    const items = await itemsByIds(rows.map((r) => r.item_id));
+    return rows.filter((r) => items.has(r.item_id)).map((r) => ({ id: r.id, item: items.get(r.item_id)!, provider: r.provider, finishedAt: r.finished_at }));
+  },
+  async dismissPrompt(id) {
+    check(await sb().from('watch_events').update({ dismissed: true }).eq('id', id));
+  },
+  async importWatchHistory(events) {
+    const me = await uid();
+    let n = 0;
+    for (const e of events.slice(0, 15)) {
+      const [item] = await searchMedia(e.title, ['movie', 'tv']);
+      if (!item) continue;
+      check(
+        await sb()
+          .from('watch_events')
+          .upsert({ user_id: me, item_id: item.id, provider: e.provider, finished_at: e.finishedAt.toISOString() }, { onConflict: 'user_id,item_id,provider,finished_at', ignoreDuplicates: true }),
+      );
+      n += 1;
+    }
+    return n;
+  },
+};

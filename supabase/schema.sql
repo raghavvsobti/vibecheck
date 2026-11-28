@@ -175,3 +175,41 @@ returns integer language sql stable security invoker set search_path = public as
   from mine m join theirs t using (item_id) join items i on i.id = m.item_id
   where i.category = cat;
 $$;
+
+-- Watch prompts the user waved away ("Not now") stay hidden.
+alter table public.watch_events add column if not exists dismissed boolean not null default false;
+
+-- Friend count for any profile. RLS hides other people's friendships, so this runs as the owner.
+create or replace function public.friend_count(uid uuid)
+returns integer language sql stable security definer set search_path = public as $$
+  select count(*)::int from friendships where status = 'accepted' and uid in (user_a, user_b);
+$$;
+
+-- Replace your Top 10 for one category in a single transaction. Order of item_ids is the rank.
+create or replace function public.set_top_ten(cat item_category, item_ids uuid[])
+returns void language plpgsql security invoker set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if coalesce(array_length(item_ids, 1), 0) > 10 then raise exception 'A Top 10 holds at most 10 items'; end if;
+  delete from top_ten where user_id = auth.uid() and category = cat;
+  insert into top_ten (user_id, category, rank, item_id)
+    select auth.uid(), cat, t.ord::smallint, t.item
+    from unnest(item_ids) with ordinality as t(item, ord);
+end;
+$$;
+
+-- App Store rule: users must be able to delete their account in the app.
+create or replace function public.delete_my_account()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+revoke all on function public.friend_count(uuid) from public, anon;
+revoke all on function public.set_top_ten(item_category, uuid[]) from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+grant execute on function public.friend_count(uuid) to authenticated;
+grant execute on function public.set_top_ten(item_category, uuid[]) to authenticated;

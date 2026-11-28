@@ -1,9 +1,10 @@
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressScale } from '@/components/ui';
+import { useAuth } from '@/state/auth';
 import { useTheme } from '@/theme';
 
 const TILES = ['#B5653A', '#3A4A6B', '#6A8CAF', '#7A7A55', '#8A2E3B', '#4A3A6B', '#3A6B5A', '#C08A4A', '#5E9CFF', '#6E3B22', '#2E5E4E', '#9A4A6A', '#44342A', '#B33A2A', '#3B5B8A', '#7A5A2A'];
@@ -13,8 +14,31 @@ export default function SignIn() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const tile = (width + 60 - 30) / 4;
-  // TODO: replace with Supabase auth (Apple, Google, phone OTP).
-  const enter = () => router.replace('/(tabs)');
+  const { demo, sendCode, verifyCode, startDemo } = useAuth();
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submitEmail = () =>
+    run(async () => {
+      await sendCode(email.trim().toLowerCase());
+      setStep('code');
+    });
+  const submitCode = () => run(() => verifyCode(email.trim().toLowerCase(), code.trim()));
+  const input = [styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.sep }];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -29,24 +53,63 @@ export default function SignIn() {
       </View>
       <LinearGradient colors={['transparent', colors.bg]} locations={[0, 0.45]} style={styles.fade} />
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
         <Animated.View entering={FadeInDown.delay(350).springify().damping(18)}>
           <Text style={[styles.brand, { color: colors.accent }]}>Nextflix</Text>
           <Text style={[styles.tagline, { color: colors.text }]}>What your friends loved.{'\n'}Watch, read, play and go next.</Text>
         </Animated.View>
         <Animated.View entering={FadeInDown.delay(450).springify().damping(18)} style={{ gap: 10, marginTop: 12 }}>
-          <PressScale onPress={enter} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.chip }]}>
-            <Text style={[styles.btnText, { color: colors.onChip }]}>Continue with Apple</Text>
-          </PressScale>
-          <PressScale onPress={enter} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.sep }]}>
-            <Text style={[styles.btnText, { color: colors.text }]}>Continue with Google</Text>
-          </PressScale>
-          <PressScale onPress={enter} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={[styles.btnText, { color: colors.link }]}>Use phone number</Text>
-          </PressScale>
+          {demo ? (
+            <>
+              <PressScale onPress={() => run(startDemo)} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent }]}>
+                {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={[styles.btnText, { color: colors.onAccent }]}>Try the demo</Text>}
+              </PressScale>
+              <Text style={[styles.fine, { color: colors.muted }]}>Demo mode. Data stays on this device. Add your Supabase keys to .env for real accounts.</Text>
+            </>
+          ) : step === 'email' ? (
+            <>
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@email.com"
+                placeholderTextColor={colors.muted}
+                autoCapitalize="none"
+                autoComplete="email"
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                returnKeyType="go"
+                onSubmitEditing={submitEmail}
+                style={input}
+              />
+              <PressScale onPress={submitEmail} disabled={busy || !email.includes('@')} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent, opacity: email.includes('@') ? 1 : 0.5 }]}>
+                {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={[styles.btnText, { color: colors.onAccent }]}>Email me a code</Text>}
+              </PressScale>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.fine, { color: colors.muted }]}>{`We sent a 6-digit code to ${email}.`}</Text>
+              <TextInput
+                value={code}
+                onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                placeholderTextColor={colors.muted}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                autoFocus
+                style={[input, { textAlign: 'center', letterSpacing: 8, fontSize: 24, fontWeight: '700' }]}
+              />
+              <PressScale onPress={submitCode} disabled={busy || code.length < 6} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent, opacity: code.length === 6 ? 1 : 0.5 }]}>
+                {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={[styles.btnText, { color: colors.onAccent }]}>Verify</Text>}
+              </PressScale>
+              <PressScale onPress={() => { setStep('email'); setCode(''); setError(''); }} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={[styles.btnText, { color: colors.link }]}>Use a different email</Text>
+              </PressScale>
+            </>
+          )}
+          {error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{error}</Text> : null}
         </Animated.View>
-        <Text style={[styles.fine, { color: colors.muted }]}>{"We'll find friends from your contacts. You pick a public or private profile next."}</Text>
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -57,6 +120,7 @@ const styles = StyleSheet.create({
   bottom: { position: 'absolute', left: 24, right: 24, bottom: 0, gap: 14 },
   brand: { fontSize: 48, fontWeight: '800', letterSpacing: -1.4 },
   tagline: { marginTop: 8, fontSize: 22, fontWeight: '600', lineHeight: 28 },
+  input: { minHeight: 52, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontSize: 17 },
   btn: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontSize: 17, fontWeight: '600' },
   fine: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
