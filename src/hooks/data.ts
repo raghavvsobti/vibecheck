@@ -57,7 +57,7 @@ export function usePostCheckIn() {
   const inv = useInvalidate();
   return useMutation({
     mutationFn: (i: CheckInInput) => repo.postCheckIn(i),
-    onSuccess: () => inv('feed', 'activity', 'prompts', 'item', 'profile'),
+    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts']), 'item', 'profile'),
   });
 }
 

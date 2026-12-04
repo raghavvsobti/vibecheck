@@ -87,11 +87,11 @@ export default function SignIn() {
             </>
           ) : (
             <>
-              <Text style={[styles.fine, { color: colors.muted }]}>{`We sent a 6-digit code to ${email}.`}</Text>
+              <Text style={[styles.fine, { color: colors.muted }]}>{`We sent a code to ${email}.`}</Text>
               <TextInput
                 value={code}
-                onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-                placeholder="123456"
+                onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 8))}
+                placeholder="Code"
                 placeholderTextColor={colors.muted}
                 keyboardType="number-pad"
                 textContentType="oneTimeCode"
@@ -99,7 +99,7 @@ export default function SignIn() {
                 autoFocus
                 style={[input, { textAlign: 'center', letterSpacing: 8, fontSize: 24, fontWeight: '700' }]}
               />
-              <PressScale onPress={submitCode} disabled={busy || code.length < 6} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent, opacity: code.length === 6 ? 1 : 0.5 }]}>
+              <PressScale onPress={submitCode} disabled={busy || code.length < 6} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent, opacity: code.length >= 6 ? 1 : 0.5 }]}>
                 {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={[styles.btnText, { color: colors.onAccent }]}>Verify</Text>}
               </PressScale>
               <PressScale onPress={() => { setStep('email'); setCode(''); setError(''); }} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>

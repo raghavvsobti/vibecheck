@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Poster } from '@/components/Poster';
 import { Avatar, PressScale, SectionLabel, Segmented, Separator, usePop } from '@/components/ui';
+import { useAuth } from '@/state/auth';
 import { useFriends, useMediaSearch, usePostCheckIn } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
@@ -34,6 +35,8 @@ export default function CheckInSheet() {
   const results = useMediaSearch(item ? '' : q, KINDS[kind].categories);
   const friends = useFriends();
   const post = usePostCheckIn();
+  const { profile } = useAuth();
+  const canPublic = !!profile?.isPublic;
 
   useEffect(() => {
     if (!params.itemId) return;
@@ -48,7 +51,7 @@ export default function CheckInSheet() {
     if (!item) return;
     setError('');
     post.mutate(
-      { item, verdict, note: note.trim() || undefined, visibility: isPublic ? 'public' : 'friends', recommendTo: to, promptId: params.promptId },
+      { item, verdict, note: note.trim() || undefined, visibility: isPublic && canPublic ? 'public' : 'friends', recommendTo: to, promptId: params.promptId },
       { onSuccess: () => router.back(), onError: (e) => setError(e instanceof Error ? e.message : 'Could not post. Try again.') },
     );
   };
@@ -116,11 +119,11 @@ export default function CheckInSheet() {
             <Separator />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, minHeight: 48 }}>
               <Text style={{ fontSize: 17, color: colors.text }}>Share publicly</Text>
-              <Switch value={isPublic} onValueChange={setPublic} trackColor={{ true: colors.accent }} accessibilityLabel="Share publicly" />
+              <Switch disabled={!canPublic} value={isPublic && canPublic} onValueChange={setPublic} trackColor={{ true: colors.accent }} accessibilityLabel="Share publicly" />
             </View>
           </View>
           <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, marginTop: -10 }}>
-            {isPublic ? 'Anyone can see this on your public profile.' : 'Only your friends see this check-in.'}
+            {!canPublic ? 'Your profile is private, so only friends see this. Change it in Settings.' : isPublic ? 'Anyone can see this on your public profile.' : 'Only your friends see this check-in.'}
           </Text>
 
           {(friends.data?.length ?? 0) > 0 ? (

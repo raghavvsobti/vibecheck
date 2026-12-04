@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -62,11 +63,18 @@ function PromptCard({ prompt }: { prompt: WatchPrompt }) {
   const { colors } = useTheme();
   const post = usePostCheckIn();
   const dismiss = useDismissPrompt();
+  const qc = useQueryClient();
   const [choice, setChoice] = useState<Verdict | null>(null);
 
   const pick = (v: Verdict) => {
     setChoice(v);
-    post.mutate({ item: prompt.item, verdict: v, visibility: 'friends', recommendTo: [], promptId: prompt.id }, { onError: () => setChoice(null) });
+    post.mutate(
+      { item: prompt.item, verdict: v, visibility: 'friends', recommendTo: [], promptId: prompt.id },
+      {
+        onSuccess: () => setTimeout(() => qc.invalidateQueries({ queryKey: ['prompts'] }), 1600),
+        onError: () => setChoice(null),
+      },
+    );
   };
 
   return (

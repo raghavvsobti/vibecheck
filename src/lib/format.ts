@@ -1,3 +1,4 @@
+import { getLocales } from 'expo-localization';
 export function timeAgo(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
   if (s < 60) return 'Just now';
@@ -40,8 +41,7 @@ export function validHandle(h: string) {
 /** Two-letter country code from the device locale, for "where to watch". */
 export function deviceRegion(): string {
   try {
-    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-    const region = locale.split('-').pop() ?? '';
+    const region = getLocales()[0]?.regionCode ?? '';
     return /^[A-Z]{2}$/.test(region) ? region : 'US';
   } catch {
     return 'US';

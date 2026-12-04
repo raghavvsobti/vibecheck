@@ -48,10 +48,13 @@ export function parseNetflixCsv(csv: string): WatchEvent[] {
   for (const line of lines.slice(1)) {
     const cols = parseCsvLine(line);
     const raw = cols[titleCol]?.trim();
-    const when = new Date((cols[dateCol] ?? '').replace(' ', 'T'));
+    // Netflix exports times in UTC.
+    const when = new Date(`${(cols[dateCol] ?? '').trim().replace(' ', 'T')}Z`);
     if (!raw || Number.isNaN(when.getTime())) continue;
-    // Episodes look like "Show: Season 1: Episode". Keep the show name so one series makes one prompt.
-    const title = raw.split(':')[0].trim();
+    // Episodes look like "Show: Season 1: Episode". Cut at the season marker so one series makes one prompt.
+    // Movie titles with a colon ("Dune: Part Two") stay whole.
+    const m = raw.match(/^(.+?):\s*(Season \d+|Series \d+|Limited Series|Volume \d+|Book \d+|Chapter \d+|Episode \d+)\b/i);
+    const title = (m ? m[1] : raw).trim();
     const prev = latest.get(title.toLowerCase());
     if (!prev || prev.finishedAt < when) latest.set(title.toLowerCase(), { title, finishedAt: when, provider: 'netflix' });
   }

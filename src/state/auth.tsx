@@ -5,10 +5,11 @@ import { repo } from '@/lib/repo';
 import { supabase } from '@/lib/supabase';
 import type { Profile, ProfileInput } from '@/lib/types';
 
-export type AuthStatus = 'loading' | 'signedOut' | 'needsProfile' | 'ready';
+export type AuthStatus = 'loading' | 'offline' | 'signedOut' | 'needsProfile' | 'ready';
 
 type AuthValue = {
   status: AuthStatus;
+  retry: () => Promise<void>;
   profile: Profile | null;
   demo: boolean;
   sendCode: (email: string) => Promise<void>;
@@ -32,8 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const p = await repo.getMyProfile();
       setProfile(p);
       setStatus(p ? 'ready' : 'needsProfile');
-    } catch {
-      setStatus('signedOut');
+    } catch (e) {
+      // A network error must not sign a valid user out. Only a missing session does.
+      const msg = e instanceof Error ? e.message : '';
+      setStatus(msg === 'Not signed in' ? 'signedOut' : 'offline');
     }
   }, []);
 
@@ -68,6 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthValue>(
     () => ({
       status,
+      retry: load,
       profile,
       demo: !supabase,
       async sendCode(email) {

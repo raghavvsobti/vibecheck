@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/state/auth';
@@ -10,11 +10,22 @@ import { ThemeProvider, useTheme } from '@/theme';
 
 function RootStack() {
   const { colors, isDark } = useTheme();
-  const { status } = useAuth();
+  const { status, retry } = useAuth();
   if (status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+  if (status === 'offline') {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 }}>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>You are offline</Text>
+        <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center' }}>Check your connection. You are still signed in.</Text>
+        <Pressable onPress={retry} style={{ minHeight: 44, paddingHorizontal: 22, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.accent }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>Try again</Text>
+        </Pressable>
       </View>
     );
   }

@@ -33,7 +33,7 @@ export default function Search() {
   const friends = useFriends();
   const { data: savedMap } = useSavedIds();
   const toggle = useToggleSave();
-  const { request } = useFriendActions();
+  const { request, accept, remove } = useFriendActions();
   const searching = q.trim().length >= 2;
   const loading = searching && (people.isFetching || media.isFetching);
   const peopleRows = wantsPeople && searching ? (people.data ?? []) : [];
@@ -100,7 +100,7 @@ export default function Search() {
                     <Text style={{ fontSize: 13, color: colors.muted }}>{`@${f.handle} · ${f.isPublic ? 'Public' : 'Private'}`}</Text>
                   </PressScale>
                 </Link>
-                <PersonAction person={f} onAdd={() => request.mutate(f.id)} />
+                <PersonAction person={f} onAdd={() => request.mutate(f.id)} onAccept={() => accept.mutate(f.id)} onCancel={() => remove.mutate(f.id)} />
               </View>
             ))}
           </View>
@@ -137,11 +137,12 @@ export default function Search() {
   );
 }
 
-function PersonAction({ person, onAdd }: { person: Person; onAdd: () => void }) {
+function PersonAction({ person, onAdd, onAccept, onCancel }: { person: Person; onAdd: () => void; onAccept: () => void; onCancel: () => void }) {
   const { colors } = useTheme();
   if (person.relation === 'friend') return <Text style={{ fontSize: 14, color: colors.muted }}>Friends</Text>;
-  if (person.relation === 'requested') return <ActionButton on idle="Add" done="Requested" onPress={() => {}} />;
-  return <ActionButton on={false} idle={person.relation === 'incoming' ? 'Accept' : 'Add'} done="" onPress={onAdd} />;
+  if (person.relation === 'requested') return <ActionButton on idle="Add" done="Cancel request" onPress={onCancel} />;
+  if (person.relation === 'incoming') return <ActionButton on={false} idle="Accept" done="" onPress={onAccept} />;
+  return <ActionButton on={false} idle="Add" done="" onPress={onAdd} />;
 }
 
 function ActionButton({ on, idle, done, onPress }: { on: boolean; idle: string; done: string; onPress: () => void }) {

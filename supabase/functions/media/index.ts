@@ -123,12 +123,13 @@ async function searchGames(q: string): Promise<Row[]> {
 // Handlers ------------------------------------------------------------------
 
 async function search(admin: Admin, q: string, categories?: Category[]) {
-  const want: Category[] = categories?.length ? categories : ['movie', 'tv', 'book', 'game', 'place'];
+  // "All" skips Places: Google bills each call, so places are searched only from the Places filter.
+  const want: Category[] = categories?.length ? categories : ['movie', 'tv', 'book', 'game'];
   const jobs: Promise<Row[]>[] = [];
   if (want.includes('movie') || want.includes('tv')) jobs.push(searchTmdb(q, want));
   if (want.includes('book')) jobs.push(searchBooks(q));
   if (want.includes('game')) jobs.push(searchGames(q));
-  if (want.includes('place') || want.includes('experience')) jobs.push(searchPlaces(q));
+  if ((want.includes('place') || want.includes('experience')) && q.length >= 3) jobs.push(searchPlaces(q));
 
   // One failing provider must not break the rest.
   const settled = await Promise.allSettled(jobs);
@@ -149,11 +150,19 @@ async function search(admin: Admin, q: string, categories?: Category[]) {
     }
   }
   if (rows.length === 0) return [];
-  const { data, error } = await admin.from('items').upsert(rows, { onConflict: 'source,external_id' }).select('*');
+  // Insert new items only. Existing rows keep the trailer and other fields a details call filled in.
+  const { error } = await admin.from('items').upsert(rows, { onConflict: 'source,external_id', ignoreDuplicates: true });
   if (error) throw new Error(error.message);
+  const out: any[] = [];
+  for (const source of [...new Set(rows.map((r) => r.source))]) {
+    const ids = rows.filter((r) => r.source === source).map((r) => r.external_id);
+    const { data, error: e2 } = await admin.from('items').select('*').eq('source', source).in('external_id', ids);
+    if (e2) throw new Error(e2.message);
+    out.push(...(data ?? []));
+  }
   // Keep provider order: TMDB, books, games, places.
   const order = new Map(rows.map((r, i) => [`${r.source}:${r.external_id}`, i]));
-  return (data ?? []).sort((a: any, b: any) => (order.get(`${a.source}:${a.external_id}`) ?? 0) - (order.get(`${b.source}:${b.external_id}`) ?? 0));
+  return out.sort((a, b) => (order.get(`${a.source}:${a.external_id}`) ?? 0) - (order.get(`${b.source}:${b.external_id}`) ?? 0));
 }
 
 async function details(admin: Admin, itemId: string, country: string) {
@@ -186,7 +195,9 @@ async function details(admin: Admin, itemId: string, country: string) {
     }
   }
 
-  if (item.source === 'google_places' && env('GOOGLE_PLACES_KEY') && !item.image_url) {
+  // Google allows caching place IDs only, and photo links expire. Fetch a fresh photo each time; never store it.
+  let photo: string | null = null;
+  if (item.source === 'google_places' && env('GOOGLE_PLACES_KEY')) {
     try {
       const key = env('GOOGLE_PLACES_KEY');
       const place = await getJson(`https://places.googleapis.com/v1/places/${item.external_id}`, { headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'photos' } });
@@ -194,10 +205,7 @@ async function details(admin: Admin, itemId: string, country: string) {
       if (name) {
         // skipHttpRedirect returns a plain image URL, so the API key never reaches the app.
         const media = await getJson(`https://places.googleapis.com/v1/${name}/media?maxHeightPx=900&skipHttpRedirect=true`, { headers: { 'X-Goog-Api-Key': key } });
-        if (media.photoUri) {
-          patch.image_url = media.photoUri;
-          patch.backdrop_url = media.photoUri;
-        }
+        if (media.photoUri) photo = media.photoUri;
       }
     } catch (e) {
       console.error(String(e));
@@ -209,7 +217,18 @@ async function details(admin: Admin, itemId: string, country: string) {
     const { data } = await admin.from('items').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', itemId).select('*').single();
     if (data) out = data;
   }
+  if (photo) out = { ...out, image_url: photo, backdrop_url: photo };
   return { item: out, providers };
+}
+
+// Per-user cap so one person typing cannot burn the API quota. Counted per function instance.
+const hits = new Map<string, number[]>();
+function limited(userId: string, max: number, windowMs = 60_000) {
+  const now = Date.now();
+  const recent = (hits.get(userId) ?? []).filter((t) => now - t < windowMs);
+  recent.push(now);
+  hits.set(userId, recent);
+  return recent.length > max;
 }
 
 Deno.serve(async (req) => {
@@ -223,6 +242,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'));
     const body = await req.json();
+    if (limited(u.user.id, body.action === 'search' ? 40 : 60)) return json({ error: 'Too many requests. Wait a minute.' }, 429);
     if (body.action === 'search') {
       const q = String(body.q ?? '').trim().slice(0, 100);
       if (q.length < 2) return json({ items: [] });

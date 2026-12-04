@@ -26,6 +26,9 @@ create table public.friendships (
   check (user_a < user_b)
 );
 
+-- The primary key covers lookups by user_a. This covers lookups by user_b.
+create index friendships_user_b on public.friendships (user_b);
+
 create or replace function public.are_friends(a uuid, b uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
@@ -182,7 +185,11 @@ alter table public.watch_events add column if not exists dismissed boolean not n
 -- Friend count for any profile. RLS hides other people's friendships, so this runs as the owner.
 create or replace function public.friend_count(uid uuid)
 returns integer language sql stable security definer set search_path = public as $$
-  select count(*)::int from friendships where status = 'accepted' and uid in (user_a, user_b);
+  -- Hidden (0) on a private profile unless you are that person or their friend.
+  select case
+    when uid = auth.uid() or are_friends(auth.uid(), uid) or exists (select 1 from profiles where id = uid and is_public)
+    then (select count(*)::int from friendships where status = 'accepted' and uid in (user_a, user_b))
+    else 0 end;
 $$;
 
 -- Replace your Top 10 for one category in a single transaction. Order of item_ids is the rank.

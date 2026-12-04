@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
@@ -60,7 +60,7 @@ export default function FriendProfile() {
           <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: colors.text, marginTop: 4 }}>{profile.displayName}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name={profile.isPublic ? 'globe-outline' : 'lock-closed-outline'} size={14} color={colors.muted} />
-            <Text style={{ fontSize: 15, color: colors.muted }}>{`@${profile.handle} · ${profile.isPublic ? 'Public' : 'Private'}${profile.city ? ` · ${profile.city}` : ''}`}</Text>
+            <Text style={{ fontSize: 15, color: colors.muted }}>{`@${profile.handle} · ${profile.isPublic ? 'Public' : 'Private'}${profile.city && canSee ? ` · ${profile.city}` : ''}`}</Text>
           </View>
           <Actions relation={relation} onRequest={() => request.mutate(profile.id)} onAccept={() => accept.mutate(profile.id)} onRemove={() => remove.mutate(profile.id)} id={profile.id} />
         </Rise>
@@ -131,12 +131,12 @@ function Actions({ relation, id, onRequest, onAccept, onRemove }: { relation: Re
       {relation === 'friend' ? (
         <>
           {btn('Send a pick', () => router.push({ pathname: '/check-in', params: { to: id } }), true)}
-          {btn('Unfriend', onRemove)}
+          {btn('Unfriend', () => Alert.alert('Remove this friend?', 'You will stop seeing each other\'s check-ins.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Unfriend', style: 'destructive', onPress: onRemove }]))}
         </>
       ) : relation === 'incoming' ? (
         btn('Accept request', onAccept, true)
       ) : relation === 'requested' ? (
-        btn('Requested', () => {})
+        btn('Cancel request', onRemove)
       ) : (
         btn('Add friend', onRequest, true)
       )}
