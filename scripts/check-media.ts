@@ -1,11 +1,13 @@
 // Live check of the free media sources. Run: node --experimental-strip-types scripts/check-media.ts
-import { freeDetails, freeSearch, type MediaCategory } from '../supabase/functions/_shared/freeMedia.ts';
+import { freeDetails, freeSearch, imageHeaders, type MediaCategory } from '../supabase/functions/_shared/freeMedia.ts';
 
 const cases: [MediaCategory, string, string][] = [
   ['movie', 'dune part two', 'IN'],
   ['movie', '3 idiots', 'IN'],
   ['tv', 'panchayat', 'IN'],
   ['tv', 'ramayan', 'IN'],
+  ['tv', 'breaking bad', 'IN'],
+  ['movie', 'interstellar', 'IN'],
   ['book', 'sapiens', 'IN'],
   ['book', 'wings of fire kalam', 'IN'],
   ['place', 'taj mahal', 'IN'],
@@ -17,7 +19,7 @@ const cases: [MediaCategory, string, string][] = [
 async function status(url?: string) {
   if (!url) return 'none';
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'Nextflix-check/1.0' } });
+    const r = await fetch(url, { headers: imageHeaders(url) ?? {} });
     return `${r.status} ${r.headers.get('content-type')}`;
   } catch (e) {
     return `ERR ${e}`;

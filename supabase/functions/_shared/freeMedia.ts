@@ -1,7 +1,7 @@
 // Free media sources that need no API key.
 // Used by the app in demo mode and by the media Edge Function when a keyed source is not set up.
-//   Movies: iTunes Search API     TV: TVmaze (CC BY-SA)     Books: Google Books, then Open Library
-//   Places and games: Wikipedia (CC BY-SA)
+//   Movies, places and games: Wikipedia (CC BY-SA)     TV: TVmaze (CC BY-SA)
+//   Books: Open Library, or Google Books when a key is set (keyless Google Books runs out of quota)
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export type MediaCategory = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience';
@@ -35,12 +35,18 @@ export type MediaInfo = {
 
 export type FreeOptions = { country?: string; booksKey?: string };
 
-export const FREE_SOURCES = ['itunes', 'tvmaze', 'google_books', 'openlibrary', 'wikipedia'];
+export const FREE_SOURCES = ['tvmaze', 'google_books', 'openlibrary', 'wikipedia'];
 export const isFreeSource = (s: string) => FREE_SOURCES.includes(s);
 
 export const emptyInfo = (): MediaInfo => ({ facts: [], tags: [], images: [], people: [], links: [], streaming: [] });
 
-const WIKI_HEADERS = { 'Api-User-Agent': 'Nextflix/1.0 (https://github.com/raghavvsobti/nextflixapp)' };
+/** Wikimedia asks every client to name itself with a contact link, and refuses generic ones. */
+export const APP_USER_AGENT = 'Nextflix/1.0 (https://github.com/raghavvsobti/nextflixapp)';
+const WIKI_HEADERS = { 'Api-User-Agent': APP_USER_AGENT };
+
+/** Request headers for an image URL. Wikimedia images need the app's name. */
+export const imageHeaders = (url: string): Record<string, string> | undefined =>
+  /(^|\.)wikimedia\.org\//.test(url.replace(/^https?:\/\//, '')) ? { 'User-Agent': APP_USER_AGENT } : undefined;
 const enc = encodeURIComponent;
 
 async function get(url: string, headers?: Record<string, string>, timeoutMs = 9000): Promise<any> {
@@ -93,51 +99,6 @@ function runtime(min?: number | null): string | undefined {
 }
 
 const fact = (label: string, value?: string | number | null) => (value === undefined || value === null || value === '' ? [] : [{ label, value: String(value) }]);
-
-// Movies: iTunes -------------------------------------------------------------
-
-const itunesArt = (u?: string) => (u ? u.replace(/\/\d+x\d+bb\.(jpg|png)$/, '/600x900bb.jpg') : undefined);
-
-async function itunesSearch(q: string, country: string): Promise<MediaRow[]> {
-  const run = (cc: string) =>
-    get(`https://itunes.apple.com/search?term=${enc(q)}&media=movie&entity=movie&limit=12&country=${cc}`).then((d) => (d.results ?? []) as any[]);
-  let results = await run(country).catch(() => [] as any[]);
-  if (country !== 'US' && results.length < 5) {
-    const us = await run('US').catch(() => [] as any[]);
-    const seen = new Set(results.map((r) => r.trackId));
-    results = [...results, ...us.filter((r) => !seen.has(r.trackId))];
-  }
-  return results.slice(0, 12).map((r) => ({
-    category: 'movie',
-    source: 'itunes',
-    external_id: String(r.trackId),
-    title: r.trackName,
-    subtitle: join([year(r.releaseDate), r.primaryGenreName]),
-    image_url: itunesArt(r.artworkUrl100) ?? null,
-    backdrop_url: null,
-  }));
-}
-
-async function itunesDetails(id: string, country: string): Promise<MediaInfo> {
-  const look = (cc: string) => get(`https://itunes.apple.com/lookup?id=${enc(id)}&country=${cc}`).then((d) => d.results?.[0]);
-  const r = (await look(country).catch(() => undefined)) ?? (await look('US'));
-  if (!r) throw new Error('Movie not found');
-  return {
-    ...emptyInfo(),
-    description: r.longDescription ?? r.shortDescription,
-    tags: r.primaryGenreName ? [r.primaryGenreName] : [],
-    facts: [
-      ...fact('Director', r.artistName),
-      ...fact('Released', niceDate(r.releaseDate)),
-      ...fact('Runtime', runtime(r.trackTimeMillis ? r.trackTimeMillis / 60000 : undefined)),
-      ...fact('Rated', r.contentAdvisoryRating),
-    ],
-    trailer: r.previewUrl ? { url: https(r.previewUrl) } : undefined,
-    links: r.trackViewUrl ? [{ label: 'Apple TV', url: r.trackViewUrl }] : [],
-    credit: 'Movie data from Apple iTunes',
-    image_url: itunesArt(r.artworkUrl100),
-  };
-}
 
 // TV: TVmaze ----------------------------------------------------------------
 
@@ -258,26 +219,35 @@ async function openLibraryDetails(id: string): Promise<MediaInfo> {
 }
 
 async function booksSearch(q: string, key?: string): Promise<MediaRow[]> {
-  try {
-    const g = await googleBooksSearch(q, key);
-    if (g.length) return g;
-  } catch {
-    // Keyless Google Books has a shared quota. Open Library has none.
+  if (key) {
+    try {
+      const g = await googleBooksSearch(q, key);
+      if (g.length) return g;
+    } catch {
+      // Fall through to Open Library.
+    }
   }
   return openLibrarySearch(q);
 }
 
 // Places and games: Wikipedia -----------------------------------------------
 
-async function wikiSearch(q: string, kind: 'place' | 'game'): Promise<MediaRow[]> {
-  const term = kind === 'game' ? `${q} video game` : q;
+const NOT_A_FILM = /(series|franchise|soundtrack|character|novel|festival|studio|award|company|actor|actress|director|album|song)/i;
+
+async function wikiSearch(q: string, kind: 'place' | 'game' | 'movie'): Promise<MediaRow[]> {
+  const term = kind === 'game' ? `${q} video game` : kind === 'movie' ? `${q} film` : q;
   const d = await get(
     `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&generator=search&gsrsearch=${enc(term)}&gsrlimit=20&prop=${enc('pageimages|description|coordinates')}&piprop=thumbnail&pithumbsize=800&pilicense=any`,
     WIKI_HEADERS,
   );
   const pages: any[] = (d.query?.pages ?? []).sort((a: any, b: any) => a.index - b.index);
   return pages
-    .filter((p) => (kind === 'place' ? (p.coordinates ?? []).length > 0 : /video game/i.test(p.description ?? '')))
+    .filter((p) => {
+      const d: string = p.description ?? '';
+      if (kind === 'place') return (p.coordinates ?? []).length > 0;
+      if (kind === 'game') return /video game/i.test(d);
+      return /\bfilm\b/i.test(d) && !NOT_A_FILM.test(d);
+    })
     .slice(0, 10)
     .map((p) => ({
       category: kind,
@@ -299,7 +269,8 @@ async function wikiDetails(title: string, category?: MediaCategory): Promise<Med
   if (sum.status === 'rejected') throw sum.reason;
   const s = sum.value;
   const lead =
-    s.originalimage && s.originalimage.width <= 1600 ? s.originalimage.source : (s.thumbnail?.source?.replace(/\/\d+px-/, '/1200px-') ?? s.originalimage?.source);
+    // 960px is a standard Wikimedia thumbnail size. Other sizes are refused.
+    s.originalimage && s.originalimage.width <= 960 ? s.originalimage.source : (s.thumbnail?.source?.replace(/\/\d+px-/, '/960px-') ?? s.originalimage?.source);
   const gallery: string[] =
     media.status === 'fulfilled'
       ? ((media.value.items ?? []) as any[])
@@ -314,7 +285,10 @@ async function wikiDetails(title: string, category?: MediaCategory): Promise<Med
     tagline: s.description,
     facts: isPlace
       ? [...fact('About', s.description), ...(c ? fact('Coordinates', `${Math.abs(c.lat).toFixed(3)}° ${c.lat >= 0 ? 'N' : 'S'}, ${Math.abs(c.lon).toFixed(3)}° ${c.lon >= 0 ? 'E' : 'W'}`) : [])]
-      : [...fact('Released', (s.description ?? '').match(/\b(19|20)\d{2}\b/)?.[0])],
+      : [
+          ...fact('Released', (s.description ?? '').match(/\b(19|20)\d{2}\b/)?.[0]),
+          ...fact(category === 'game' ? 'Studio' : 'Director', (s.description ?? '').match(/\bby (.+)$/i)?.[1]),
+        ],
     coords: c ? { lat: c.lat, lon: c.lon } : undefined,
     images: gallery.slice(0, 10),
     links: s.content_urls?.mobile?.page ? [{ label: 'Wikipedia', url: s.content_urls.mobile.page }] : [],
@@ -329,9 +303,8 @@ async function wikiDetails(title: string, category?: MediaCategory): Promise<Med
 /** Searches the free sources for the given categories. One failing source never breaks the rest. */
 export async function freeSearch(q: string, categories: MediaCategory[] | undefined, opts: FreeOptions = {}): Promise<MediaRow[]> {
   const want = categories?.length ? categories : (['movie', 'tv', 'book', 'game', 'place'] as MediaCategory[]);
-  const country = (opts.country ?? 'US').toUpperCase();
   const jobs: Promise<MediaRow[]>[] = [];
-  if (want.includes('movie')) jobs.push(itunesSearch(q, country));
+  if (want.includes('movie')) jobs.push(wikiSearch(q, 'movie'));
   if (want.includes('tv')) jobs.push(tvmazeSearch(q));
   if (want.includes('book')) jobs.push(booksSearch(q, opts.booksKey));
   if (want.includes('game')) jobs.push(wikiSearch(q, 'game'));
@@ -354,10 +327,7 @@ export async function freeSearch(q: string, categories: MediaCategory[] | undefi
 
 /** Rich details for one item from a free source. */
 export async function freeDetails(source: string, externalId: string, category?: MediaCategory, opts: FreeOptions = {}): Promise<MediaInfo> {
-  const country = (opts.country ?? 'US').toUpperCase();
   switch (source) {
-    case 'itunes':
-      return itunesDetails(externalId, country);
     case 'tvmaze':
       return tvmazeDetails(externalId);
     case 'google_books':
