@@ -28,6 +28,7 @@ async function status(url?: string) {
 
 let fails = 0;
 for (const [cat, q, cc] of cases) {
+  await new Promise((r) => setTimeout(r, 1500));
   const t = Date.now();
   const rows = await freeSearch(q, [cat], { country: cc });
   console.log(`\n=== ${cat} "${q}" -> ${rows.length} results in ${Date.now() - t}ms`);

@@ -42,7 +42,8 @@ export const emptyInfo = (): MediaInfo => ({ facts: [], tags: [], images: [], pe
 
 /** Wikimedia asks every client to name itself with a contact link, and refuses generic ones. */
 export const APP_USER_AGENT = 'Nextflix/1.0 (https://github.com/raghavvsobti/nextflixapp)';
-const WIKI_HEADERS = { 'Api-User-Agent': APP_USER_AGENT };
+// Browsers drop User-Agent and send Api-User-Agent. Native apps and servers send both.
+const WIKI_HEADERS = { 'Api-User-Agent': APP_USER_AGENT, 'User-Agent': APP_USER_AGENT };
 
 /** Request headers for an image URL. Wikimedia images need the app's name. */
 export const imageHeaders = (url: string): Record<string, string> | undefined =>
