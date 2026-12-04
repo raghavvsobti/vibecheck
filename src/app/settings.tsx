@@ -99,6 +99,7 @@ export default function Settings() {
       <View>
         <SectionLabel>Account</SectionLabel>
         <Group>
+          <Row label="Blocked accounts" detail="People you blocked can't find you or see your check-ins." onPress={() => router.push('/blocked')} />
           <Row label="Sign out" onPress={() => signOut().then(() => router.dismissAll())} />
           <Row label="Delete account" danger onPress={confirmDelete} />
         </Group>

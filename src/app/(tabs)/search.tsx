@@ -97,7 +97,7 @@ export default function Search() {
                 <Link href={`/friend/${f.id}`} asChild>
                   <PressScale haptic={false} style={{ flex: 1 }}>
                     <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{f.displayName}</Text>
-                    <Text style={{ fontSize: 13, color: colors.muted }}>{`@${f.handle} · ${f.isPublic ? 'Public' : 'Private'}`}</Text>
+                    <Text style={{ fontSize: 13, color: colors.muted }}>{`@${f.handle}${f.relation === 'blocked' ? '' : ` · ${f.isPublic ? 'Public' : 'Private'}`}`}</Text>
                   </PressScale>
                 </Link>
                 <PersonAction person={f} onAdd={() => request.mutate(f.id)} onAccept={() => accept.mutate(f.id)} onCancel={() => remove.mutate(f.id)} />
@@ -140,6 +140,7 @@ export default function Search() {
 function PersonAction({ person, onAdd, onAccept, onCancel }: { person: Person; onAdd: () => void; onAccept: () => void; onCancel: () => void }) {
   const { colors } = useTheme();
   if (person.relation === 'friend') return <Text style={{ fontSize: 14, color: colors.muted }}>Friends</Text>;
+  if (person.relation === 'blocked') return <Text style={{ fontSize: 14, color: colors.muted }}>Blocked</Text>;
   if (person.relation === 'requested') return <ActionButton on idle="Add" done="Cancel request" onPress={onCancel} />;
   if (person.relation === 'incoming') return <ActionButton on={false} idle="Accept" done="" onPress={onAccept} />;
   return <ActionButton on={false} idle="Add" done="" onPress={onAdd} />;

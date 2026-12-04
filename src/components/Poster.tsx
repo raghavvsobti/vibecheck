@@ -1,16 +1,37 @@
-import { Image } from 'expo-image';
-import { Text, View } from 'react-native';
+import { Image, type ImageProps } from 'expo-image';
+import { useState } from 'react';
+import { Text, View, type StyleProp, type ImageStyle } from 'react-native';
+import { imageHeaders } from '../../supabase/functions/_shared/freeMedia';
 import { posterColor } from '@/lib/format';
 import type { Item } from '@/lib/types';
 
-/** Real artwork when the item has it, a colored block with the title otherwise. */
+/** expo-image source with the headers some hosts require (Wikimedia refuses Android's default client name). */
+export const imgSource = (uri: string) => ({ uri, headers: imageHeaders(uri) });
+
+/** Remote image that quietly falls back to a colour block when it fails. */
+export function NetImage({ uri, style, fallback = '#2A2A2A', ...rest }: { uri?: string; style?: StyleProp<ImageStyle>; fallback?: string } & Omit<ImageProps, 'source' | 'style'>) {
+  const [failed, setFailed] = useState(false);
+  if (!uri || failed) return <View style={[{ backgroundColor: fallback }, style as object]} />;
+  return <Image {...rest} source={imgSource(uri)} style={style} transition={250} onError={() => setFailed(true)} />;
+}
+
+/** Real artwork when the item has it, a coloured block with the title otherwise. */
 export function Poster({ item, width, height, radius = 8, backdrop = false }: { item: Item; width?: number | `${number}%`; height: number; radius?: number; backdrop?: boolean }) {
   const uri = backdrop ? (item.backdropUrl ?? item.imageUrl) : item.imageUrl;
+  const [failed, setFailed] = useState(false);
   const bg = posterColor(item.id);
+  const show = uri && !failed;
   return (
     <View style={{ width, height, borderRadius: radius, backgroundColor: bg, overflow: 'hidden', justifyContent: 'flex-end' }}>
-      {uri ? (
-        <Image source={{ uri }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" transition={250} accessibilityLabel={item.title} />
+      {show ? (
+        <Image
+          source={imgSource(uri)}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          contentFit="cover"
+          transition={250}
+          accessibilityLabel={item.title}
+          onError={() => setFailed(true)}
+        />
       ) : height >= 100 ? (
         <Text numberOfLines={3} style={{ fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.92)', padding: 10 }}>
           {item.title}

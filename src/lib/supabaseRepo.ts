@@ -1,3 +1,4 @@
+import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
 import { deviceRegion } from './format';
 import type { Repo } from './repoTypes';
 import { supabase } from './supabase';
@@ -87,6 +88,11 @@ async function itemsByIds(ids: string[]): Promise<Map<string, Item>> {
 
 const cleanQuery = (q: string) => q.replace(/[%,()*\\]/g, ' ').trim();
 
+async function myBlocks(me: string): Promise<Set<string>> {
+  const rows = check(await sb().from('blocks').select('blocked').eq('blocker', me)) as any[];
+  return new Set(rows.map((r) => r.blocked));
+}
+
 async function acceptedFriendIds(me: string) {
   return (await friendRows(me)).filter((f) => f.status === 'accepted').map((f) => f.other);
 }
@@ -94,7 +100,7 @@ async function acceptedFriendIds(me: string) {
 async function searchMedia(q: string, categories?: Category[]): Promise<Item[]> {
   const term = q.trim();
   if (term.length < 2) return [];
-  const { data, error } = await sb().functions.invoke('media', { body: { action: 'search', q: term, categories } });
+  const { data, error } = await sb().functions.invoke('media', { body: { action: 'search', q: term, categories, country: deviceRegion() } });
   if (!error && data?.items) return (data.items as any[]).map(toItem);
   // Function not deployed or a provider is down: fall back to titles already cached in the database.
   let query = sb().from('items').select('*').ilike('title', `%${cleanQuery(term)}%`).limit(20);
@@ -140,9 +146,10 @@ export const supabaseRepo: Repo = {
     if (term.length < 2) return [];
     const rows = check(await sb().from('profiles').select('*').or(`handle.ilike.%${term}%,display_name.ilike.%${term}%`).neq('id', me).limit(20)) as any[];
     const rels = new Map((await friendRows(me)).map((f) => [f.other, f]));
+    const blocked = await myBlocks(me);
     return rows.map((r): Person => {
       const f = rels.get(r.id);
-      const relation: Relation = !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requestedBy === me ? 'requested' : 'incoming';
+      const relation: Relation = blocked.has(r.id) ? 'blocked' : !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requestedBy === me ? 'requested' : 'incoming';
       return { ...toProfile(r), relation };
     });
   },
@@ -167,6 +174,19 @@ export const supabaseRepo: Repo = {
     const [a, b] = pair(me, userId);
     check(await sb().from('friendships').delete().eq('user_a', a).eq('user_b', b));
   },
+  async block(userId) {
+    check(await sb().rpc('block_user', { target: userId }));
+  },
+  async unblock(userId) {
+    const me = await uid();
+    check(await sb().from('blocks').delete().eq('blocker', me).eq('blocked', userId));
+  },
+  async blockedPeople() {
+    const me = await uid();
+    const ids = [...(await myBlocks(me))];
+    const map = await profilesByIds(ids);
+    return ids.map((id) => map.get(id)).filter((p): p is Profile => !!p);
+  },
 
   searchMedia,
   async itemDetails(itemId) {
@@ -174,10 +194,12 @@ export const supabaseRepo: Repo = {
     const row = check(await sb().from('items').select('*').eq('id', itemId).single());
     let item = toItem(row);
     let providers: any[] = [];
+    let info = emptyInfo();
     try {
       const { data, error } = await sb().functions.invoke('media', { body: { action: 'details', itemId, country: deviceRegion() } });
       if (!error && data) {
         providers = data.providers ?? [];
+        if (data.info) info = { ...emptyInfo(), ...data.info };
         if (data.item) item = toItem(data.item);
       }
     } catch {
@@ -189,9 +211,11 @@ export const supabaseRepo: Repo = {
     const latest = new Map<string, any>();
     for (const r of rows) if (!latest.has(r.user_id)) latest.set(r.user_id, r);
     latest.forEach((r) => (counts[r.verdict as Verdict] += 1));
+    if (!providers.length) providers = info.streaming.map((name) => ({ name, type: 'flatrate' }));
     return {
       item,
       providers,
+      info,
       counts,
       notes: [...latest.values()].filter((r) => r.note && r.user_id !== me).slice(0, 3).map(toCheckIn),
       myVerdict: latest.get(me)?.verdict,
@@ -217,6 +241,11 @@ export const supabaseRepo: Repo = {
       check(await sb().from('recommendations').insert(input.recommendTo.map((to) => ({ from_user: me, to_user: to, item_id: input.item.id, message: input.note || null }))));
     }
     if (input.promptId) check(await sb().from('watch_events').update({ answered_checkin: row.id }).eq('id', input.promptId));
+  },
+  async recommend(item, toIds, message) {
+    const me = await uid();
+    if (!toIds.length) return;
+    check(await sb().from('recommendations').insert(toIds.map((to) => ({ from_user: me, to_user: to, item_id: item.id, message: message || null }))));
   },
 
   async lists(kind: ListKind) {
@@ -253,13 +282,17 @@ export const supabaseRepo: Repo = {
   async profileView(userId) {
     const me = await uid();
     const id = userId === 'me' ? me : userId;
-    const profile = toProfile(check(await sb().from('profiles').select('*').eq('id', id).single()));
+    // Someone who blocked you is hidden by the database, so this comes back empty.
+    const row = check(await sb().from('profiles').select('*').eq('id', id).maybeSingle());
+    if (!row) throw new Error('This account is not available.');
+    const profile = toProfile(row);
     const rows = await friendRows(me);
     const f = rows.find((r) => r.other === id);
-    const relation: Relation = id === me ? 'self' : !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requestedBy === me ? 'requested' : 'incoming';
+    const blocked = id !== me && (await myBlocks(me)).has(id);
+    const relation: Relation = id === me ? 'self' : blocked ? 'blocked' : !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requestedBy === me ? 'requested' : 'incoming';
     const { count } = await sb().from('checkins').select('id', { count: 'exact', head: true }).eq('user_id', id);
     const friendCount = (check(await sb().rpc('friend_count', { uid: id })) as number | null) ?? 0;
-    return { profile, relation, checkinCount: count ?? 0, friendCount, canSee: relation === 'self' || relation === 'friend' || profile.isPublic };
+    return { profile, relation, checkinCount: count ?? 0, friendCount, canSee: relation === 'self' || relation === 'friend' || (profile.isPublic && relation !== 'blocked') };
   },
   async topTen(userId, category) {
     const me = await uid();

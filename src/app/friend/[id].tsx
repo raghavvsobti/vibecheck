@@ -1,14 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
 import { Avatar, EmptyState, PressScale, Rise, Segmented } from '@/components/ui';
-import { useFriendActions, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
+import { useBlockActions, useFriendActions, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
-import { topCategories, type Item, type Relation } from '@/lib/types';
+import { topCategories, type Item, type Profile, type Relation } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 export default function FriendProfile() {
@@ -23,6 +24,8 @@ export default function FriendProfile() {
   const taste = useTasteMatch(id, category, !!view.data && !isSelf && canSee);
   const setTop = useSetTopTen();
   const { request, accept, remove } = useFriendActions();
+  const { block, unblock } = useBlockActions();
+  const [menu, setMenu] = useState(false);
 
   const back = (
     <PressScale onPress={() => router.back()} accessibilityLabel="Back" style={{ position: 'absolute', top: 54, left: 16, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
@@ -33,13 +36,34 @@ export default function FriendProfile() {
   if (!view.data) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        {view.isLoading ? <ActivityIndicator color={colors.muted} /> : <Text style={{ color: colors.muted }}>Could not load this profile.</Text>}
+        {view.isLoading ? (
+          <ActivityIndicator color={colors.muted} />
+        ) : (
+          <EmptyState title="This account is not available" body="The link may be broken, or the profile may have been removed." />
+        )}
         {back}
       </View>
     );
   }
 
   const { profile, relation } = view.data;
+  const firstName = profile.displayName.split(' ')[0];
+  const moreOptions: SheetOption[] =
+    relation === 'blocked'
+      ? [{ label: `Unblock ${firstName}`, icon: 'lock-open-outline', onPress: () => unblock.mutate(profile.id), confirm: { title: `Unblock ${firstName}?`, message: `${firstName} will be able to find your profile and send you a friend request. They won't be told you unblocked them.`, action: 'Unblock' } }]
+      : [
+          {
+            label: `Block ${firstName}`,
+            icon: 'ban-outline',
+            destructive: true,
+            onPress: () => block.mutate(profile.id),
+            confirm: {
+              title: `Block ${firstName}?`,
+              message: `${firstName} won't be able to find your profile, see your check-ins or send you picks. Blocking also removes them as a friend. They won't be told.`,
+              action: 'Block',
+            },
+          },
+        ];
   const first = isSelf ? 'Your' : `${profile.displayName.split(' ')[0]}'s`;
   const items = list.data ?? [];
 
@@ -62,12 +86,23 @@ export default function FriendProfile() {
             <Ionicons name={profile.isPublic ? 'globe-outline' : 'lock-closed-outline'} size={14} color={colors.muted} />
             <Text style={{ fontSize: 15, color: colors.muted }}>{`@${profile.handle} · ${profile.isPublic ? 'Public' : 'Private'}${profile.city && canSee ? ` · ${profile.city}` : ''}`}</Text>
           </View>
-          <Actions relation={relation} onRequest={() => request.mutate(profile.id)} onAccept={() => accept.mutate(profile.id)} onRemove={() => remove.mutate(profile.id)} id={profile.id} />
+          <Actions
+            relation={relation}
+            profile={profile}
+            onRequest={() => request.mutate(profile.id)}
+            onAccept={() => accept.mutate(profile.id)}
+            onRemove={() => remove.mutate(profile.id)}
+            onUnblock={() => unblock.mutate(profile.id)}
+          />
         </Rise>
 
-        {!canSee ? (
+        {relation === 'blocked' ? (
           <Rise index={1} style={{ backgroundColor: colors.card, borderRadius: 16 }}>
-            <EmptyState title="This profile is private" body={`Add ${profile.displayName.split(' ')[0]} as a friend to see their Top 10 lists and check-ins.`} />
+            <EmptyState title={`You blocked ${firstName}`} body="They can't find your profile, see your check-ins or send you picks." />
+          </Rise>
+        ) : !canSee ? (
+          <Rise index={1} style={{ backgroundColor: colors.card, borderRadius: 16 }}>
+            <EmptyState title="This profile is private" body={`Add ${firstName} as a friend to see their Top 10 lists and check-ins.`} />
           </Rise>
         ) : (
           <>
@@ -106,12 +141,35 @@ export default function FriendProfile() {
         )}
       </Screen>
       {back}
+      {!isSelf ? (
+        <PressScale onPress={() => setMenu(true)} accessibilityLabel="More options" style={{ position: 'absolute', top: 54, right: 16, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
+          <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+        </PressScale>
+      ) : null}
+      <ActionSheet visible={menu} onClose={() => setMenu(false)} header={<SheetHeader profile={profile} />} options={moreOptions} />
     </View>
   );
 }
 
-function Actions({ relation, id, onRequest, onAccept, onRemove }: { relation: Relation; id: string; onRequest: () => void; onAccept: () => void; onRemove: () => void }) {
+function SheetHeader({ profile }: { profile: Profile }) {
   const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} size={40} />
+      <View>
+        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{profile.displayName}</Text>
+        <Text style={{ fontSize: 13, color: colors.muted }}>{`@${profile.handle}`}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Buttons under the name, modelled on Instagram and Facebook: nothing harmful happens in one tap. */
+function Actions({ relation, profile, onRequest, onAccept, onRemove, onUnblock }: { relation: Relation; profile: Profile; onRequest: () => void; onAccept: () => void; onRemove: () => void; onUnblock: () => void }) {
+  const { colors } = useTheme();
+  const [sheet, setSheet] = useState(false);
+  const first = profile.displayName.split(' ')[0];
+
   if (relation === 'self') {
     return (
       <View style={{ marginTop: 6 }}>
@@ -121,25 +179,46 @@ function Actions({ relation, id, onRequest, onAccept, onRemove }: { relation: Re
       </View>
     );
   }
-  const btn = (label: string, onPress: () => void, primary = false) => (
-    <PressScale key={label} onPress={onPress} accessibilityRole="button" style={{ minHeight: 36, paddingHorizontal: 18, borderRadius: 18, justifyContent: 'center', backgroundColor: primary ? colors.accent : colors.fill }}>
+
+  const btn = (label: string, onPress: () => void, primary = false, icon?: 'chevron-down' | 'person-add' | 'checkmark') => (
+    <PressScale key={label} onPress={onPress} accessibilityRole="button" style={{ flex: 1, minHeight: 38, paddingHorizontal: 16, borderRadius: 10, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? colors.accent : colors.fill }}>
       <Text style={{ fontSize: 15, fontWeight: '600', color: primary ? colors.onAccent : colors.text }}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={15} color={primary ? colors.onAccent : colors.text} /> : null}
     </PressScale>
   );
+
+  const friendOptions: SheetOption[] = [
+    { label: 'Send a pick', icon: 'paper-plane-outline', onPress: () => router.push({ pathname: '/check-in', params: { to: profile.id } }) },
+    {
+      label: 'Unfriend',
+      icon: 'person-remove-outline',
+      destructive: true,
+      onPress: onRemove,
+      confirm: { title: `Unfriend ${first}?`, message: `You'll stop seeing each other's check-ins and private Top 10 lists. ${first} won't be told.`, action: 'Unfriend' },
+    },
+  ];
+  const requestedOptions: SheetOption[] = [{ label: 'Cancel friend request', icon: 'close-circle-outline', destructive: true, onPress: onRemove }];
+
   return (
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignSelf: 'stretch', paddingHorizontal: 12 }}>
       {relation === 'friend' ? (
         <>
-          {btn('Send a pick', () => router.push({ pathname: '/check-in', params: { to: id } }), true)}
-          {btn('Unfriend', () => Alert.alert('Remove this friend?', 'You will stop seeing each other\'s check-ins.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Unfriend', style: 'destructive', onPress: onRemove }]))}
+          {btn('Friends', () => setSheet(true), false, 'chevron-down')}
+          {btn('Send a pick', () => router.push({ pathname: '/check-in', params: { to: profile.id } }), true)}
         </>
       ) : relation === 'incoming' ? (
-        btn('Accept request', onAccept, true)
+        <>
+          {btn('Confirm', onAccept, true)}
+          {btn('Delete', onRemove)}
+        </>
       ) : relation === 'requested' ? (
-        btn('Cancel request', onRemove)
+        btn('Requested', () => setSheet(true), false, 'chevron-down')
+      ) : relation === 'blocked' ? (
+        btn('Unblock', onUnblock)
       ) : (
-        btn('Add friend', onRequest, true)
+        btn('Add friend', onRequest, true, 'person-add')
       )}
+      <ActionSheet visible={sheet} onClose={() => setSheet(false)} header={<SheetHeader profile={profile} />} options={relation === 'friend' ? friendOptions : requestedOptions} />
     </View>
   );
 }

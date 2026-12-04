@@ -122,8 +122,8 @@ function B({ children }: { children: string }) {
 
 function EventRow({ event }: { event: ActivityEvent }) {
   const { colors } = useTheme();
-  const { accept } = useFriendActions();
-  const [accepted, setAccepted] = useState(false);
+  const { accept, remove } = useFriendActions();
+  const [state, setState] = useState<'open' | 'accepted' | 'deleted'>('open');
   const who = event.type === 'rec-seen' ? event.by : event.from;
   const first = who.displayName.split(' ')[0];
   let title: ReactNode;
@@ -142,13 +142,18 @@ function EventRow({ event }: { event: ActivityEvent }) {
     subColor = colors.verdictFg[event.verdict];
     href = `/item/${event.item.id}`;
   } else {
-    title = <><B>{first}</B> {accepted ? 'is now your friend' : 'wants to be friends'}</>;
+    title = <><B>{first}</B> {state === 'accepted' ? 'is now your friend' : state === 'deleted' ? 'request removed' : 'wants to be friends'}</>;
     href = `/friend/${event.from.id}`;
-    if (!accepted) {
+    if (state === 'open') {
       action = (
-        <PressScale onPress={() => accept.mutate(event.from.id, { onSuccess: () => setAccepted(true) })} style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 16, justifyContent: 'center', backgroundColor: colors.accent }}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onAccent }}>Accept</Text>
-        </PressScale>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <PressScale onPress={() => accept.mutate(event.from.id, { onSuccess: () => setState('accepted') })} accessibilityRole="button" style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center', backgroundColor: colors.accent }}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onAccent }}>Confirm</Text>
+          </PressScale>
+          <PressScale onPress={() => remove.mutate(event.from.id, { onSuccess: () => setState('deleted') })} accessibilityRole="button" style={{ minHeight: 32, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: colors.fill }}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>Delete</Text>
+          </PressScale>
+        </View>
       );
     }
   }

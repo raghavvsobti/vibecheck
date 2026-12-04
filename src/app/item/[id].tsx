@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -15,16 +17,18 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Poster } from '@/components/Poster';
+import { imgSource, NetImage, Poster } from '@/components/Poster';
 import { TrailerPlayer } from '@/components/TrailerPlayer';
 import { Avatar, PressScale, Separator, usePop } from '@/components/ui';
 import { useItemDetails, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, deviceRegion, initials } from '@/lib/format';
-import { categoryLabel, type Provider } from '@/lib/types';
+import { categoryLabel, type Item, type ItemInfo, type Provider } from '@/lib/types';
 import { useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
-const HERO = 420;
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+const HERO = 460;
+const isPlaceCat = (c: Item['category']) => c === 'place' || c === 'experience';
 
 export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,27 +40,15 @@ export default function ItemDetail() {
   const [playing, setPlaying] = useState(false);
   const item = data?.item;
   const on = !!(item && savedMap?.[item.id]);
-  const pop = usePop(on);
 
-  // Hero zooms in on open, then stretches on pull-down and parallaxes on scroll.
   const y = useSharedValue(0);
-  const zoom = useSharedValue(1.15);
-  useEffect(() => {
-    zoom.set(withTiming(1, { duration: 1400 }));
-  }, [zoom]);
   const onScroll = useAnimatedScrollHandler((e) => {
     y.value = e.contentOffset.y;
   });
-  const heroStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: interpolate(y.value, [-200, 0, HERO], [-100, 0, HERO * 0.4]) },
-      { scale: zoom.value * interpolate(y.value, [-200, 0], [1.5, 1], 'clamp') },
-    ],
-  }));
 
   const back = (
     <PressScale onPress={() => router.back()} accessibilityLabel="Back" style={{ position: 'absolute', top: insets.top + 6, left: 16, width: 40, height: 40, borderRadius: 20, overflow: 'hidden' }}>
-      <BlurView intensity={40} tint="dark" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <BlurView intensity={40} tint="dark" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' }}>
         <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
       </BlurView>
     </PressScale>
@@ -71,98 +63,130 @@ export default function ItemDetail() {
     );
   }
 
-  const total = verdicts.reduce((n, v) => n + data.counts[v], 0);
-  const score = total > 0 ? Math.round(((data.counts.loved + data.counts.liked) / total) * 100) : null;
-  const isPlace = item.category === 'place' || item.category === 'experience';
-  const hasProviders = data.providers.length > 0;
+  const info = data.info;
+  const isPlace = isPlaceCat(item.category);
+  const trailer = info.trailer ?? (item.trailerKey ? { youtube: item.trailerKey } : undefined);
+  const mapUrl = info.coords
+    ? Platform.select({ ios: `http://maps.apple.com/?ll=${info.coords.lat},${info.coords.lon}&q=${encodeURIComponent(item.title)}`, default: `https://www.google.com/maps/search/?api=1&query=${info.coords.lat},${info.coords.lon}` })
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.title} ${item.subtitle ?? ''}`)}`;
+  const checkIn = () => router.push({ pathname: '/check-in', params: { itemId: item.id } });
+
+  const primary: { label: string; icon: IconName; onPress: () => void } = trailer
+    ? { label: playing ? 'Close Trailer' : 'Play Trailer', icon: playing ? 'close' : 'play', onPress: () => setPlaying((p) => !p) }
+    : isPlace
+      ? { label: 'Open in Maps', icon: 'map', onPress: () => Linking.openURL(mapUrl) }
+      : { label: item.category === 'book' ? 'I read this' : item.category === 'game' ? 'I played this' : 'I watched this', icon: 'checkmark-circle', onPress: checkIn };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false}>
-        <View style={{ height: HERO, overflow: 'hidden' }}>
-          <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, heroStyle]}>
-            <Poster item={item} height={HERO} radius={0} backdrop />
-          </Animated.View>
-          <LinearGradient colors={['transparent', colors.bg]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 240 }} />
-          <Animated.View entering={FadeInDown.delay(200).springify().damping(18)} style={{ position: 'absolute', left: 20, right: 20, bottom: 16, gap: 6 }}>
-            <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1, color: colors.muted }}>{categoryLabel[item.category].toUpperCase()}</Text>
-            <Text style={{ fontSize: 40, fontWeight: '800', letterSpacing: -1.2, color: colors.text }}>{item.title}</Text>
-            {item.subtitle ? <Text style={{ fontSize: 14, color: colors.text2 }}>{item.subtitle}</Text> : null}
-          </Animated.View>
-        </View>
+        <Hero item={item} info={info} y={y} />
 
-        <View style={{ padding: 16, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 16 }}>
-          <Animated.View entering={FadeInDown.delay(300).springify()} style={{ flexDirection: 'row', gap: 10 }}>
-            {item.trailerKey ? (
-              <PressScale onPress={() => setPlaying((p) => !p)} accessibilityRole="button" style={{ flex: 1, minHeight: 50, borderRadius: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip }}>
-                <Ionicons name={playing ? 'close' : 'play'} size={18} color={colors.onChip} />
-                <Text style={{ fontSize: 17, fontWeight: '700', color: colors.onChip }}>{playing ? 'Close' : 'Play Trailer'}</Text>
-              </PressScale>
-            ) : isPlace ? (
-              <PressScale onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.title} ${item.subtitle ?? ''}`)}`)} accessibilityRole="button" style={{ flex: 1, minHeight: 50, borderRadius: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip }}>
-                <Ionicons name="map" size={18} color={colors.onChip} />
-                <Text style={{ fontSize: 17, fontWeight: '700', color: colors.onChip }}>Open in Maps</Text>
-              </PressScale>
-            ) : (
-              <PressScale onPress={() => router.push({ pathname: '/check-in', params: { itemId: item.id } })} accessibilityRole="button" style={{ flex: 1, minHeight: 50, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip }}>
-                <Text style={{ fontSize: 17, fontWeight: '700', color: colors.onChip }}>Check in</Text>
-              </PressScale>
-            )}
-            <Animated.View style={[{ flex: 1 }, pop]}>
-              <PressScale onPress={() => toggle.mutate({ item, saved: on })} accessibilityRole="button" style={{ minHeight: 50, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.okBg : colors.fill }}>
-                <Text style={{ fontSize: 17, fontWeight: '700', color: on ? colors.ok : colors.text }}>{on ? 'Saved' : '+ My List'}</Text>
-              </PressScale>
-            </Animated.View>
-          </Animated.View>
-
-          {playing && item.trailerKey ? (
-            <Animated.View entering={FadeIn.springify()}>
-              <TrailerPlayer videoKey={item.trailerKey} />
-            </Animated.View>
-          ) : null}
-
-          {item.trailerKey || isPlace ? (
-            <PressScale onPress={() => router.push({ pathname: '/check-in', params: { itemId: item.id } })} accessibilityRole="button" style={{ minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
-              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{isPlace ? 'I visited, rate it' : 'Check in and rate it'}</Text>
+        <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 18 }}>
+          <Animated.View entering={FadeInDown.delay(250).springify()} style={{ gap: 12 }}>
+            <MetaLine info={info} />
+            <PressScale onPress={primary.onPress} accessibilityRole="button" style={{ minHeight: 50, borderRadius: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip }}>
+              <Ionicons name={primary.icon} size={20} color={colors.onChip} />
+              <Text style={{ fontSize: 17, fontWeight: '700', color: colors.onChip }}>{primary.label}</Text>
             </PressScale>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+              <IconAction icon={on ? 'checkmark' : 'add'} label="My List" active={on} onPress={() => toggle.mutate({ item, saved: on })} />
+              <IconAction icon={data.myVerdict ? 'star' : 'star-outline'} label={data.myVerdict ? verdictLabel[data.myVerdict] : 'Rate'} active={!!data.myVerdict} onPress={checkIn} />
+              <IconAction icon="paper-plane-outline" label="Send" onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })} />
+              {isPlace && trailer ? <IconAction icon="map-outline" label="Map" onPress={() => Linking.openURL(mapUrl)} /> : null}
+            </View>
+          </Animated.View>
+
+          {playing && trailer ? (
+            <Animated.View entering={FadeIn.springify()}>
+              <TrailerPlayer youtube={trailer.youtube} url={trailer.url} />
+            </Animated.View>
           ) : null}
 
-          {hasProviders ? (
-            <Animated.View entering={FadeInDown.delay(380).springify()} style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>{`WHERE TO WATCH IN ${deviceRegion()}`}</Text>
+          {data.providers.length > 0 ? (
+            <Card title={`Where to watch${data.providers.some((p) => p.logoUrl) ? ` in ${deviceRegion()}` : ''}`}>
               {data.providers.map((p, i) => (
                 <View key={`${p.name}-${p.type}`}>
                   {i > 0 ? <Separator /> : null}
                   <ProviderRow provider={p} />
                 </View>
               ))}
-            </Animated.View>
+            </Card>
           ) : null}
 
-          <Animated.View entering={FadeInDown.delay(500).springify()} style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, gap: 12 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{"Friends' Verdict"}</Text>
-              {score !== null ? <Text style={{ fontSize: 15, fontWeight: '600', color: colors.link }}>{`${score}% liked`}</Text> : null}
-            </View>
-            {total === 0 ? (
-              <Text style={{ fontSize: 15, color: colors.muted }}>No one in your circle has rated this yet.</Text>
-            ) : (
-              verdicts.map((v, i) => <Bar key={v} v={v} index={i} count={data.counts[v]} total={total} />)
-            )}
-            {data.notes.map((n) => (
-              <View key={n.id} style={{ gap: 12 }}>
-                <View style={{ height: 0.5, backgroundColor: colors.sep }} />
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Avatar initials={initials(n.user.displayName)} color={avatarColor(n.user.id)} size={34} />
-                  <Text style={{ flex: 1, fontSize: 15, lineHeight: 22, color: colors.text2 }}>
-                    <Text style={{ fontWeight: '600', color: colors.text }}>{n.user.displayName.split(' ')[0]}</Text>
-                    {` · ${verdictLabel[n.verdict]}\n${n.note ?? ''}`}
-                  </Text>
-                </View>
+          {info.description ? <About text={info.description} /> : null}
+
+          {info.facts.length > 0 ? (
+            <Card title={isPlace ? 'About this place' : 'Details'}>
+              <View style={{ paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
+                {info.facts.map((f) => (
+                  <View key={f.label} style={{ width: f.value.length > 26 ? '100%' : '50%', paddingRight: 8 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 }}>{f.label}</Text>
+                    <Text style={{ fontSize: 15, color: colors.text, marginTop: 3 }}>{f.value}</Text>
+                  </View>
+                ))}
               </View>
-            ))}
-          </Animated.View>
-          {data.myVerdict ? <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>{`You rated this: ${verdictLabel[data.myVerdict]}`}</Text> : null}
+            </Card>
+          ) : null}
+
+          {isPlace && info.coords ? (
+            <PressScale onPress={() => Linking.openURL(mapUrl)} accessibilityRole="button" style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="navigate" size={24} color={colors.link} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>Directions</Text>
+                <Text style={{ fontSize: 13, color: colors.muted }}>{item.subtitle ?? 'Open in your maps app'}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            </PressScale>
+          ) : null}
+
+          {info.people.length > 0 ? (
+            <View>
+              <SectionTitle>{item.category === 'tv' || item.category === 'movie' ? 'Cast' : 'People'}</SectionTitle>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
+                {info.people.map((p) => (
+                  <View key={`${p.name}-${p.role}`} style={{ width: 84, alignItems: 'center', gap: 6 }}>
+                    {p.image ? (
+                      <NetImage uri={p.image} style={{ width: 72, height: 72, borderRadius: 36 }} contentFit="cover" fallback={avatarColor(p.name)} />
+                    ) : (
+                      <Avatar initials={initials(p.name)} color={avatarColor(p.name)} size={72} />
+                    )}
+                    <Text numberOfLines={2} style={{ fontSize: 13, fontWeight: '600', color: colors.text, textAlign: 'center' }}>{p.name}</Text>
+                    {p.role ? <Text numberOfLines={1} style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>{p.role}</Text> : null}
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          {info.images.length > 0 ? (
+            <View>
+              <SectionTitle>{isPlace ? 'Photos' : 'Gallery'}</SectionTitle>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={262} contentContainerStyle={{ gap: 12 }}>
+                {info.images.map((u) => (
+                  <NetImage key={u} uri={u} style={{ width: 250, height: 160, borderRadius: 12 }} contentFit="cover" />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          <Verdicts data={data} />
+
+          {info.links.length > 0 || info.credit ? (
+            <View style={{ gap: 8, alignItems: 'center' }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                {info.links.map((l) => (
+                  <PressScale key={l.url} onPress={() => Linking.openURL(l.url)} style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 18, flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: colors.fill }}>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{l.label}</Text>
+                    <Ionicons name="open-outline" size={14} color={colors.muted} />
+                  </PressScale>
+                ))}
+              </View>
+              {info.credit ? <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>{info.credit}</Text> : null}
+            </View>
+          ) : null}
         </View>
       </Animated.ScrollView>
       {back}
@@ -170,15 +194,164 @@ export default function ItemDetail() {
   );
 }
 
-const kindLabel: Record<Provider['type'], string> = { flatrate: 'Included', rent: 'Rent', buy: 'Buy' };
+/** Three hero layouts: full-bleed photo (places, items with a backdrop), or a poster on a blurred copy of itself. */
+function Hero({ item, info, y }: { item: Item; info: ItemInfo; y: { value: number } }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const zoom = useSharedValue(1.12);
+  useEffect(() => {
+    zoom.set(withTiming(1, { duration: 1400 }));
+  }, [zoom]);
+  const parallax = useAnimatedStyle(() => ({
+    transform: [{ translateY: interpolate(y.value, [-200, 0, HERO], [-100, 0, HERO * 0.4]) }, { scale: zoom.value * interpolate(y.value, [-200, 0], [1.5, 1], 'clamp') }],
+  }));
+
+  const poster = item.imageUrl ?? info.image_url;
+  const wide = item.backdropUrl ?? info.backdrop_url ?? (isPlaceCat(item.category) ? poster : undefined);
+  const posterStyle = !wide && !!poster;
+  const tall = item.category === 'book' ? 1.5 : 1.48;
+
+  return (
+    <View style={{ height: HERO, overflow: 'hidden' }}>
+      <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, parallax]}>
+        {wide ? (
+          <Image source={imgSource(wide)} style={{ flex: 1 }} contentFit="cover" transition={300} />
+        ) : poster ? (
+          <Image source={imgSource(poster)} style={{ flex: 1, opacity: 0.55 }} contentFit="cover" blurRadius={40} transition={300} />
+        ) : (
+          <Poster item={item} height={HERO} radius={0} />
+        )}
+      </Animated.View>
+      <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', colors.bg]} locations={[0, 0.25, 0.55, 1]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+
+      {posterStyle ? (
+        <Animated.View entering={FadeInDown.delay(100).springify().damping(16)} style={{ position: 'absolute', top: insets.top + 56, alignSelf: 'center', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 24, shadowOffset: { width: 0, height: 14 }, elevation: 12 }}>
+          <NetImage uri={poster} style={{ width: 150, height: 150 * tall, borderRadius: 10 }} contentFit="cover" />
+        </Animated.View>
+      ) : null}
+
+      <Animated.View entering={FadeInDown.delay(200).springify().damping(18)} style={{ position: 'absolute', left: 20, right: 20, bottom: 14, gap: 4, alignItems: posterStyle ? 'center' : 'flex-start' }}>
+        <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1, color: colors.muted }}>{categoryLabel[item.category].toUpperCase()}</Text>
+        <Text numberOfLines={3} style={{ fontSize: posterStyle ? 30 : 38, fontWeight: '800', letterSpacing: -1, color: colors.text, textAlign: posterStyle ? 'center' : 'left' }}>
+          {item.title}
+        </Text>
+        {item.subtitle || info.tagline ? (
+          <Text numberOfLines={2} style={{ fontSize: 14, color: colors.text2, textAlign: posterStyle ? 'center' : 'left' }}>{info.tagline && info.tagline !== item.subtitle ? info.tagline : item.subtitle}</Text>
+        ) : null}
+      </Animated.View>
+    </View>
+  );
+}
+
+function MetaLine({ info }: { info: ItemInfo }) {
+  const { colors } = useTheme();
+  if (!info.tags.length && !info.rating) return null;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
+      {info.rating ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: colors.fill }}>
+          <Ionicons name="star" size={13} color="#F5C518" />
+          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{`${info.rating.value}/${info.rating.max}`}</Text>
+          <Text style={{ fontSize: 12, color: colors.muted }}>{info.rating.source}</Text>
+        </View>
+      ) : null}
+      {info.tags.map((t) => (
+        <View key={t} style={{ paddingHorizontal: 10, height: 28, borderRadius: 14, justifyContent: 'center', borderWidth: 1, borderColor: colors.sep }}>
+          <Text style={{ fontSize: 13, color: colors.text2 }}>{t}</Text>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+function IconAction({ icon, label, onPress, active }: { icon: IconName; label: string; onPress: () => void; active?: boolean }) {
+  const { colors } = useTheme();
+  const pop = usePop(active);
+  return (
+    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={{ alignItems: 'center', gap: 4, minWidth: 72, paddingVertical: 6 }}>
+      <Animated.View style={pop}>
+        <Ionicons name={icon} size={26} color={active ? colors.accent : colors.text} />
+      </Animated.View>
+      <Text style={{ fontSize: 12, color: colors.muted }}>{label}</Text>
+    </PressScale>
+  );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text, marginBottom: 10 }}>{children}</Text>;
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
+      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function About({ text }: { text: string }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const long = text.length > 280;
+  return (
+    <View>
+      <SectionTitle>About</SectionTitle>
+      <Text style={{ fontSize: 15, lineHeight: 23, color: colors.text2 }} numberOfLines={open || !long ? undefined : 5}>
+        {text}
+      </Text>
+      {long ? (
+        <PressScale haptic={false} onPress={() => setOpen((o) => !o)} style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' }}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: colors.link }}>{open ? 'Less' : 'More'}</Text>
+        </PressScale>
+      ) : null}
+    </View>
+  );
+}
+
+const kindLabel: Record<Provider['type'], string> = { flatrate: 'Stream', rent: 'Rent', buy: 'Buy' };
 
 function ProviderRow({ provider }: { provider: Provider }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, minHeight: 44 }}>
-      <Text style={{ fontSize: 17, color: colors.text }}>{provider.name}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 48 }}>
+      {provider.logoUrl ? <NetImage uri={provider.logoUrl} style={{ width: 28, height: 28, borderRadius: 6 }} /> : <Ionicons name="tv-outline" size={22} color={colors.muted} />}
+      <Text style={{ flex: 1, fontSize: 17, color: colors.text }}>{provider.name}</Text>
       <Text style={{ fontSize: 15, color: colors.muted }}>{kindLabel[provider.type]}</Text>
     </View>
+  );
+}
+
+function Verdicts({ data }: { data: NonNullable<ReturnType<typeof useItemDetails>['data']> }) {
+  const { colors } = useTheme();
+  const total = verdicts.reduce((n, v) => n + data.counts[v], 0);
+  const score = total > 0 ? Math.round(((data.counts.loved + data.counts.liked) / total) * 100) : null;
+  return (
+    <Animated.View entering={FadeInDown.delay(400).springify()} style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, gap: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{"Friends' Verdict"}</Text>
+        {score !== null ? <Text style={{ fontSize: 15, fontWeight: '600', color: colors.link }}>{`${score}% liked`}</Text> : null}
+      </View>
+      {total === 0 ? (
+        <Text style={{ fontSize: 15, color: colors.muted }}>No one in your circle has rated this yet. Be the first.</Text>
+      ) : (
+        verdicts.map((v, i) => <Bar key={v} v={v} index={i} count={data.counts[v]} total={total} />)
+      )}
+      {data.notes.map((n) => (
+        <View key={n.id} style={{ gap: 12 }}>
+          <View style={{ height: 0.5, backgroundColor: colors.sep }} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Avatar initials={initials(n.user.displayName)} color={avatarColor(n.user.id)} size={34} />
+            <Text style={{ flex: 1, fontSize: 15, lineHeight: 22, color: colors.text2 }}>
+              <Text style={{ fontWeight: '600', color: colors.text }}>{n.user.displayName.split(' ')[0]}</Text>
+              {` · ${verdictLabel[n.verdict]}\n${n.note ?? ''}`}
+            </Text>
+          </View>
+        </View>
+      ))}
+    </Animated.View>
   );
 }
 

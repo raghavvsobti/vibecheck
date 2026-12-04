@@ -1,4 +1,8 @@
+import type { MediaInfo } from '../../supabase/functions/_shared/freeMedia';
 import type { Verdict } from '@/theme/colors';
+
+/** Rich details for an item page: description, facts, cast, gallery, links. */
+export type ItemInfo = MediaInfo;
 
 export type { Verdict };
 
@@ -90,7 +94,8 @@ export type CheckIn = {
   createdAt: string;
 };
 
-export type Relation = 'self' | 'friend' | 'requested' | 'incoming' | 'none';
+/** 'blocked' means you blocked them. People who blocked you are not visible at all. */
+export type Relation = 'self' | 'friend' | 'requested' | 'incoming' | 'blocked' | 'none';
 export type Person = Profile & { relation: Relation };
 
 export type ListEntry = { item: Item; kind: ListKind; recommendedBy?: Profile; doneAt?: string };
@@ -107,6 +112,7 @@ export type Provider = { name: string; type: 'flatrate' | 'rent' | 'buy'; logoUr
 export type ItemDetails = {
   item: Item;
   providers: Provider[];
+  info: ItemInfo;
   counts: Record<Verdict, number>;
   notes: CheckIn[];
   myVerdict?: Verdict;

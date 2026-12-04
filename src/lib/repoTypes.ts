@@ -30,12 +30,17 @@ export interface Repo {
   sendRequest(userId: string): Promise<void>;
   acceptRequest(userId: string): Promise<void>;
   removeFriend(userId: string): Promise<void>;
+  block(userId: string): Promise<void>;
+  unblock(userId: string): Promise<void>;
+  blockedPeople(): Promise<Profile[]>;
 
   searchMedia(q: string, categories?: Category[]): Promise<Item[]>;
   itemDetails(itemId: string): Promise<ItemDetails>;
 
   feed(): Promise<CheckIn[]>;
   postCheckIn(input: CheckInInput): Promise<void>;
+  /** Send an item to friends without checking in. */
+  recommend(item: Item, toIds: string[], message?: string): Promise<void>;
 
   lists(kind: ListKind): Promise<ListEntry[]>;
   savedIds(): Promise<Record<string, ListKind>>;

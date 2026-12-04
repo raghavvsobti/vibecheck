@@ -81,6 +81,25 @@ export function useFriendActions() {
   };
 }
 
+export function useRecommend() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (a: { item: Item; to: string[]; message?: string }) => repo.recommend(a.item, a.to, a.message),
+    onSuccess: () => inv('activity'),
+  });
+}
+
+export const useBlocked = () => useQuery({ queryKey: ['blocked'], queryFn: () => repo.blockedPeople() });
+
+export function useBlockActions() {
+  const inv = useInvalidate();
+  const done = () => inv('people', 'friends', 'profile', 'activity', 'feed', 'blocked', 'top10', 'item');
+  return {
+    block: useMutation({ mutationFn: (id: string) => repo.block(id), onSuccess: done }),
+    unblock: useMutation({ mutationFn: (id: string) => repo.unblock(id), onSuccess: done }),
+  };
+}
+
 export function useSetTopTen() {
   const inv = useInvalidate();
   return useMutation({

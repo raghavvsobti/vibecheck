@@ -1,4 +1,5 @@
-import { Link } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Link, router } from 'expo-router';
 import { Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Poster } from './Poster';
@@ -52,6 +53,14 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
               <Text style={{ fontSize: 15, fontWeight: '600', color: on ? colors.ok : colors.onAccent }}>{on ? 'Saved' : saveLabel[item.category]}</Text>
             </PressScale>
           </Animated.View>
+          <PressScale
+            onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })}
+            accessibilityRole="button"
+            accessibilityLabel={`Send ${item.title} to friends`}
+            style={{ width: 44, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}
+          >
+            <Ionicons name="paper-plane-outline" size={20} color={colors.text} />
+          </PressScale>
           <Link href={`/item/${item.id}`} asChild>
             <PressScale style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
               <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>{item.category === 'place' ? 'Map' : 'Details'}</Text>

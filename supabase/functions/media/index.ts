@@ -1,9 +1,11 @@
 /// <reference lib="deno.ns" />
 // Edge Function: search and details for movies, TV, books, games and places.
 // Deploy: supabase functions deploy media
-// Secrets: TMDB_READ_TOKEN (required), GOOGLE_BOOKS_KEY, GOOGLE_PLACES_KEY, TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET (optional)
-// A provider without its key is skipped, so search still works with just TMDB.
+// Secrets (all optional): TMDB_READ_TOKEN, GOOGLE_BOOKS_KEY, GOOGLE_PLACES_KEY, TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET
+// With no keys, free sources cover everything: Wikipedia (movies, places, games), TVmaze (TV), Open Library (books).
+// A key upgrades that category: TMDB adds trailers and where to watch, Google Places adds live place photos.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { emptyInfo, freeDetails, freeSearch, isFreeSource, stripHtml, type MediaInfo } from '../_shared/freeMedia.ts';
 
 // deno-lint-ignore no-explicit-any
 type Admin = ReturnType<typeof createClient<any>>;
@@ -59,23 +61,6 @@ async function searchTmdb(q: string, want: Category[]): Promise<Row[]> {
     });
 }
 
-async function searchBooks(q: string): Promise<Row[]> {
-  const key = env('GOOGLE_BOOKS_KEY');
-  const data = await getJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=10&printType=books${key ? `&key=${key}` : ''}`);
-  return (data.items ?? []).map((v: any): Row => {
-    const i = v.volumeInfo ?? {};
-    const cover: string | undefined = i.imageLinks?.thumbnail ?? i.imageLinks?.smallThumbnail;
-    return {
-      category: 'book',
-      source: 'google_books',
-      external_id: v.id,
-      title: i.title ?? 'Untitled',
-      subtitle: [(i.authors ?? []).join(', '), (i.publishedDate ?? '').slice(0, 4)].filter(Boolean).join(' · ') || null,
-      image_url: cover ? cover.replace('http://', 'https://') : null,
-    };
-  });
-}
-
 async function searchPlaces(q: string): Promise<Row[]> {
   const key = env('GOOGLE_PLACES_KEY');
   if (!key) return [];
@@ -122,14 +107,25 @@ async function searchGames(q: string): Promise<Row[]> {
 
 // Handlers ------------------------------------------------------------------
 
-async function search(admin: Admin, q: string, categories?: Category[]) {
-  // "All" skips Places: Google bills each call, so places are searched only from the Places filter.
-  const want: Category[] = categories?.length ? categories : ['movie', 'tv', 'book', 'game'];
+async function search(admin: Admin, q: string, categories: Category[] | undefined, country: string) {
+  const paidPlaces = !!env('GOOGLE_PLACES_KEY');
+  // "All" skips Google Places, which bills each call. Free Wikipedia places are fine in "All".
+  const want: Category[] = categories?.length ? categories : ['movie', 'tv', 'book', 'game', ...(paidPlaces ? [] : (['place'] as Category[]))];
+  const wantsPlace = want.includes('place') || want.includes('experience');
   const jobs: Promise<Row[]>[] = [];
-  if (want.includes('movie') || want.includes('tv')) jobs.push(searchTmdb(q, want));
-  if (want.includes('book')) jobs.push(searchBooks(q));
-  if (want.includes('game')) jobs.push(searchGames(q));
-  if ((want.includes('place') || want.includes('experience')) && q.length >= 3) jobs.push(searchPlaces(q));
+  const free: Category[] = [];
+  if (env('TMDB_READ_TOKEN') && (want.includes('movie') || want.includes('tv'))) jobs.push(searchTmdb(q, want));
+  else free.push(...want.filter((c) => c === 'movie' || c === 'tv'));
+  if (want.includes('book')) free.push('book');
+  if (want.includes('game')) {
+    if (env('TWITCH_CLIENT_ID') && env('TWITCH_CLIENT_SECRET')) jobs.push(searchGames(q));
+    else free.push('game');
+  }
+  if (wantsPlace) {
+    if (paidPlaces && q.length >= 3) jobs.push(searchPlaces(q));
+    else if (!paidPlaces) free.push('place');
+  }
+  if (free.length) jobs.push(freeSearch(q, free, { country, booksKey: env('GOOGLE_BOOKS_KEY') || undefined }) as Promise<Row[]>);
 
   // One failing provider must not break the rest.
   const settled = await Promise.allSettled(jobs);
@@ -170,17 +166,56 @@ async function details(admin: Admin, itemId: string, country: string) {
   if (error || !item) throw new Error('Item not found');
   const patch: Record<string, unknown> = {};
   let providers: { name: string; type: 'flatrate' | 'rent' | 'buy'; logoUrl?: string; link?: string }[] = [];
+  let info: MediaInfo = emptyInfo();
+
+  if (isFreeSource(item.source)) {
+    try {
+      info = await freeDetails(item.source, item.external_id, item.category, { country, booksKey: env('GOOGLE_BOOKS_KEY') || undefined });
+      if (!item.image_url && info.image_url) patch.image_url = info.image_url;
+      if (!item.backdrop_url && info.backdrop_url) patch.backdrop_url = info.backdrop_url;
+    } catch (e) {
+      console.error(String(e));
+    }
+  }
 
   if (item.source === 'tmdb' && env('TMDB_READ_TOKEN')) {
     const [kind, id] = String(item.external_id).split(':');
-    const [videos, prov] = await Promise.allSettled([
+    const [videos, prov, full] = await Promise.allSettled([
       getJson(`${TMDB}/${kind}/${id}/videos`, { headers: tmdbHeaders() }),
       getJson(`${TMDB}/${kind}/${id}/watch/providers`, { headers: tmdbHeaders() }),
+      getJson(`${TMDB}/${kind}/${id}?append_to_response=credits,images&include_image_language=null`, { headers: tmdbHeaders() }),
     ]);
+    if (full.status === 'fulfilled') {
+      const d = full.value;
+      const director = (d.credits?.crew ?? []).find((c: any) => c.job === 'Director')?.name ?? (d.created_by ?? []).map((c: any) => c.name).join(', ');
+      const mins = d.runtime ?? d.episode_run_time?.[0];
+      const date: string | undefined = d.release_date ?? d.first_air_date;
+      info = {
+        ...emptyInfo(),
+        description: d.overview || undefined,
+        tagline: d.tagline || undefined,
+        tags: (d.genres ?? []).map((g: any) => g.name),
+        rating: d.vote_average ? { value: Math.round(d.vote_average * 10) / 10, max: 10, source: 'TMDB' } : undefined,
+        facts: [
+          ...(director ? [{ label: kind === 'tv' ? 'Created by' : 'Director', value: director }] : []),
+          ...(date ? [{ label: 'Released', value: date }] : []),
+          ...(mins ? [{ label: kind === 'tv' ? 'Episode length' : 'Runtime', value: mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min` }] : []),
+          ...(d.number_of_seasons ? [{ label: 'Seasons', value: String(d.number_of_seasons) }] : []),
+          ...(d.original_language ? [{ label: 'Language', value: String(d.original_language).toUpperCase() }] : []),
+        ],
+        people: (d.credits?.cast ?? []).slice(0, 12).map((c: any) => ({ name: c.name, role: c.character, image: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : undefined })),
+        images: (d.images?.backdrops ?? []).slice(0, 10).map((b: any) => `https://image.tmdb.org/t/p/w780${b.file_path}`),
+        links: [{ label: 'TMDB', url: `https://www.themoviedb.org/${kind}/${id}` }],
+        credit: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+      };
+    }
     if (videos.status === 'fulfilled') {
       const yt = (videos.value.results ?? []).filter((v: any) => v.site === 'YouTube');
       const best = yt.find((v: any) => v.type === 'Trailer' && v.official) ?? yt.find((v: any) => v.type === 'Trailer') ?? yt[0];
-      if (best?.key) patch.trailer_key = best.key;
+      if (best?.key) {
+        patch.trailer_key = best.key;
+        info.trailer = { youtube: best.key };
+      }
     }
     if (prov.status === 'fulfilled') {
       const region = prov.value.results?.[country] ?? {};
@@ -200,7 +235,16 @@ async function details(admin: Admin, itemId: string, country: string) {
   if (item.source === 'google_places' && env('GOOGLE_PLACES_KEY')) {
     try {
       const key = env('GOOGLE_PLACES_KEY');
-      const place = await getJson(`https://places.googleapis.com/v1/places/${item.external_id}`, { headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'photos' } });
+      const place = await getJson(`https://places.googleapis.com/v1/places/${item.external_id}`, {
+        headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'photos,formattedAddress,location,googleMapsUri' },
+      });
+      info = {
+        ...emptyInfo(),
+        facts: place.formattedAddress ? [{ label: 'Address', value: place.formattedAddress }] : [],
+        coords: place.location ? { lat: place.location.latitude, lon: place.location.longitude } : undefined,
+        links: place.googleMapsUri ? [{ label: 'Google Maps', url: place.googleMapsUri }] : [],
+        credit: 'Place data from Google',
+      };
       const name: string | undefined = place.photos?.[0]?.name;
       if (name) {
         // skipHttpRedirect returns a plain image URL, so the API key never reaches the app.
@@ -218,7 +262,33 @@ async function details(admin: Admin, itemId: string, country: string) {
     if (data) out = data;
   }
   if (photo) out = { ...out, image_url: photo, backdrop_url: photo };
-  return { item: out, providers };
+  if (item.source === 'igdb' && env('TWITCH_CLIENT_ID')) {
+    try {
+      const [g] = await getJson('https://api.igdb.com/v4/games', {
+        method: 'POST',
+        headers: { 'Client-ID': env('TWITCH_CLIENT_ID'), Authorization: `Bearer ${await twitchToken()}` },
+        body: `where id = ${Number(item.external_id)}; fields summary,genres.name,platforms.abbreviation,first_release_date,total_rating,screenshots.image_id,involved_companies.company.name,involved_companies.developer;`,
+      });
+      if (g) {
+        info = {
+          ...emptyInfo(),
+          description: stripHtml(g.summary),
+          tags: (g.genres ?? []).map((x: any) => x.name),
+          rating: g.total_rating ? { value: Math.round(g.total_rating) / 10, max: 10, source: 'IGDB' } : undefined,
+          facts: [
+            ...((g.involved_companies ?? []).find((c: any) => c.developer) ? [{ label: 'Studio', value: (g.involved_companies ?? []).find((c: any) => c.developer).company.name }] : []),
+            ...(g.first_release_date ? [{ label: 'Released', value: String(new Date(g.first_release_date * 1000).getUTCFullYear()) }] : []),
+            ...((g.platforms ?? []).length ? [{ label: 'Platforms', value: g.platforms.map((p: any) => p.abbreviation).filter(Boolean).join(', ') }] : []),
+          ],
+          images: (g.screenshots ?? []).slice(0, 10).map((x: any) => `https://images.igdb.com/igdb/image/upload/t_screenshot_big/${x.image_id}.jpg`),
+          credit: 'Game data from IGDB',
+        };
+      }
+    } catch (e) {
+      console.error(String(e));
+    }
+  }
+  return { item: out, providers, info };
 }
 
 // Per-user cap so one person typing cannot burn the API quota. Counted per function instance.
@@ -246,7 +316,8 @@ Deno.serve(async (req) => {
     if (body.action === 'search') {
       const q = String(body.q ?? '').trim().slice(0, 100);
       if (q.length < 2) return json({ items: [] });
-      return json({ items: await search(admin, q, body.categories) });
+      const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
+      return json({ items: await search(admin, q, body.categories, country) });
     }
     if (body.action === 'details') {
       const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';

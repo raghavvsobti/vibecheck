@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { itemId, seedCheckIns, seedFriendIds, seedIncomingIds, seedItems, seedMatch, seedProfiles, seedTopTen } from '@/data/seed';
-import { slug } from './format';
+import { emptyInfo, freeDetails, freeSearch, isFreeSource, type MediaRow } from '../../supabase/functions/_shared/freeMedia';
+import { deviceRegion, slug } from './format';
 import type { Repo } from './repoTypes';
 import {
   listKindFor,
@@ -8,6 +9,7 @@ import {
   type Category,
   type CheckIn,
   type Item,
+  type ItemInfo,
   type ListKind,
   type Person,
   type Profile,
@@ -17,7 +19,7 @@ import {
 
 // Demo mode: everything lives on the device so the app works before Supabase is connected.
 
-const KEY = 'nextflix-demo-v2';
+const KEY = 'nextflix-demo-v3';
 const ME = 'me';
 const HOUR = 3_600_000;
 
@@ -26,6 +28,9 @@ type StoredCheckIn = { id: string; userId: string; itemId: string; verdict: Verd
 type State = {
   me: Profile | null;
   items: Item[];
+  /** Search results seen recently, so their pages open after a restart. */
+  cache: Item[];
+  blocked: string[];
   friendIds: string[];
   outgoing: string[];
   incoming: string[];
@@ -40,7 +45,9 @@ function seed(): State {
   const now = Date.now();
   return {
     me: null,
-    items: seedItems,
+    items: seedItems.map((i) => ({ ...i })),
+    cache: [],
+    blocked: [],
     friendIds: [...seedFriendIds],
     outgoing: [],
     incoming: [...seedIncomingIds],
@@ -70,7 +77,7 @@ async function S(): Promise<State> {
   if (state) return state;
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    state = raw ? (JSON.parse(raw) as State) : seed();
+    state = raw ? ({ cache: [], blocked: [], ...JSON.parse(raw) } as State) : seed();
   } catch {
     state = seed();
   }
@@ -84,12 +91,64 @@ async function save() {
 const profileOf = (s: State, id: string): Profile =>
   id === ME && s.me ? s.me : (seedProfiles.find((p) => p.id === id) ?? { id, handle: id, displayName: id, isPublic: false });
 
-const itemOf = (s: State, id: string): Item => s.items.find((i) => i.id === id) ?? s.items[0];
+const itemOf = (s: State, id: string): Item => s.items.find((i) => i.id === id) ?? s.cache.find((i) => i.id === id) ?? s.items[0];
+
+/** Keeps an item for good once it is saved, checked in, sent or ranked. */
+function keep(s: State, item: Item) {
+  if (!s.items.some((i) => i.id === item.id)) s.items.push(item);
+}
+
+function rowToItem(s: State, r: MediaRow): Item {
+  const known = [...s.items, ...s.cache].find((i) => i.source === r.source && i.externalId === r.external_id);
+  if (known) return known;
+  const item: Item = {
+    id: `${r.source}-${slug(r.external_id) || Date.now()}`,
+    category: r.category,
+    title: r.title,
+    subtitle: r.subtitle ?? undefined,
+    imageUrl: r.image_url ?? undefined,
+    backdropUrl: r.backdrop_url ?? undefined,
+    source: r.source,
+    externalId: r.external_id,
+  };
+  s.cache = [item, ...s.cache.filter((c) => c.id !== item.id)].slice(0, 300);
+  return item;
+}
+
+// Sample titles start without artwork. The first time one shows up, look it up in the free sources
+// and attach the real source, so posters, photos and detail pages are real.
+const tried = new Set<string>();
+const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+async function hydrateOne(item: Item) {
+  if (item.source !== 'demo' || tried.has(item.id)) return;
+  tried.add(item.id);
+  const cat = item.category === 'experience' ? 'place' : item.category;
+  const rows = await freeSearch(item.title, [cat], { country: deviceRegion() });
+  const best = rows.find((r) => norm(r.title) === norm(item.title)) ?? rows.find((r) => norm(r.title).startsWith(norm(item.title))) ?? rows[0];
+  if (!best) return;
+  item.source = best.source;
+  item.externalId = best.external_id;
+  item.imageUrl = best.image_url ?? item.imageUrl;
+  item.backdropUrl = best.backdrop_url ?? item.backdropUrl;
+}
+
+async function hydrate(s: State, ids: string[]) {
+  const todo = [...new Set(ids)].map((id) => s.items.find((i) => i.id === id)).filter((i): i is Item => !!i && i.source === 'demo' && !tried.has(i.id));
+  if (!todo.length) return;
+  const work = (async () => {
+    // Small batches keep well inside the free sources' rate limits.
+    for (let k = 0; k < todo.length; k += 3) await Promise.allSettled(todo.slice(k, k + 3).map(hydrateOne));
+    await save();
+  })();
+  // Never hold a screen hostage to the network. Whatever finishes in time shows now, the rest next time.
+  await Promise.race([work, new Promise((r) => setTimeout(r, 6000))]);
+}
 
 const relationOf = (s: State, id: string): Relation =>
-  id === ME ? 'self' : s.friendIds.includes(id) ? 'friend' : s.outgoing.includes(id) ? 'requested' : s.incoming.includes(id) ? 'incoming' : 'none';
+  id === ME ? 'self' : s.blocked.includes(id) ? 'blocked' : s.friendIds.includes(id) ? 'friend' : s.outgoing.includes(id) ? 'requested' : s.incoming.includes(id) ? 'incoming' : 'none';
 
-const visibleIds = (s: State) => [ME, ...s.friendIds];
+const visibleIds = (s: State) => [ME, ...s.friendIds.filter((f) => !s.blocked.includes(f))];
 
 function toCheckIn(s: State, c: StoredCheckIn): CheckIn {
   return { id: c.id, user: profileOf(s, c.userId), item: itemOf(s, c.itemId), verdict: c.verdict, note: c.note, visibility: c.visibility, createdAt: c.createdAt };
@@ -146,26 +205,63 @@ export const demoRepo: Repo = {
     const s = await S();
     s.friendIds = s.friendIds.filter((i) => i !== userId);
     s.outgoing = s.outgoing.filter((i) => i !== userId);
+    s.incoming = s.incoming.filter((i) => i !== userId);
     await save();
+  },
+  async block(userId) {
+    const s = await S();
+    if (!s.blocked.includes(userId)) s.blocked.push(userId);
+    s.friendIds = s.friendIds.filter((i) => i !== userId);
+    s.outgoing = s.outgoing.filter((i) => i !== userId);
+    s.incoming = s.incoming.filter((i) => i !== userId);
+    await save();
+  },
+  async unblock(userId) {
+    const s = await S();
+    s.blocked = s.blocked.filter((i) => i !== userId);
+    await save();
+  },
+  async blockedPeople() {
+    const s = await S();
+    return s.blocked.map((id) => profileOf(s, id));
   },
 
   async searchMedia(q, categories) {
     const s = await S();
     const needle = q.trim().toLowerCase();
     if (!needle) return [];
-    return delay(s.items.filter((i) => i.title.toLowerCase().includes(needle) && (!categories || categories.includes(i.category))).slice(0, 20));
+    const rows = await freeSearch(q.trim(), categories, { country: deviceRegion() }).catch(() => [] as MediaRow[]);
+    if (rows.length) {
+      const items = rows.map((r) => rowToItem(s, r));
+      await save();
+      return items;
+    }
+    // Offline: fall back to titles already on the device.
+    return [...s.items, ...s.cache].filter((i) => i.title.toLowerCase().includes(needle) && (!categories || categories.includes(i.category))).slice(0, 20);
   },
   async itemDetails(id) {
     const s = await S();
     const item = itemOf(s, id);
+    await hydrate(s, [item.id]);
+    let info: ItemInfo = emptyInfo();
+    if (isFreeSource(item.source)) {
+      try {
+        info = await freeDetails(item.source, item.externalId, item.category, { country: deviceRegion() });
+        if (!item.imageUrl && info.image_url) item.imageUrl = info.image_url;
+        if (!item.backdropUrl && info.backdrop_url) item.backdropUrl = info.backdrop_url;
+      } catch {
+        // Offline or source down: the page still shows what is stored.
+      }
+    }
     const visible = visibleIds(s);
     const rows = s.checkIns.filter((c) => c.itemId === id && visible.includes(c.userId));
     const counts: Record<Verdict, number> = { loved: 0, liked: 0, timepass: 0, skip: 0 };
     rows.forEach((c) => (counts[c.verdict] += 1));
-    const providers = item.category === 'movie' || item.category === 'tv' ? [{ name: 'Netflix', type: 'flatrate' as const }, { name: 'Apple TV', type: 'rent' as const }, { name: 'Prime Video', type: 'buy' as const }] : [];
+    const providers = info.streaming.map((name) => ({ name, type: 'flatrate' as const }));
     return {
       item,
       providers,
+      info,
       counts,
       notes: rows.filter((c) => c.note && c.userId !== ME).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3).map((c) => toCheckIn(s, c)),
       myVerdict: rows.find((c) => c.userId === ME)?.verdict,
@@ -175,23 +271,32 @@ export const demoRepo: Repo = {
   async feed() {
     const s = await S();
     const visible = visibleIds(s);
-    return s.checkIns
-      .filter((c) => visible.includes(c.userId))
+    const rows = s.checkIns.filter((c) => visible.includes(c.userId));
+    await hydrate(s, rows.map((c) => c.itemId));
+    return rows
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((c) => toCheckIn(s, c));
   },
   async postCheckIn(input) {
     const s = await S();
-    if (!s.items.some((i) => i.id === input.item.id)) s.items.push(input.item);
+    keep(s, input.item);
     const createdAt = new Date().toISOString();
     s.checkIns.push({ id: `c-${Date.now()}`, userId: ME, itemId: input.item.id, verdict: input.verdict, note: input.note, visibility: input.visibility, createdAt });
     for (const to of input.recommendTo) s.recs.push({ id: `r-${Date.now()}-${to}`, fromId: ME, toId: to, itemId: input.item.id, message: input.note, createdAt });
     if (input.promptId) s.prompts = s.prompts.filter((p) => p.id !== input.promptId);
     await save();
   },
+  async recommend(item, toIds, message) {
+    const s = await S();
+    keep(s, item);
+    const createdAt = new Date().toISOString();
+    for (const to of toIds) if (s.friendIds.includes(to)) s.recs.push({ id: `r-${Date.now()}-${to}`, fromId: ME, toId: to, itemId: item.id, message, createdAt });
+    await save();
+  },
 
   async lists(kind) {
     const s = await S();
+    await hydrate(s, s.list.filter((l) => l.kind === kind).map((l) => l.itemId));
     return s.list
       .filter((l) => l.kind === kind)
       .map((l) => ({ item: itemOf(s, l.itemId), kind: l.kind, recommendedBy: l.recommendedBy ? profileOf(s, l.recommendedBy) : undefined, doneAt: l.doneAt }));
@@ -202,7 +307,7 @@ export const demoRepo: Repo = {
   },
   async saveItem(item, recommendedBy) {
     const s = await S();
-    if (!s.items.some((i) => i.id === item.id)) s.items.push(item);
+    keep(s, item);
     if (!s.list.some((l) => l.itemId === item.id)) s.list.unshift({ itemId: item.id, kind: listKindFor[item.category], recommendedBy: recommendedBy && recommendedBy !== ME ? recommendedBy : undefined });
     await save();
   },
@@ -227,17 +332,19 @@ export const demoRepo: Repo = {
       relation,
       checkinCount: s.checkIns.filter((c) => c.userId === profile.id).length + (profile.id === 'aisha' ? 210 : 40),
       friendCount: profile.id === ME ? s.friendIds.length : 38,
-      canSee: relation === 'self' || relation === 'friend' || profile.isPublic,
+      canSee: relation === 'self' || relation === 'friend' || (profile.isPublic && relation !== 'blocked'),
     };
   },
   async topTen(userId, category) {
     const s = await S();
+    if (s.blocked.includes(userId)) return [];
     const ids = s.topTen[userId === 'me' ? ME : userId]?.[category] ?? [];
+    await hydrate(s, ids);
     return ids.map((id) => itemOf(s, id));
   },
   async setTopTen(category, items) {
     const s = await S();
-    for (const it of items) if (!s.items.some((i) => i.id === it.id)) s.items.push(it);
+    for (const it of items) keep(s, it);
     s.topTen[ME] = { ...s.topTen[ME], [category]: items.slice(0, 10).map((i) => i.id) };
     await save();
   },
@@ -248,7 +355,9 @@ export const demoRepo: Repo = {
   async activity() {
     const s = await S();
     const out: ActivityEvent[] = [];
+    await hydrate(s, s.recs.map((r) => r.itemId));
     for (const r of s.recs) {
+      if (s.blocked.includes(r.fromId) || s.blocked.includes(r.toId)) continue;
       if (r.toId === ME) out.push({ type: 'rec', id: r.id, from: profileOf(s, r.fromId), item: itemOf(s, r.itemId), message: r.message, createdAt: r.createdAt });
       if (r.fromId === ME) {
         const seen = s.checkIns.find((c) => c.userId === r.toId && c.itemId === r.itemId && c.createdAt > r.createdAt);
@@ -260,6 +369,7 @@ export const demoRepo: Repo = {
   },
   async watchPrompts() {
     const s = await S();
+    await hydrate(s, s.prompts.map((p) => p.itemId));
     return s.prompts.filter((p) => !p.dismissed).map((p) => ({ id: p.id, item: itemOf(s, p.itemId), provider: p.provider, finishedAt: p.finishedAt }));
   },
   async dismissPrompt(id) {
@@ -275,6 +385,7 @@ export const demoRepo: Repo = {
       if (!item) {
         item = { id: `tv-${slug(e.title)}`, category: 'tv', title: e.title, source: 'demo', externalId: slug(e.title) };
         s.items.push(item);
+        await hydrateOne(item).catch(() => {});
       }
       const finishedAt = e.finishedAt.toISOString();
       if (s.prompts.some((p) => p.itemId === item!.id && p.finishedAt === finishedAt)) continue;

@@ -285,7 +285,7 @@ async function wikiDetails(title: string, category?: MediaCategory): Promise<Med
     description: s.extract,
     tagline: s.description,
     facts: isPlace
-      ? [...fact('About', s.description), ...(c ? fact('Coordinates', `${Math.abs(c.lat).toFixed(3)}° ${c.lat >= 0 ? 'N' : 'S'}, ${Math.abs(c.lon).toFixed(3)}° ${c.lon >= 0 ? 'E' : 'W'}`) : [])]
+      ? [...(c ? fact('Coordinates', `${Math.abs(c.lat).toFixed(3)}° ${c.lat >= 0 ? 'N' : 'S'}, ${Math.abs(c.lon).toFixed(3)}° ${c.lon >= 0 ? 'E' : 'W'}`) : [])]
       : [
           ...fact('Released', (s.description ?? '').match(/\b(19|20)\d{2}\b/)?.[0]),
           ...fact(category === 'game' ? 'Studio' : 'Director', (s.description ?? '').match(/\bby (.+)$/i)?.[1]),

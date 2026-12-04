@@ -37,6 +37,27 @@ language sql stable security definer set search_path = public as $$
   );
 $$;
 
+-- Blocks: the blocker stops seeing the blocked user and the other way round.
+create table public.blocks (
+  blocker uuid not null references public.profiles on delete cascade,
+  blocked uuid not null references public.profiles on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked),
+  check (blocker <> blocked)
+);
+
+-- True when either user blocked the other.
+create or replace function public.is_blocked(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from blocks where (blocker = a and blocked = b) or (blocker = b and blocked = a));
+$$;
+
+-- True when `who` blocked `target`. Runs as owner so the blocked person's queries can check it.
+create or replace function public.has_blocked(who uuid, target uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from blocks where blocker = who and blocked = target);
+$$;
+
 -- Items: one row per movie, show, book, game or place, cached from its source API.
 create type item_category as enum ('movie', 'tv', 'book', 'game', 'place', 'experience');
 create table public.items (
@@ -123,13 +144,15 @@ alter table public.recommendations enable row level security;
 alter table public.list_items enable row level security;
 alter table public.top_ten enable row level security;
 alter table public.watch_events enable row level security;
+alter table public.blocks enable row level security;
 
-create policy "profiles readable by signed-in users" on public.profiles for select to authenticated using (true);
+-- Someone who blocked you disappears for you. People you blocked stay visible so you can unblock them.
+create policy "profiles readable by signed-in users" on public.profiles for select to authenticated using (not has_blocked(id, auth.uid()));
 create policy "own profile insert" on public.profiles for insert to authenticated with check (id = auth.uid());
 create policy "own profile update" on public.profiles for update to authenticated using (id = auth.uid());
 
 create policy "see own friendships" on public.friendships for select to authenticated using (auth.uid() in (user_a, user_b));
-create policy "send request" on public.friendships for insert to authenticated with check (requested_by = auth.uid() and auth.uid() in (user_a, user_b) and status = 'pending');
+create policy "send request" on public.friendships for insert to authenticated with check (requested_by = auth.uid() and auth.uid() in (user_a, user_b) and status = 'pending' and not is_blocked(user_a, user_b));
 create policy "accept request" on public.friendships for update to authenticated using (auth.uid() in (user_a, user_b) and requested_by <> auth.uid());
 create policy "remove friendship" on public.friendships for delete to authenticated using (auth.uid() in (user_a, user_b));
 
@@ -138,22 +161,25 @@ create policy "items readable" on public.items for select to authenticated using
 
 create policy "checkins visible" on public.checkins for select to authenticated using (
   user_id = auth.uid()
-  or are_friends(auth.uid(), user_id)
-  or (visibility = 'public' and exists (select 1 from profiles p where p.id = user_id and p.is_public))
+  or (
+    not is_blocked(auth.uid(), user_id)
+    and (are_friends(auth.uid(), user_id) or (visibility = 'public' and exists (select 1 from profiles p where p.id = user_id and p.is_public)))
+  )
 );
 create policy "own checkins write" on public.checkins for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
-create policy "recs between friends" on public.recommendations for select to authenticated using (auth.uid() in (from_user, to_user));
+create policy "recs between friends" on public.recommendations for select to authenticated using (auth.uid() in (from_user, to_user) and not is_blocked(from_user, to_user));
 create policy "send rec to friend" on public.recommendations for insert to authenticated with check (from_user = auth.uid() and are_friends(from_user, to_user));
 
 create policy "own lists" on public.list_items for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 create policy "top ten visible" on public.top_ten for select to authenticated using (
   user_id = auth.uid()
-  or are_friends(auth.uid(), user_id)
-  or exists (select 1 from profiles p where p.id = user_id and p.is_public)
+  or (not is_blocked(auth.uid(), user_id) and (are_friends(auth.uid(), user_id) or exists (select 1 from profiles p where p.id = user_id and p.is_public)))
 );
 create policy "own top ten write" on public.top_ten for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create policy "own blocks" on public.blocks for all to authenticated using (blocker = auth.uid()) with check (blocker = auth.uid());
 
 create policy "own watch events" on public.watch_events for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
@@ -187,7 +213,7 @@ create or replace function public.friend_count(uid uuid)
 returns integer language sql stable security definer set search_path = public as $$
   -- Hidden (0) on a private profile unless you are that person or their friend.
   select case
-    when uid = auth.uid() or are_friends(auth.uid(), uid) or exists (select 1 from profiles where id = uid and is_public)
+    when uid = auth.uid() or are_friends(auth.uid(), uid) or (not is_blocked(auth.uid(), uid) and exists (select 1 from profiles where id = uid and is_public))
     then (select count(*)::int from friendships where status = 'accepted' and uid in (user_a, user_b))
     else 0 end;
 $$;
@@ -220,3 +246,17 @@ revoke all on function public.set_top_ten(item_category, uuid[]) from public, an
 grant execute on function public.delete_my_account() to authenticated;
 grant execute on function public.friend_count(uuid) to authenticated;
 grant execute on function public.set_top_ten(item_category, uuid[]) to authenticated;
+
+-- Block someone: hides both of you from each other and ends any friendship or request.
+create or replace function public.block_user(target uuid)
+returns void language plpgsql security invoker set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if target = auth.uid() then raise exception 'You cannot block yourself'; end if;
+  insert into blocks (blocker, blocked) values (auth.uid(), target) on conflict do nothing;
+  delete from friendships where user_a = least(auth.uid(), target) and user_b = greatest(auth.uid(), target);
+end;
+$$;
+
+revoke all on function public.block_user(uuid) from public, anon;
+grant execute on function public.block_user(uuid) to authenticated;
