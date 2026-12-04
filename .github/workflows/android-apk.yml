@@ -1,0 +1,76 @@
+name: Android APK
+
+# Builds an installable APK on every push to main, or on demand from the Actions tab.
+# Supabase keys come from repo secrets. Without them the APK runs in demo mode.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'supabase/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      # Release build signed with the debug key: installable by sideloading, not for the Play Store.
+      # arm64 only keeps the build fast and the APK small. Covers every phone from the last 7+ years.
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - name: Name the APK
+        id: apk
+        run: |
+          MODE=$([ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && echo live || echo demo)
+          NAME="nextflix-${MODE}-${GITHUB_RUN_NUMBER}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.name }}
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Nextflix APK ${{ github.run_number }} (${{ steps.apk.outputs.mode }})
+          files: ${{ steps.apk.outputs.name }}
+          make_latest: true
+          body: |
+            Install on Android: open this page on your phone, tap the .apk file, then allow installs from your browser when asked.
+            Mode: ${{ steps.apk.outputs.mode }}. Commit ${{ github.sha }}.
