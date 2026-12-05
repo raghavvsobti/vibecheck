@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressScale } from '@/components/ui';
 import { useAuth } from '@/state/auth';
 import { useTheme } from '@/theme';
+import { enter } from '@/theme/motion';
 
 const TILES = ['#B5653A', '#3A4A6B', '#6A8CAF', '#7A7A55', '#8A2E3B', '#4A3A6B', '#3A6B5A', '#C08A4A', '#5E9CFF', '#6E3B22', '#2E5E4E', '#9A4A6A', '#44342A', '#B33A2A', '#3B5B8A', '#7A5A2A'];
 
@@ -54,11 +55,11 @@ export default function SignIn() {
       <LinearGradient colors={['transparent', colors.bg]} locations={[0, 0.45]} style={styles.fade} />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
-        <Animated.View entering={FadeInDown.delay(350).springify().damping(18)}>
+        <Animated.View entering={enter(2)}>
           <Text style={[styles.brand, { color: colors.accent }]}>Nextflix</Text>
           <Text style={[styles.tagline, { color: colors.text }]}>What your friends loved.{'\n'}Watch, read, play and go next.</Text>
         </Animated.View>
-        <Animated.View entering={FadeInDown.delay(450).springify().damping(18)} style={{ gap: 10, marginTop: 12 }}>
+        <Animated.View entering={enter(3)} style={{ gap: 10, marginTop: 12 }}>
           {demo ? (
             <>
               <PressScale onPress={() => run(startDemo)} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent }]}>

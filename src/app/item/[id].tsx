@@ -6,14 +6,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import Animated, {
-  FadeIn,
-  FadeInDown,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +20,7 @@ import { Avatar, PressScale, Separator, usePop } from '@/components/ui';
 import { useItemDetails, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, deviceRegion, initials } from '@/lib/format';
 import { categoryLabel, type Item, type ItemInfo, type Provider } from '@/lib/types';
+import { DUR, ease, enter, fade } from '@/theme/motion';
 import { useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -83,7 +81,7 @@ export default function ItemDetail() {
         <Hero item={item} info={info} y={y} />
 
         <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 18 }}>
-          <Animated.View entering={FadeInDown.delay(250).springify()} style={{ gap: 12 }}>
+          <Animated.View entering={enter(2)} style={{ gap: 12 }}>
             <MetaLine info={info} />
             <PressScale onPress={primary.onPress} accessibilityRole="button" style={{ minHeight: 50, borderRadius: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip }}>
               <Ionicons name={primary.icon} size={20} color={colors.onChip} />
@@ -98,7 +96,7 @@ export default function ItemDetail() {
           </Animated.View>
 
           {playing && trailer ? (
-            <Animated.View entering={FadeIn.springify()}>
+            <Animated.View entering={fade()}>
               <TrailerPlayer youtube={trailer.youtube} url={trailer.url} />
             </Animated.View>
           ) : null}
@@ -198,9 +196,9 @@ export default function ItemDetail() {
 function Hero({ item, info, y }: { item: Item; info: ItemInfo; y: { value: number } }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const zoom = useSharedValue(1.12);
+  const zoom = useSharedValue(1.04);
   useEffect(() => {
-    zoom.set(withTiming(1, { duration: 1400 }));
+    zoom.set(withTiming(1, { duration: 900, easing: ease }));
   }, [zoom]);
   const parallax = useAnimatedStyle(() => ({
     transform: [{ translateY: interpolate(y.value, [-200, 0, HERO], [-100, 0, HERO * 0.4]) }, { scale: zoom.value * interpolate(y.value, [-200, 0], [1.5, 1], 'clamp') }],
@@ -225,12 +223,12 @@ function Hero({ item, info, y }: { item: Item; info: ItemInfo; y: { value: numbe
       <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', colors.bg]} locations={[0, 0.25, 0.55, 1]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
 
       {posterStyle ? (
-        <Animated.View entering={FadeInDown.delay(100).springify().damping(16)} style={{ position: 'absolute', top: insets.top + 56, alignSelf: 'center', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 24, shadowOffset: { width: 0, height: 14 }, elevation: 12 }}>
+        <Animated.View entering={fade()} style={{ position: 'absolute', top: insets.top + 56, alignSelf: 'center', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 24, shadowOffset: { width: 0, height: 14 }, elevation: 12 }}>
           <NetImage uri={poster} style={{ width: 150, height: 150 * tall, borderRadius: 10 }} contentFit="cover" />
         </Animated.View>
       ) : null}
 
-      <Animated.View entering={FadeInDown.delay(200).springify().damping(18)} style={{ position: 'absolute', left: 20, right: 20, bottom: 14, gap: 4, alignItems: posterStyle ? 'center' : 'flex-start' }}>
+      <Animated.View entering={enter(1)} style={{ position: 'absolute', left: 20, right: 20, bottom: 14, gap: 4, alignItems: posterStyle ? 'center' : 'flex-start' }}>
         <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1, color: colors.muted }}>{categoryLabel[item.category].toUpperCase()}</Text>
         <Text numberOfLines={3} style={{ fontSize: posterStyle ? 30 : 38, fontWeight: '800', letterSpacing: -1, color: colors.text, textAlign: posterStyle ? 'center' : 'left' }}>
           {item.title}
@@ -329,7 +327,7 @@ function Verdicts({ data }: { data: NonNullable<ReturnType<typeof useItemDetails
   const total = verdicts.reduce((n, v) => n + data.counts[v], 0);
   const score = total > 0 ? Math.round(((data.counts.loved + data.counts.liked) / total) * 100) : null;
   return (
-    <Animated.View entering={FadeInDown.delay(400).springify()} style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, gap: 12 }}>
+    <Animated.View entering={enter(3)} style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{"Friends' Verdict"}</Text>
         {score !== null ? <Text style={{ fontSize: 15, fontWeight: '600', color: colors.link }}>{`${score}% liked`}</Text> : null}
@@ -359,7 +357,7 @@ function Bar({ v, index, count, total }: { v: Verdict; index: number; count: num
   const { colors } = useTheme();
   const w = useSharedValue(0);
   useEffect(() => {
-    w.set(withDelay(500 + index * 90, withSpring(count / total, { damping: 18 })));
+    w.set(withDelay(200 + index * 50, withTiming(count / total, { duration: DUR.slow, easing: ease })));
   }, [w, count, total, index]);
   const fill = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
   return (

@@ -11,6 +11,7 @@ import { useFriends, useItemDetails, useRecommend } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Profile } from '@/lib/types';
 import { useTheme } from '@/theme';
+import { DUR, ease, fade } from '@/theme/motion';
 
 /** "Send to friends" sheet: pick any number of friends, add a note, send. */
 export default function Send() {
@@ -58,10 +59,10 @@ export default function Send() {
   if (sentTo) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <Animated.View entering={ZoomIn.springify().damping(14)} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View entering={ZoomIn.duration(DUR.base).easing(ease)} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="paper-plane" size={34} color={colors.onAccent} />
         </Animated.View>
-        <Animated.Text entering={FadeIn.delay(150)} style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{`Sent to ${sentTo}`}</Animated.Text>
+        <Animated.Text entering={fade(120)} style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{`Sent to ${sentTo}`}</Animated.Text>
       </View>
     );
   }
@@ -134,7 +135,7 @@ function FriendTile({ friend, on, onPress }: { friend: Profile; on: boolean; onP
           <Avatar initials={initials(friend.displayName)} color={avatarColor(friend.id)} size={56} />
         </View>
         {on ? (
-          <Animated.View entering={ZoomIn.springify().damping(12)} style={{ position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.accent, borderWidth: 2, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View entering={FadeIn.duration(DUR.fast)} style={{ position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.accent, borderWidth: 2, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="checkmark" size={14} color={colors.onAccent} />
           </Animated.View>
         ) : null}

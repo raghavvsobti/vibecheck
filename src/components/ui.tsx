@@ -12,14 +12,14 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Animated, {
-  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { spring, useTheme, verdictLabel, type Verdict } from '@/theme';
+import { useTheme, verdictLabel, type Verdict } from '@/theme';
+import { DUR, ease, enter, settle } from '@/theme/motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -36,8 +36,8 @@ export function PressScale({
   return (
     <AnimatedPressable
       {...rest}
-      onPressIn={() => scale.set(withSpring(0.95, spring))}
-      onPressOut={() => scale.set(withSpring(1, spring))}
+      onPressIn={() => scale.set(withTiming(0.97, { duration: DUR.fast, easing: ease }))}
+      onPressOut={() => scale.set(withTiming(1, { duration: DUR.base, easing: ease }))}
       onPress={(e) => {
         if (haptic) Haptics.selectionAsync().catch(() => {});
         onPress?.(e);
@@ -49,19 +49,19 @@ export function PressScale({
   );
 }
 
-/** Runs a quick overshoot "pop" every time `trigger` changes. */
+/** A small, quick swell when `trigger` changes. Confirms a tap without bouncing. */
 export function usePop(trigger: unknown) {
   const s = useSharedValue(1);
   useEffect(() => {
-    s.set(withSequence(withTiming(0.9, { duration: 90 }), withSpring(1, { damping: 8, stiffness: 260 })));
+    s.set(withSequence(withTiming(1.06, { duration: 110, easing: ease }), withTiming(1, { duration: 180, easing: ease })));
   }, [trigger, s]);
   return useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 }
 
-/** Staggered rise-in for lists and cards. */
+/** Gentle fade-in for screen sections. */
 export function Rise({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <Animated.View entering={FadeInDown.delay(60 + index * 80).springify().damping(18)} style={style}>
+    <Animated.View entering={enter(index)} style={style}>
       {children}
     </Animated.View>
   );
@@ -91,7 +91,7 @@ export function Segmented({ options, value, onChange }: { options: string[]; val
   const x = useSharedValue(0);
   const seg = width > 0 ? (width - 4) / options.length : 0;
   useEffect(() => {
-    x.set(withSpring(value * seg, { damping: 20, stiffness: 240 }));
+    x.set(withSpring(value * seg, settle));
   }, [value, seg, x]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (

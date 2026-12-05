@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
@@ -11,6 +11,7 @@ import { useBlockActions, useFriendActions, useProfileView, useSetTopTen, useTas
 import { avatarColor, initials } from '@/lib/format';
 import { topCategories, type Item, type Profile, type Relation } from '@/lib/types';
 import { useTheme } from '@/theme';
+import { layout } from '@/theme/motion';
 
 export default function FriendProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -125,7 +126,7 @@ export default function FriendProfile() {
               ) : (
                 <Animated.View key={cat} entering={FadeIn.duration(250)} style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
                   {items.map((it, i) => (
-                    <Animated.View key={it.id} layout={LinearTransition.springify().damping(18)}>
+                    <Animated.View key={it.id} layout={layout}>
                       <TopRow item={it} rank={i + 1} editing={isSelf} onUp={() => move(i, i - 1)} onDown={() => move(i, i + 1)} onRemove={() => drop(i)} />
                     </Animated.View>
                   ))}

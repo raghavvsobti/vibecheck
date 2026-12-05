@@ -3,13 +3,14 @@ import { Link } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
 import { Avatar, EmptyState, LargeTitle, PressScale, Rise, SectionLabel, Separator } from '@/components/ui';
 import { useActivity, useDismissPrompt, useFriendActions, usePostCheckIn, useWatchPrompts } from '@/hooks/data';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
 import type { ActivityEvent, WatchPrompt } from '@/lib/types';
+import { fade, layout } from '@/theme/motion';
 import { useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
 const providerLabel: Record<string, string> = { netflix: 'Netflix', prime: 'Prime Video', trakt: 'Trakt', other: 'your history' };
@@ -78,7 +79,7 @@ function PromptCard({ prompt }: { prompt: WatchPrompt }) {
   };
 
   return (
-    <Animated.View layout={LinearTransition.springify().damping(18)} style={{ backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden' }}>
+    <Animated.View layout={layout} style={{ backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden' }}>
       <View>
         <Poster item={prompt.item} height={150} radius={0} backdrop />
         <View style={{ position: 'absolute', left: 14, top: 12, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)' }}>
@@ -101,7 +102,7 @@ function PromptCard({ prompt }: { prompt: WatchPrompt }) {
             </PressScale>
           </Animated.View>
         ) : (
-          <Animated.View key="done" entering={FadeIn.springify()} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Animated.View key="done" entering={fade()} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.okBg, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="checkmark" size={22} color={colors.ok} />
             </View>

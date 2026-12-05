@@ -6,6 +6,7 @@ import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressScale } from './ui';
 import { useTheme } from '@/theme';
+import { ease } from '@/theme/motion';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -55,8 +56,8 @@ export function ActionSheet({ visible, onClose, header, options }: { visible: bo
       )}
       {!closing && (
         <Animated.View
-          entering={SlideInDown.springify().damping(22).stiffness(220)}
-          exiting={SlideOutDown.duration(200)}
+          entering={SlideInDown.duration(280).easing(ease)}
+          exiting={SlideOutDown.duration(200).easing(ease)}
           style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 12, paddingTop: 8 }}
         >
           <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center', marginBottom: 8 }} />
