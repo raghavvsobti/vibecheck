@@ -128,16 +128,19 @@ export function Segmented({ options, value, onChange }: { options: string[]; val
   );
 }
 
+/** Glass pill, after the latest streaming-app look. The selected chip is brighter. */
 export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const fill = isDark ? (active ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.08)') : active ? 'rgba(0,0,0,0.14)' : 'rgba(0,0,0,0.04)';
+  const line = isDark ? (active ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.18)') : active ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.12)';
   return (
     <PressScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      style={{ minHeight: 34, paddingHorizontal: 16, borderRadius: 17, justifyContent: 'center', backgroundColor: active ? colors.chip : colors.card }}
+      style={{ minHeight: 40, paddingHorizontal: 18, borderRadius: 14, justifyContent: 'center', borderWidth: 1, borderColor: line, backgroundColor: fill }}
     >
-      <Text style={{ fontSize: 14, fontWeight: '600', color: active ? colors.onChip : colors.text }}>{label}</Text>
+      <Text style={{ fontSize: 15, fontWeight: active ? '700' : '600', color: active ? colors.text : colors.text2 }}>{label}</Text>
     </PressScale>
   );
 }

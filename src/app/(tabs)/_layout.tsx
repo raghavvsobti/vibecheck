@@ -1,7 +1,7 @@
-import { Platform, StyleSheet, type ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { BlurView } from 'expo-blur';
+import { FloatingTabBar } from '@/components/FloatingTabBar';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useActivity, useWatchPrompts } from '@/hooks/data';
 import { useTheme } from '@/theme';
@@ -10,21 +10,20 @@ type IconName = keyof typeof Ionicons.glyphMap;
 
 const icon = (on: IconName, off: IconName) =>
   function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
-    return <Ionicons name={focused ? on : off} size={26} color={color as string} />;
+    return <Ionicons name={focused ? on : off} size={24} color={color as string} />;
   };
 
 export default function TabsLayout() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const badge = (useWatchPrompts().data?.length ?? 0) + (useActivity().data?.filter((e) => e.type === 'request').length ?? 0);
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.link,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { position: 'absolute', borderTopColor: colors.sep, backgroundColor: Platform.OS === 'ios' ? 'transparent' : colors.card },
-        tabBarBackground: () =>
-          Platform.OS === 'ios' ? <BlurView intensity={80} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null,
+        tabBarStyle: { position: 'absolute' },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Feed', tabBarIcon: icon('home', 'home-outline') }} />

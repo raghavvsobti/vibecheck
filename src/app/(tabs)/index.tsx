@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { AppMark } from '@/components/AppMark';
 import { FeedCard } from '@/components/FeedCard';
 import { FilterBar } from '@/components/FilterSheet';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
@@ -40,17 +41,16 @@ export default function Feed() {
     const cats = FILTERS[i][1];
     return (data ?? []).filter((c) => !cats || cats.includes(c.item.category));
   };
-  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
 
   return (
     <Screen onRefresh={refetch} refreshing={isRefetching}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <View>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 4 }}>{today}</Text>
-          <LargeTitle>Feed</LargeTitle>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 4 }}>
+          <AppMark />
+          <LargeTitle style={{ paddingHorizontal: 0 }}>Feed</LargeTitle>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <PressScale onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' }}>
+          <PressScale onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="settings-outline" size={20} color={colors.text} />
           </PressScale>
           <Link href="/friend/me" asChild>
