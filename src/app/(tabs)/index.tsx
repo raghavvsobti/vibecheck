@@ -71,6 +71,11 @@ export default function Feed() {
         </ScrollView>
       </View>
 
+      {/* Outside the swipe pager: a horizontal row inside it would steal the swipe and switch tabs. */}
+      {!isLoading && !error ? (
+        <FilterBar rows={pageItems(filter)} value={filtersBy[filter] ?? EMPTY_FILTERS} onChange={(v) => setFiltersBy((m) => ({ ...m, [filter]: v }))} />
+      ) : null}
+
       {isLoading ? (
         <FeedSkeleton count={3} />
       ) : error ? (
@@ -93,7 +98,6 @@ export default function Feed() {
               const filtered = shown.length < all.length;
               return (
                 <View style={{ gap: 16, paddingHorizontal: 16, minHeight: 480 }}>
-                  <FilterBar rows={all} value={f} onChange={(v) => setFiltersBy((m) => ({ ...m, [i]: v }))} />
                   {shown.length === 0 && filtered ? (
                     <EmptyState title="No matches" body="Clear a filter to see everything." />
                   ) : shown.length === 0 ? (

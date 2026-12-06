@@ -18,7 +18,7 @@ export function GenreChips({ genres, value, onChange }: { genres: string[]; valu
   const list = value && !genres.includes(value) ? [value, ...genres] : genres;
   if (list.length === 0) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} accessibilityLabel="Genres">
+    <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} accessibilityLabel="Genres">
       {list.map((g) => {
         const on = g === value;
         return (
