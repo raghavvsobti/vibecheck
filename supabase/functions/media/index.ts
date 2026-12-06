@@ -5,7 +5,7 @@
 // With no keys, free sources cover everything: Wikipedia (movies, places, games), TVmaze (TV), Open Library (books).
 // A key upgrades that category: TMDB adds trailers and where to watch, Google Places adds live place photos.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, stripHtml, type MediaInfo } from '../_shared/freeMedia.ts';
+import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, normGenres, stripHtml, type MediaInfo } from '../_shared/freeMedia.ts';
 
 // deno-lint-ignore no-explicit-any
 type Admin = ReturnType<typeof createClient<any>>;
@@ -19,7 +19,16 @@ type Row = {
   image_url?: string | null;
   backdrop_url?: string | null;
   trailer_key?: string | null;
+  genres?: string[];
 };
+
+// TMDB genre ids (movie and TV) to names; normGenres then maps them to the app's list.
+const TMDB_GENRES: Record<number, string> = {
+  28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary', 18: 'Drama', 10751: 'Family',
+  14: 'Fantasy', 36: 'History', 27: 'Horror', 10402: 'Music', 9648: 'Mystery', 10749: 'Romance', 878: 'Science Fiction',
+  53: 'Thriller', 10752: 'War', 37: 'Western', 10759: 'Action & Adventure', 10762: 'Kids', 10765: 'Sci-Fi & Fantasy', 10768: 'War & Politics',
+};
+const tmdbGenres = (ids: number[] | undefined, kind: Category) => normGenres((ids ?? []).map((i) => TMDB_GENRES[i]), kind);
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -57,6 +66,7 @@ async function searchTmdb(q: string, want: Category[]): Promise<Row[]> {
         subtitle: date ? date.slice(0, 4) : null,
         image_url: r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : null,
         backdrop_url: r.backdrop_path ? `https://image.tmdb.org/t/p/w780${r.backdrop_path}` : null,
+        genres: tmdbGenres(r.genre_ids, r.media_type),
       };
     });
 }
@@ -92,7 +102,7 @@ async function searchGames(q: string): Promise<Row[]> {
   const data = await getJson('https://api.igdb.com/v4/games', {
     method: 'POST',
     headers: { 'Client-ID': env('TWITCH_CLIENT_ID'), Authorization: `Bearer ${await twitchToken()}` },
-    body: `search "${safe}"; fields name,first_release_date,cover.image_id,artworks.image_id; limit 10;`,
+    body: `search "${safe}"; fields name,first_release_date,cover.image_id,artworks.image_id,genres.name,themes.name; limit 10;`,
   });
   return data.map((g: any): Row => ({
     category: 'game',
@@ -102,6 +112,7 @@ async function searchGames(q: string): Promise<Row[]> {
     subtitle: g.first_release_date ? String(new Date(g.first_release_date * 1000).getUTCFullYear()) : null,
     image_url: g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
     backdrop_url: g.artworks?.[0]?.image_id ? `https://images.igdb.com/igdb/image/upload/t_1080p/${g.artworks[0].image_id}.jpg` : null,
+    genres: normGenres([...(g.genres ?? []), ...(g.themes ?? [])].map((x: any) => x.name), 'game'),
   }));
 }
 
@@ -161,6 +172,15 @@ async function persist(admin: Admin, rows: Row[]) {
     if (e2) throw new Error(e2.message);
     out.push(...(data ?? []));
   }
+  // Fill genres on items saved before genres existed. Never overwrites genres already there.
+  const byKey = new Map(rows.map((r) => [`${r.source}:${r.external_id}`, r]));
+  for (const it of out) {
+    const fresh = byKey.get(`${it.source}:${it.external_id}`)?.genres;
+    if ((!it.genres || it.genres.length === 0) && fresh?.length) {
+      await admin.from('items').update({ genres: fresh }).eq('id', it.id);
+      it.genres = fresh;
+    }
+  }
   // Keep provider order: TMDB, books, games, places.
   const order = new Map(rows.map((r, i) => [`${r.source}:${r.external_id}`, i]));
   return out.sort((a, b) => (order.get(`${a.source}:${a.external_id}`) ?? 0) - (order.get(`${b.source}:${b.external_id}`) ?? 0));
@@ -179,6 +199,7 @@ async function trendingTmdb(kind: 'movie' | 'tv'): Promise<Row[]> {
       subtitle: date ? date.slice(0, 4) : null,
       image_url: r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : null,
       backdrop_url: r.backdrop_path ? `https://image.tmdb.org/t/p/w780${r.backdrop_path}` : null,
+      genres: tmdbGenres(r.genre_ids, kind),
     };
   });
 }
@@ -291,6 +312,7 @@ async function details(admin: Admin, itemId: string, country: string) {
     }
   }
 
+  if ((!item.genres || item.genres.length === 0) && info.tags.length) patch.genres = normGenres(info.tags, item.category, 4);
   let out = item;
   if (Object.keys(patch).length) {
     const { data } = await admin.from('items').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', itemId).select('*').single();
@@ -348,6 +370,21 @@ Deno.serve(async (req) => {
     const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'));
     const body = await req.json();
     if (limited(u.user.id, body.action === 'search' ? 40 : 60)) return json({ error: 'Too many requests. Wait a minute.' }, 429);
+    if (body.action === 'genres') {
+      // Fill genres for a few items that were saved before genres existed. The details call does the work.
+      const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
+      const ids = (Array.isArray(body.itemIds) ? body.itemIds : []).filter((x: unknown) => typeof x === 'string').slice(0, 8);
+      const done: Record<string, string[]> = {};
+      for (const id of ids) {
+        try {
+          const r = await details(admin, id, country);
+          done[id] = (r.item as any).genres ?? [];
+        } catch (e) {
+          console.error(String(e));
+        }
+      }
+      return json({ genres: done });
+    }
     if (body.action === 'trending') {
       const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
       const cats = (Array.isArray(body.categories) ? body.categories : ['movie']).filter((c: string) => ['movie', 'tv', 'book', 'game', 'place', 'experience'].includes(c)).slice(0, 3);

@@ -3,6 +3,7 @@ import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { FeedCard } from '@/components/FeedCard';
+import { GenreChips, genresOf, hasGenre } from '@/components/GenreChips';
 import { Screen } from '@/components/Screen';
 import { Avatar, Chip, EmptyState, LargeTitle, PressScale } from '@/components/ui';
 import { useFeed } from '@/hooks/data';
@@ -27,6 +28,7 @@ export default function Feed() {
   const { profile } = useAuth();
   const { data, isLoading, isRefetching, refetch, error } = useFeed();
   const [filter, setFilter] = useState(0);
+  const [genreBy, setGenreBy] = useState<Record<number, string | null>>({});
   const chipsRef = useRef<ScrollViewInstance>(null);
   const chipX = useRef<number[]>([]);
   // Keep the active chip in view when a swipe moves past the edge of the row.
@@ -37,6 +39,7 @@ export default function Feed() {
     const cats = FILTERS[i][1];
     return (data ?? []).filter((c) => !cats || cats.includes(c.item.category));
   };
+  const pageGenres = (i: number) => (i === 0 ? [] : genresOf(pageItems(i).map((c) => c.item)));
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
 
   return (
@@ -84,10 +87,14 @@ export default function Feed() {
               </View>
             }
             renderPage={(i) => {
-              const shown = pageItems(i);
+              const g = genreBy[i] ?? null;
+              const shown = pageItems(i).filter((c) => hasGenre(c.item, g));
               return (
                 <View style={{ gap: 16, paddingHorizontal: 16, minHeight: 480 }}>
-                  {shown.length === 0 ? (
+                  <GenreChips genres={pageGenres(i)} value={g} onChange={(v) => setGenreBy((m) => ({ ...m, [i]: v }))} />
+                  {shown.length === 0 && g ? (
+                    <EmptyState title={`No ${g} yet`} body="Tap the genre again to see everything." />
+                  ) : shown.length === 0 ? (
                     <EmptyState
                       title={data?.length ? 'Nothing here yet' : 'Your feed is empty'}
                       body={data?.length ? 'No check-ins in this category. Swipe for others.' : 'Add friends in Search, or post your first check-in.'}

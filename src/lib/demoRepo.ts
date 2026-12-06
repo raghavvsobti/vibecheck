@@ -112,6 +112,7 @@ function rowToItem(s: State, r: MediaRow): Item {
     backdropUrl: r.backdrop_url ?? undefined,
     source: r.source,
     externalId: r.external_id,
+    genres: r.genres?.length ? r.genres : undefined,
   };
   s.cache = [item, ...s.cache.filter((c) => c.id !== item.id)].slice(0, 300);
   return item;
@@ -132,6 +133,7 @@ async function hydrateOne(item: Item) {
   item.source = best.source;
   item.externalId = best.external_id;
   item.imageUrl = best.image_url ?? item.imageUrl;
+  if (!item.genres?.length && best.genres?.length) item.genres = best.genres;
   item.backdropUrl = best.backdrop_url ?? item.backdropUrl;
 }
 
@@ -261,6 +263,7 @@ export const demoRepo: Repo = {
         info = await freeDetails(item.source, item.externalId, item.category, { country: deviceRegion() });
         if (!item.imageUrl && info.image_url) item.imageUrl = info.image_url;
         if (!item.backdropUrl && info.backdrop_url) item.backdropUrl = info.backdrop_url;
+        if (!item.genres?.length && info.tags.length) item.genres = info.tags.slice(0, 4);
       } catch {
         // Offline or source down: the page still shows what is stored.
       }
@@ -315,6 +318,13 @@ export const demoRepo: Repo = {
   },
   async shareMyFile(filePath, name) {
     await shareLocalFile(filePath, name);
+  },
+  async friendsPicks() {
+    const s = await S();
+    const friends = new Set(visibleIds(s).filter((id) => id !== ME));
+    const rows = s.checkIns.filter((c) => friends.has(c.userId));
+    await hydrate(s, rows.map((c) => c.itemId));
+    return rows.map((c) => toCheckIn(s, c)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
   async recommend(item, toIds, message) {
     const s = await S();

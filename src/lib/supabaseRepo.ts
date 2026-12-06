@@ -55,7 +55,24 @@ const toItem = (r: any): Item => ({
   trailerKey: r.trailer_key ?? undefined,
   source: r.source,
   externalId: r.external_id,
+  genres: r.genres?.length ? r.genres : undefined,
 });
+
+// Items saved before genres existed get them filled in by the media function, a few at a time.
+const genreAsked = new Set<string>();
+async function fillGenres(items: Item[], wait: boolean) {
+  const ids = [...new Set(items.filter((i) => !i.genres?.length && !genreAsked.has(i.id)).map((i) => i.id))].slice(0, 8);
+  if (!ids.length) return;
+  ids.forEach((id) => genreAsked.add(id));
+  const call = sb()
+    .functions.invoke('media', { body: { action: 'genres', itemIds: ids, country: deviceRegion() } })
+    .then(({ data }) => {
+      const got = (data?.genres ?? {}) as Record<string, string[]>;
+      for (const it of items) if (got[it.id]?.length) it.genres = got[it.id];
+    })
+    .catch(() => {});
+  if (wait) await Promise.race([call, new Promise((r) => setTimeout(r, 5000))]);
+}
 
 const toCheckIn = (r: any): CheckIn => ({
   id: r.id,
@@ -237,7 +254,18 @@ export const supabaseRepo: Repo = {
     const me = await uid();
     const ids = [me, ...(await acceptedFriendIds(me))];
     const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).order('created_at', { ascending: false }).limit(60)) as any[];
-    return rows.map(toCheckIn);
+    const out = rows.map(toCheckIn);
+    await fillGenres(out.map((c) => c.item), true);
+    return out;
+  },
+  async friendsPicks() {
+    const me = await uid();
+    const ids = await acceptedFriendIds(me);
+    if (!ids.length) return [];
+    const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).order('created_at', { ascending: false }).limit(500)) as any[];
+    const out = rows.map(toCheckIn);
+    await fillGenres(out.map((c) => c.item), true);
+    return out;
   },
   async postCheckIn(input) {
     const me = await uid();

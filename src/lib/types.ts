@@ -80,6 +80,8 @@ export type Item = {
   trailerKey?: string;
   source: string;
   externalId: string;
+  /** e.g. ["Horror", "Thriller"]; places get a kind such as "Heritage" or "Beach". */
+  genres?: string[];
 };
 
 export type Visibility = 'friends' | 'public';

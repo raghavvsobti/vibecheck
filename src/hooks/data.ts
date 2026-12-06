@@ -13,6 +13,7 @@ export function useDebounced<T>(value: T, ms = 300): T {
 }
 
 export const useFeed = () => useQuery({ queryKey: ['feed'], queryFn: () => repo.feed() });
+export const useFriendsPicks = (enabled = true) => useQuery({ queryKey: ['picks'], queryFn: () => repo.friendsPicks(), enabled });
 export const useActivity = () => useQuery({ queryKey: ['activity'], queryFn: () => repo.activity() });
 export const useWatchPrompts = () => useQuery({ queryKey: ['prompts'], queryFn: () => repo.watchPrompts() });
 export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => repo.friends() });

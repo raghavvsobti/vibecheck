@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { GenreChips, genresOf, hasGenre } from './GenreChips';
 import { Poster } from './Poster';
 import { RowsSkeleton } from './Skeleton';
 import { PressScale, VerdictPill } from './ui';
@@ -25,7 +26,10 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
   const { colors } = useTheme();
   const { data, isLoading } = useHistory(userId, category);
   const [shown, setShown] = useState(PAGE);
-  const rows = data ?? [];
+  const [genre, setGenre] = useState<string | null>(null);
+  const all = data ?? [];
+  const genres = genresOf(all.map((c) => c.item));
+  const rows = all.filter((c) => hasGenre(c.item, genre));
 
   const groups: { month: string; items: CheckIn[] }[] = [];
   for (const c of rows.slice(0, shown)) {
@@ -41,6 +45,8 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
         <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{TITLE[category]}</Text>
         {rows.length ? <Text style={{ fontSize: 15, fontWeight: '600', color: colors.muted }}>{rows.length}</Text> : null}
       </View>
+
+      {genres.length > 1 || genre ? <GenreChips genres={genres} value={genre} onChange={setGenre} /> : null}
 
       {isLoading ? (
         <RowsSkeleton count={4} />

@@ -290,6 +290,10 @@ drop policy if exists "own ebooks delete" on storage.objects;
 create policy "own ebooks delete" on storage.objects for delete to authenticated
   using (bucket_id = 'ebooks' and (storage.foldername(name))[1] = auth.uid()::text);
 
+-- Genres on items, for genre filters in Feed, Search and profile history.
+alter table public.items add column if not exists genres text[] not null default '{}';
+create index if not exists items_genres on public.items using gin (genres);
+
 -- Data API access. Supabase projects created after 30 May 2026 no longer grant new tables to the API roles
 -- automatically, so the app gets "permission denied" without these. Row level security above still decides
 -- which rows each person can see or change.

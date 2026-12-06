@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { FriendsPicks } from '@/components/FriendsPicks';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
-import { Avatar, Chip, EmptyState, LargeTitle, PressScale, Rise, SectionLabel } from '@/components/ui';
+import { Avatar, Chip, EmptyState, LargeTitle, PressScale, SectionLabel } from '@/components/ui';
 import { useFriendActions, useFriends, useMediaSearch, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Category, type Person } from '@/lib/types';
@@ -24,31 +25,33 @@ export default function Search() {
   const { colors } = useTheme();
   const [q, setQ] = useState('');
   const [scope, setScope] = useState(0);
-  const s = SCOPES[scope][1];
+  const [picks, setPicks] = useState(false);
+  const scopes = picks ? SCOPES.filter(([, v]) => v !== 'people') : SCOPES;
+  const s = (scopes[scope] ?? scopes[0])[1];
   const wantsPeople = s === null || s === 'people';
   const wantsMedia = s !== 'people';
   const mediaScope = Array.isArray(s) ? s : undefined;
 
-  const people = usePeopleSearch(wantsPeople ? q : '');
-  const media = useMediaSearch(wantsMedia ? q : '', mediaScope);
+  const people = usePeopleSearch(wantsPeople && !picks ? q : '');
+  const media = useMediaSearch(wantsMedia && !picks ? q : '', mediaScope);
   const friends = useFriends();
   const { data: savedMap } = useSavedIds();
   const toggle = useToggleSave();
   const { request, accept, remove } = useFriendActions();
-  const searching = q.trim().length >= 2;
+  const searching = !picks && q.trim().length >= 2;
   const loading = searching && (people.isFetching || media.isFetching);
   const peopleRows = wantsPeople && searching ? (people.data ?? []) : [];
   const mediaRows = wantsMedia && searching ? (media.data ?? []) : [];
 
   return (
     <Screen gap={14}>
-      <Rise><LargeTitle>Search</LargeTitle></Rise>
-      <Rise index={1} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 40 }}>
+      <View><LargeTitle>Search</LargeTitle></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 40 }}>
         <Ionicons name="search" size={17} color={colors.muted} />
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Friends, movies, books, places"
+          placeholder={picks ? "Search friends' picks" : 'Friends, movies, books, places'}
           placeholderTextColor={colors.muted}
           accessibilityLabel="Search"
           autoCapitalize="none"
@@ -58,15 +61,34 @@ export default function Search() {
           returnKeyType="search"
         />
         {loading ? <ActivityIndicator size="small" color={colors.muted} /> : null}
-      </Rise>
-      <Rise index={2}>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 12, paddingHorizontal: 14, minHeight: 52 }}>
+        <Ionicons name="people" size={20} color={picks ? colors.accent : colors.muted} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{"Friends' picks"}</Text>
+          <Text style={{ fontSize: 13, color: colors.muted }}>Search what your friends checked in</Text>
+        </View>
+        <Switch
+          value={picks}
+          onValueChange={(v) => {
+            setPicks(v);
+            setScope(0);
+          }}
+          trackColor={{ true: colors.accent }}
+          thumbColor="#FFFFFF"
+          accessibilityLabel="Friends' picks"
+        />
+      </View>
+      <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {SCOPES.map(([label], i) => <Chip key={label} label={label} active={i === scope} onPress={() => setScope(i)} />)}
+          {scopes.map(([label], i) => <Chip key={label} label={label} active={i === scope} onPress={() => setScope(i)} />)}
         </ScrollView>
-      </Rise>
+      </View>
 
-      {!searching ? (
-        <Rise index={3}>
+      {picks ? <FriendsPicks key={scope} q={q} scope={mediaScope} /> : null}
+
+      {!picks && !searching ? (
+        <View>
           <SectionLabel>Your friends</SectionLabel>
           {(friends.data?.length ?? 0) === 0 ? (
             <EmptyState title="Find your people" body="Search a name or handle to add friends. Search a title to save it or check in." />
@@ -85,11 +107,11 @@ export default function Search() {
               ))}
             </View>
           )}
-        </Rise>
+        </View>
       ) : null}
 
       {peopleRows.length > 0 && (
-        <Rise index={3}>
+        <View>
           <SectionLabel>People</SectionLabel>
           <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
             {peopleRows.map((f) => (
@@ -105,11 +127,11 @@ export default function Search() {
               </View>
             ))}
           </View>
-        </Rise>
+        </View>
       )}
 
       {mediaRows.length > 0 && (
-        <Rise index={4}>
+        <View>
           <SectionLabel>Titles and places</SectionLabel>
           <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
             {mediaRows.map((it) => {
@@ -128,7 +150,7 @@ export default function Search() {
               );
             })}
           </View>
-        </Rise>
+        </View>
       )}
 
       {searching && loading && peopleRows.length === 0 && mediaRows.length === 0 ? <RowsSkeleton count={5} /> : null}
