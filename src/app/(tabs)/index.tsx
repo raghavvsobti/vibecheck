@@ -1,19 +1,17 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
-import { AppMark } from '@/components/AppMark';
+import { HeaderButton } from '@/components/AppHeader';
 import { BirthdayBanner } from '@/components/Birthdays';
 import { CompactFeedCard } from '@/components/CompactFeedCard';
 import { FeedCard } from '@/components/FeedCard';
 import { FilterBar } from '@/components/FilterSheet';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { Screen } from '@/components/Screen';
-import { Avatar, Chip, EmptyState, LargeTitle, PressScale } from '@/components/ui';
+import { Chip, EmptyState, PressScale } from '@/components/ui';
 import { useFeed } from '@/hooks/data';
 import { FeedSkeleton } from '@/components/Skeleton';
 import { SwipePager } from '@/components/SwipePager';
-import { avatarColor, initials } from '@/lib/format';
 import type { Category } from '@/lib/types';
 import { useAuth } from '@/state/auth';
 import { useFeedLayout } from '@/state/prefs';
@@ -48,32 +46,12 @@ export default function Feed() {
   };
 
   return (
-    <Screen onRefresh={refetch} refreshing={isRefetching}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 4 }}>
-          <AppMark />
-          <LargeTitle style={{ paddingHorizontal: 0 }}>Feed</LargeTitle>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <PressScale
-            onPress={() => setLayout(compact ? 'expanded' : 'compact')}
-            accessibilityRole="button"
-            accessibilityLabel={compact ? 'Show big cards' : 'Show compact list'}
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Ionicons name={compact ? 'albums-outline' : 'list-outline'} size={20} color={colors.text} />
-          </PressScale>
-          <PressScale onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="settings-outline" size={20} color={colors.text} />
-          </PressScale>
-          <Link href="/friend/me" asChild>
-            <PressScale accessibilityLabel="Your profile">
-              <Avatar initials={initials(profile?.displayName ?? '?')} color={avatarColor(profile?.id ?? 'me')} uri={profile?.avatarUrl} size={40} />
-            </PressScale>
-          </Link>
-        </View>
-      </View>
-
+    <Screen
+      title="Feed"
+      onRefresh={refetch}
+      refreshing={isRefetching}
+      headerRight={<HeaderButton icon={compact ? 'albums-outline' : 'list-outline'} label={compact ? 'Show big cards' : 'Show compact list'} onPress={() => setLayout(compact ? 'expanded' : 'compact')} />}
+    >
       <View>
         <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {FILTERS.map(([label], i) => (

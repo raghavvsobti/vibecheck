@@ -7,7 +7,7 @@ import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { SwipePager } from '@/components/SwipePager';
-import { EmptyState, LargeTitle, PressScale, SectionLabel, Segmented, usePop } from '@/components/ui';
+import { EmptyState, PressScale, SectionLabel, Segmented, usePop } from '@/components/ui';
 import { useLists, useMediaSearch, useSavedIds, useSetDone, useToggleSave } from '@/hooks/data';
 import { categoryLabel, listKinds, type Category, type ListEntry, type ListKind } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -28,8 +28,7 @@ export default function Lists() {
   const searching = q.trim().length >= 2;
 
   return (
-    <Screen onRefresh={refetch} refreshing={isRefetching}>
-      <LargeTitle>Lists</LargeTitle>
+    <Screen title="Lists" onRefresh={refetch} refreshing={isRefetching}>
       <Segmented options={listKinds.map((k) => k.label)} value={tab} onChange={setTab} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 44 }}>
         <Ionicons name="add-circle-outline" size={19} color={colors.muted} />

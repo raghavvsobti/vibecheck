@@ -6,7 +6,7 @@ import { FriendsPicks } from '@/components/FriendsPicks';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
-import { Avatar, Chip, EmptyState, LargeTitle, PressScale, SectionLabel } from '@/components/ui';
+import { Avatar, Chip, EmptyState, PressScale, SectionLabel } from '@/components/ui';
 import { useFriendActions, useFriends, useMediaSearch, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Category, type Person } from '@/lib/types';
@@ -44,8 +44,7 @@ export default function Search() {
   const mediaRows = wantsMedia && searching ? (media.data ?? []) : [];
 
   return (
-    <Screen gap={14}>
-      <View><LargeTitle>Search</LargeTitle></View>
+    <Screen title="Search" gap={14}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 40 }}>
         <Ionicons name="search" size={17} color={colors.muted} />
         <TextInput

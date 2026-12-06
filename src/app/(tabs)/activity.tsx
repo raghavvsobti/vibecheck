@@ -8,7 +8,7 @@ import { BirthdaysSection } from '@/components/Birthdays';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
-import { Avatar, EmptyState, LargeTitle, PressScale, SectionLabel, Separator } from '@/components/ui';
+import { Avatar, EmptyState, PressScale, SectionLabel, Separator } from '@/components/ui';
 import { useActivity, useFriendBirthdays, useDismissPrompt, useFriendActions, usePostCheckIn, useWatchPrompts } from '@/hooks/data';
 import { upcoming } from '@/lib/birthdays';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
@@ -29,14 +29,13 @@ export default function Activity() {
   const empty = !loading && !first && (events.data?.length ?? 0) === 0 && birthdays.length === 0;
 
   return (
-    <Screen
+    <Screen title="Activity"
       onRefresh={() => {
         prompts.refetch();
         events.refetch();
       }}
       refreshing={prompts.isRefetching || events.isRefetching}
     >
-      <View><LargeTitle>Activity</LargeTitle></View>
       <BirthdaysSection />
       {loading ? <RowsSkeleton count={4} round /> : null}
       {first ? (

@@ -6,8 +6,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
-import { useActivity, useFriendBirthdays, useWatchPrompts } from '@/hooks/data';
-import { upcoming } from '@/lib/birthdays';
+import { useFriendBirthdays } from '@/hooks/data';
+import { useActivityBadge } from '@/hooks/badge';
 import { syncBirthdayReminders } from '@/lib/reminders';
 import { useTheme } from '@/theme';
 
@@ -21,7 +21,7 @@ const icon = (on: IconName, off: IconName) =>
 export default function TabsLayout() {
   const { colors } = useTheme();
   const birthdays = useFriendBirthdays().data;
-  const badge = (useWatchPrompts().data?.length ?? 0) + (useActivity().data?.filter((e) => e.type === 'request').length ?? 0) + upcoming(birthdays ?? [], 0).length;
+  const badge = useActivityBadge();
 
   // Keep the yearly birthday reminders on this phone in step with your friends.
   useEffect(() => {
