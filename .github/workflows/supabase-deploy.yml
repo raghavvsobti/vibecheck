@@ -1,6 +1,6 @@
 name: Deploy to Supabase
 
-# Does the terminal steps for you: saves your API keys in Supabase and deploys the search function.
+# Does the terminal steps for you (runs on every change here and from the Actions tab): saves your API keys in Supabase and deploys the search function.
 # Needs these GitHub repo secrets (Settings > Secrets and variables > Actions):
 #   SUPABASE_ACCESS_TOKEN   from supabase.com/dashboard/account/tokens
 #   SUPABASE_PROJECT_REF    your Project ID (Project Settings > General)
