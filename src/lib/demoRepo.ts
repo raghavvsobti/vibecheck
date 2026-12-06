@@ -26,7 +26,7 @@ const KEY = 'nextflix-demo-v3';
 const ME = 'me';
 const HOUR = 3_600_000;
 
-type StoredCheckIn = { id: string; userId: string; itemId: string; verdict: Verdict; note?: string; visibility: 'friends' | 'public'; createdAt: string; inTheatre?: boolean; platform?: string; bookFormat?: BookFormat; filePath?: string };
+type StoredCheckIn = { id: string; userId: string; itemId: string; verdict: Verdict; note?: string; visibility: 'friends' | 'public'; createdAt: string; inTheatre?: boolean; platform?: string; bookFormat?: BookFormat; filePath?: string; inFeed?: boolean; notify?: boolean; doneOn?: string; withIds?: string[]; withText?: string };
 
 type State = {
   me: Profile | null;
@@ -157,7 +157,8 @@ const relationOf = (s: State, id: string): Relation =>
 const visibleIds = (s: State) => [ME, ...s.friendIds.filter((f) => !s.blocked.includes(f))];
 
 function toCheckIn(s: State, c: StoredCheckIn): CheckIn {
-  return { id: c.id, user: profileOf(s, c.userId), item: itemOf(s, c.itemId), verdict: c.verdict, note: c.note, visibility: c.visibility, createdAt: c.createdAt, inTheatre: c.inTheatre, platform: c.platform, bookFormat: c.bookFormat, filePath: c.filePath };
+  return { id: c.id, user: profileOf(s, c.userId), item: itemOf(s, c.itemId), verdict: c.verdict, note: c.note, visibility: c.visibility, createdAt: c.createdAt, inTheatre: c.inTheatre, platform: c.platform, bookFormat: c.bookFormat, filePath: c.filePath, inFeed: c.inFeed !== false, notify: !!c.notify,
+    doneOn: c.doneOn, withText: c.withText, withIds: c.withIds ?? [], withPeople: (c.withIds ?? []).length ? (c.withIds ?? []).map((id) => profileOf(s, id)) : undefined };
 }
 
 const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 120));
@@ -322,7 +323,7 @@ export const demoRepo: Repo = {
   async feed() {
     const s = await S();
     const visible = visibleIds(s);
-    const rows = s.checkIns.filter((c) => visible.includes(c.userId));
+    const rows = s.checkIns.filter((c) => visible.includes(c.userId) && c.inFeed !== false);
     await hydrate(s, rows.map((c) => c.itemId));
     return rows
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -347,9 +348,45 @@ export const demoRepo: Repo = {
       platform: input.platform,
       bookFormat: input.bookFormat,
       filePath,
+      inFeed: input.inFeed !== false,
+      notify: !!input.notify,
+      doneOn: input.doneOn,
+      withIds: input.withIds ?? [],
+      withText: input.withText?.trim() || undefined,
     });
     for (const to of input.recommendTo) s.recs.push({ id: `r-${Date.now()}-${to}`, fromId: ME, toId: to, itemId: input.item.id, message: input.note, createdAt });
     if (input.promptId) s.prompts = s.prompts.filter((p) => p.id !== input.promptId);
+    await save();
+  },
+  async getCheckIn(id) {
+    const s = await S();
+    const c = s.checkIns.find((x) => x.id === id && x.userId === ME);
+    if (!c) return null;
+    await hydrate(s, [c.itemId]);
+    return toCheckIn(s, c);
+  },
+  async updateCheckIn(id, input) {
+    const s = await S();
+    const c = s.checkIns.find((x) => x.id === id && x.userId === ME);
+    if (!c) throw new Error('Check-in not found');
+    Object.assign(c, {
+      verdict: input.verdict,
+      note: input.note,
+      visibility: input.visibility,
+      inTheatre: input.inTheatre || undefined,
+      platform: input.platform,
+      bookFormat: input.bookFormat,
+      inFeed: input.inFeed !== false,
+      doneOn: input.doneOn,
+      withIds: input.withIds ?? [],
+      withText: input.withText?.trim() || undefined,
+    });
+    if (input.file) c.filePath = await keepLocalFile(input.file.uri, input.file.name);
+    await save();
+  },
+  async deleteCheckIn(id) {
+    const s = await S();
+    s.checkIns = s.checkIns.filter((x) => !(x.id === id && x.userId === ME));
     await save();
   },
   async shareMyFile(filePath, name) {

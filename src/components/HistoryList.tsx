@@ -9,7 +9,7 @@ import { PressScale, VerdictPill } from './ui';
 import { useHistory } from '@/hooks/data';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { repo } from '@/lib/repo';
-import { howLabel, type Category, type CheckIn } from '@/lib/types';
+import { doneAt, howLabel, withLabel, type Category, type CheckIn } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 const TITLE: Record<string, string> = { movie: 'Movies watched', tv: 'Shows watched', book: 'Books read', place: 'Places visited', game: 'Games played' };
@@ -35,7 +35,7 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
 
   const groups: { month: string; items: CheckIn[] }[] = [];
   for (const c of rows.slice(0, shown)) {
-    const m = byDate ? monthOf(c.createdAt) : '';
+    const m = byDate ? monthOf(doneAt(c)) : '';
     const last = groups[groups.length - 1];
     if (last && last.month === m) last.items.push(c);
     else groups.push({ month: m, items: [c] });
@@ -73,23 +73,36 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
                   haptic={false}
                   onPress={() => router.push(`/item/${c.item.id}`)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${c.item.title}, ${dayOf(c.createdAt)}`}
+                  accessibilityLabel={`${c.item.title}, ${dayOf(doneAt(c))}`}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderTopWidth: i ? 0.5 : 0, borderTopColor: colors.sep }}
                 >
                   <Poster item={c.item} width={40} height={56} radius={6} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{c.item.title}</Text>
-                    <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{[dayOf(c.createdAt), c.item.subtitle].filter(Boolean).join(' · ')}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{[dayOf(doneAt(c)), c.item.subtitle].filter(Boolean).join(' · ')}</Text>
                     {howLabel(c) ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         <Ionicons name={c.inTheatre ? 'film-outline' : c.bookFormat ? 'book-outline' : 'tv-outline'} size={12} color={colors.text2} />
                         <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.text2 }}>{howLabel(c)}</Text>
                       </View>
                     ) : null}
+                    {withLabel(c) ? <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.text2 }}>{withLabel(c)}</Text> : null}
+                    {isSelf && c.inFeed === false ? <Text style={{ fontSize: 12, color: colors.muted }}>Not in Feed</Text> : null}
                     {c.note ? <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, color: colors.text2 }}>{c.note}</Text> : null}
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
                     <VerdictPill verdict={c.verdict} />
+                    {isSelf ? (
+                      <PressScale
+                        onPress={() => router.push({ pathname: '/check-in', params: { editId: c.id } })}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit your check-in for ${c.item.title}`}
+                        style={{ minHeight: 30, paddingHorizontal: 10, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.fill }}
+                      >
+                        <Ionicons name="create-outline" size={14} color={colors.text} />
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>Edit</Text>
+                      </PressScale>
+                    ) : null}
                     {isSelf && c.filePath ? <FileButton path={c.filePath} title={c.item.title} /> : null}
                   </View>
                 </PressScale>

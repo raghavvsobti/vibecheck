@@ -9,6 +9,7 @@ import {
   type ActivityEvent,
   type Category,
   type CheckIn,
+  type CheckInInput,
   type Item,
   type ListKind,
   type Person,
@@ -82,11 +83,51 @@ const toCheckIn = (r: any): CheckIn => ({
   verdict: r.verdict,
   note: r.note ?? undefined,
   visibility: r.visibility,
+  inFeed: r.in_feed !== false,
+  notify: !!r.notify,
   createdAt: r.created_at,
   inTheatre: !!r.in_theatre,
   platform: r.platform ?? undefined,
   bookFormat: r.book_format ?? undefined,
   filePath: r.file_path ?? undefined,
+  doneOn: r.done_on ?? undefined,
+  withText: r.with_text ?? undefined,
+  withIds: r.with_ids ?? [],
+});
+
+/** Fills in the friends each check-in was with. */
+async function attachWith(out: CheckIn[], rows: any[]): Promise<CheckIn[]> {
+  const ids = [...new Set(rows.flatMap((r) => (r.with_ids ?? []) as string[]))];
+  if (!ids.length) return out;
+  const map = await profilesByIds(ids);
+  out.forEach((c, i) => {
+    const w = ((rows[i].with_ids ?? []) as string[]).map((id) => map.get(id)).filter((p): p is Profile => !!p);
+    if (w.length) c.withPeople = w;
+  });
+  return out;
+}
+
+/** Uploads a book file into the owner's private folder and returns its path. */
+async function uploadBook(me: string, file: { uri: string; name: string; mimeType?: string }): Promise<string> {
+  const bytes = await new File(file.uri).arrayBuffer();
+  const safe = file.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80);
+  const path = `${me}/${Date.now()}-${safe}`;
+  const up = await sb().storage.from('ebooks').upload(path, bytes, { contentType: file.mimeType || 'application/pdf' });
+  if (up.error) throw new Error(`Upload failed: ${up.error.message}`);
+  return path;
+}
+
+const detailCols = (input: CheckInInput) => ({
+  verdict: input.verdict,
+  note: input.note || null,
+  visibility: input.visibility,
+  in_theatre: !!input.inTheatre,
+  platform: input.platform || null,
+  book_format: input.bookFormat || null,
+  in_feed: input.inFeed !== false,
+  done_on: input.doneOn || null,
+  with_ids: input.withIds ?? [],
+  with_text: input.withText?.trim() || null,
 });
 
 type FriendRow = { other: string; status: 'pending' | 'accepted'; requestedBy: string; createdAt: string };
@@ -302,8 +343,8 @@ export const supabaseRepo: Repo = {
   async feed() {
     const me = await uid();
     const ids = [me, ...(await acceptedFriendIds(me))];
-    const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).order('created_at', { ascending: false }).limit(60)) as any[];
-    const out = rows.map(toCheckIn);
+    const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).eq('in_feed', true).order('created_at', { ascending: false }).limit(60)) as any[];
+    const out = await attachWith(rows.map(toCheckIn), rows);
     await fillGenres(out.map((c) => c.item), true);
     return out;
   },
@@ -312,35 +353,43 @@ export const supabaseRepo: Repo = {
     const ids = await acceptedFriendIds(me);
     if (!ids.length) return [];
     const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).order('created_at', { ascending: false }).limit(500)) as any[];
-    const out = rows.map(toCheckIn);
+    const out = await attachWith(rows.map(toCheckIn), rows);
     await fillGenres(out.map((c) => c.item), true);
     return out;
+  },
+  async getCheckIn(id) {
+    const me = await uid();
+    const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').eq('id', id).eq('user_id', me)) as any[];
+    if (!rows.length) return null;
+    const [c] = await attachWith(rows.map(toCheckIn), rows);
+    c.withIds = rows[0].with_ids ?? [];
+    return c;
+  },
+  async updateCheckIn(id, input) {
+    const me = await uid();
+    const filePath = input.file && input.bookFormat === 'pdf' ? await uploadBook(me, input.file) : undefined;
+    check(await sb().from('checkins').update({ ...detailCols(input), ...(filePath ? { file_path: filePath } : {}) }).eq('id', id).eq('user_id', me));
+  },
+  async deleteCheckIn(id) {
+    const me = await uid();
+    const rows = check(await sb().from('checkins').delete().eq('id', id).eq('user_id', me).select('file_path')) as any[];
+    const path = rows[0]?.file_path;
+    if (path) await sb().storage.from('ebooks').remove([path]);
   },
   async postCheckIn(input) {
     const me = await uid();
     // Upload the book file first, into the owner's private folder, so the check-in can point at it.
-    let filePath: string | null = null;
-    if (input.file && input.bookFormat === 'pdf') {
-      const bytes = await new File(input.file.uri).arrayBuffer();
-      const safe = input.file.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80);
-      filePath = `${me}/${Date.now()}-${safe}`;
-      const up = await sb().storage.from('ebooks').upload(filePath, bytes, { contentType: input.file.mimeType || 'application/pdf' });
-      if (up.error) throw new Error(`Upload failed: ${up.error.message}`);
-    }
+    const filePath = input.file && input.bookFormat === 'pdf' ? await uploadBook(me, input.file) : null;
     const row = check(
       await sb()
         .from('checkins')
         .insert({
           user_id: me,
           item_id: input.item.id,
-          verdict: input.verdict,
-          note: input.note || null,
-          visibility: input.visibility,
           source: input.promptId ? 'watch_sync' : 'manual',
-          in_theatre: !!input.inTheatre,
-          platform: input.platform || null,
-          book_format: input.bookFormat || null,
           file_path: filePath,
+          notify: !!input.notify,
+          ...detailCols(input),
         })
         .select('id')
         .single(),
@@ -416,7 +465,7 @@ export const supabaseRepo: Repo = {
     const rows = check(
       await sb().from('checkins').select('*, profile:profiles(*), item:items!inner(*)').eq('user_id', id).in('item.category', cats).order('created_at', { ascending: false }).limit(300),
     ) as any[];
-    return rows.map(toCheckIn);
+    return attachWith(rows.map(toCheckIn), rows);
   },
   async topTen(userId, category) {
     const me = await uid();
@@ -442,12 +491,22 @@ export const supabaseRepo: Repo = {
     if (recsOut.length) {
       seen = check(await sb().from('checkins').select('user_id,item_id,verdict,created_at').in('user_id', [...new Set(recsOut.map((r) => r.to_user))]).in('item_id', [...new Set(recsOut.map((r) => r.item_id))]).order('created_at', { ascending: false })) as any[];
     }
-    const people = await profilesByIds([...fr.map((f) => f.other), ...recsIn.map((r) => r.from_user), ...recsOut.map((r) => r.to_user)]);
-    const items = await itemsByIds([...recsIn.map((r) => r.item_id), ...recsOut.map((r) => r.item_id)]);
+    const friendIds = await acceptedFriendIds(me);
+    const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+    const alerts = friendIds.length
+      ? (check(await sb().from('checkins').select('id,user_id,item_id,verdict,note,created_at').in('user_id', friendIds).eq('notify', true).gte('created_at', weekAgo).order('created_at', { ascending: false }).limit(20)) as any[])
+      : [];
+    const people = await profilesByIds([...fr.map((f) => f.other), ...recsIn.map((r) => r.from_user), ...recsOut.map((r) => r.to_user), ...alerts.map((a) => a.user_id)]);
+    const items = await itemsByIds([...recsIn.map((r) => r.item_id), ...recsOut.map((r) => r.item_id), ...alerts.map((a) => a.item_id)]);
     const out: ActivityEvent[] = [];
     for (const f of fr) {
       const from = people.get(f.other);
       if (from) out.push({ type: 'request', id: `req-${f.other}`, from, createdAt: f.createdAt });
+    }
+    for (const a of alerts) {
+      const from = people.get(a.user_id);
+      const item = items.get(a.item_id);
+      if (from && item) out.push({ type: 'checkin', id: `ci-${a.id}`, from, item, verdict: a.verdict, note: a.note ?? undefined, createdAt: a.created_at });
     }
     for (const r of recsIn) {
       const from = people.get(r.from_user);

@@ -6,7 +6,7 @@ import Animated from 'react-native-reanimated';
 import { Poster } from './Poster';
 import { Avatar, PressScale, VerdictPill, usePop } from './ui';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
-import { categoryLabel, howLabel, saveLabel, verbFor, type CheckIn } from '@/lib/types';
+import { categoryLabel, howLabel, withLabel, saveLabel, verbFor, type CheckIn } from '@/lib/types';
 import { useSavedIds, useToggleSave } from '@/hooks/data';
 import { useTheme } from '@/theme';
 
@@ -57,6 +57,7 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
             </Text>
           ))}
         </Text>
+        {withLabel(checkIn) ? <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: colors.text2, textAlign: 'center' }}>{withLabel(checkIn)}</Text> : null}
         {checkIn.note ? <Text numberOfLines={3} style={{ fontSize: 15, lineHeight: 21, color: colors.text2, textAlign: 'center' }}>{`"${checkIn.note}"`}</Text> : null}
 
         <Link href={`/item/${item.id}`} asChild>
@@ -85,6 +86,16 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
           >
             <Ionicons name="paper-plane-outline" size={21} color={colors.text} />
           </PressScale>
+          {mine ? (
+            <PressScale
+              onPress={() => router.push({ pathname: '/check-in', params: { editId: checkIn.id } })}
+              accessibilityRole="button"
+              accessibilityLabel="Edit your check-in"
+              style={{ width: 50, minHeight: 50, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: glass }}
+            >
+              <Ionicons name="create-outline" size={21} color={colors.text} />
+            </PressScale>
+          ) : null}
         </View>
       </View>
     </View>

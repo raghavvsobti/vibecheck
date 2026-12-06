@@ -69,6 +69,19 @@ export function usePostCheckIn() {
   });
 }
 
+export function useUpdateCheckIn() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (a: { id: string; input: CheckInInput }) => repo.updateCheckIn(a.id, a.input),
+    onSuccess: () => inv('feed', 'activity', 'item', 'profile', 'history', 'picks'),
+  });
+}
+
+export function useDeleteCheckIn() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => repo.deleteCheckIn(id), onSuccess: () => inv('feed', 'activity', 'item', 'profile', 'history', 'picks') });
+}
+
 export function useDismissPrompt() {
   const inv = useInvalidate();
   return useMutation({ mutationFn: (id: string) => repo.dismissPrompt(id), onSuccess: () => inv('prompts') });

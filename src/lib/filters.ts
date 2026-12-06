@@ -1,4 +1,4 @@
-import { howLabel, type CheckIn, type Item, type Profile, type Verdict } from './types';
+import { doneAt, howLabel, type CheckIn, type Item, type Profile, type Verdict } from './types';
 
 /** Filters for any list of check-ins. Empty arrays mean "any". */
 export type Filters = {
@@ -69,7 +69,7 @@ export function optionsOf(rows: CheckIn[]) {
     people: [...people.values()],
     verdicts: (['loved', 'liked', 'timepass', 'skip'] as Verdict[]).filter((v) => rows.some((c) => c.verdict === v)),
     released: [...count(rows.map((c) => eraOf(c.item))).keys()].sort((a, b) => eraOrder(b) - eraOrder(a)),
-    checkedIn: [...count(rows.map((c) => whenOf(c.createdAt))).keys()].sort((a, b) => {
+    checkedIn: [...count(rows.map((c) => whenOf(doneAt(c)))).keys()].sort((a, b) => {
       const ia = whenOrder.indexOf(a), ib = whenOrder.indexOf(b);
       if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
       return Number(b) - Number(a);
@@ -86,7 +86,7 @@ export function matches(c: CheckIn, f: Filters): boolean {
     any(f.people, c.user.id) &&
     any(f.verdicts, c.verdict) &&
     any(f.released, eraOf(c.item)) &&
-    any(f.checkedIn, whenOf(c.createdAt)) &&
+    any(f.checkedIn, whenOf(doneAt(c))) &&
     any(f.how, howLabel(c))
   );
 }
@@ -94,7 +94,7 @@ export function matches(c: CheckIn, f: Filters): boolean {
 /** Filter and sort check-ins (one row per check-in). */
 export function applyFilters(rows: CheckIn[], f: Filters): CheckIn[] {
   const out = rows.filter((c) => matches(c, f));
-  const t = (c: CheckIn) => new Date(c.createdAt).getTime();
+  const t = (c: CheckIn) => new Date(doneAt(c)).getTime();
   const byItem = new Map<string, CheckIn[]>();
   for (const c of out) byItem.set(c.item.id, [...(byItem.get(c.item.id) ?? []), c]);
   const friends = (c: CheckIn) => byItem.get(c.item.id)?.length ?? 0;

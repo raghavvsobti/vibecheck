@@ -8,7 +8,9 @@ import { CheckInDetails, type Details } from '@/components/CheckInDetails';
 import { Poster } from '@/components/Poster';
 import { Avatar, PressScale, SectionLabel, Segmented, Separator, usePop } from '@/components/ui';
 import { useAuth } from '@/state/auth';
-import { useFriends, useMediaSearch, usePostCheckIn, useTrending } from '@/hooks/data';
+import { useDeleteCheckIn, useFriends, useMediaSearch, usePostCheckIn, useTrending, useUpdateCheckIn } from '@/hooks/data';
+import { ActionSheet } from '@/components/ActionSheet';
+import { WhenWith, type WhenWithValue } from '@/components/WhenWith';
 import { Bone } from '@/components/Skeleton';
 import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
@@ -26,13 +28,19 @@ const KINDS: { label: string; categories: Category[]; hint: string }[] = [
 export default function CheckInSheet() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ itemId?: string; promptId?: string; to?: string }>();
+  const params = useLocalSearchParams<{ itemId?: string; promptId?: string; to?: string; editId?: string }>();
+  const editing = !!params.editId;
+  const [loadingEdit, setLoadingEdit] = useState(editing);
+  const [whenWith, setWhenWith] = useState<WhenWithValue>({ withIds: [] });
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [kind, setKindRaw] = useState(0);
   const [item, setItem] = useState<Item | null>(null);
   const [q, setQ] = useState('');
   const [verdict, setVerdict] = useState<Verdict>('loved');
   const [note, setNote] = useState('');
   const [isPublic, setPublic] = useState(false);
+  const [inFeed, setInFeed] = useState(true);
+  const [notify, setNotify] = useState(false);
   const [details, setDetails] = useState<Details>({});
   const [to, setTo] = useState<string[]>(params.to ? [params.to] : []);
   const [error, setError] = useState('');
@@ -44,6 +52,9 @@ export default function CheckInSheet() {
   const searching = q.trim().length >= 2;
   const friends = useFriends();
   const post = usePostCheckIn();
+  const update = useUpdateCheckIn();
+  const del = useDeleteCheckIn();
+  const busy = post.isPending || update.isPending;
   const { profile } = useAuth();
   const canPublic = !!profile?.isPublic;
 
@@ -56,13 +67,48 @@ export default function CheckInSheet() {
     }).catch(() => {});
   }, [params.itemId]);
 
+  // Editing: load your saved check-in and fill the form.
+  useEffect(() => {
+    if (!params.editId) return;
+    repo
+      .getCheckIn(params.editId)
+      .then((c) => {
+        if (!c) {
+          setError('This check-in is gone.');
+          return;
+        }
+        setItem(c.item);
+        setVerdict(c.verdict);
+        setNote(c.note ?? '');
+        setPublic(c.visibility === 'public');
+        setInFeed(c.inFeed !== false);
+        setDetails({ inTheatre: c.inTheatre, platform: c.platform, bookFormat: c.bookFormat });
+        setWhenWith({ doneOn: c.doneOn, withIds: c.withIds ?? [], withText: c.withText });
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load it.'))
+      .finally(() => setLoadingEdit(false));
+  }, [params.editId]);
+
   const submit = () => {
     if (!item) return;
     setError('');
-    post.mutate(
-      { item, verdict, note: note.trim() || undefined, visibility: isPublic && canPublic ? 'public' : 'friends', recommendTo: to, promptId: params.promptId, ...details },
-      { onSuccess: () => router.back(), onError: (e) => setError(e instanceof Error ? e.message : 'Could not post. Try again.') },
-    );
+    const input = {
+      item,
+      verdict,
+      note: note.trim() || undefined,
+      visibility: (isPublic && canPublic ? 'public' : 'friends') as 'public' | 'friends',
+      recommendTo: editing ? [] : to,
+      promptId: params.promptId,
+      inFeed,
+      notify: !editing && notify && inFeed,
+      doneOn: whenWith.doneOn,
+      withIds: whenWith.withIds,
+      withText: whenWith.withText,
+      ...details,
+    };
+    const done = { onSuccess: () => router.back(), onError: (e: Error) => setError(e.message || 'Could not save. Try again.') };
+    if (params.editId) update.mutate({ id: params.editId, input }, done);
+    else post.mutate(input, done);
   };
 
   return (
@@ -70,26 +116,27 @@ export default function CheckInSheet() {
       <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.back()} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontSize: 17, color: colors.link }}>Cancel</Text></Pressable>
-        <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>Check In</Text>
-        <Pressable onPress={submit} disabled={!item || post.isPending} style={{ minHeight: 44, justifyContent: 'center', opacity: item ? 1 : 0.4 }}>
-          {post.isPending ? <ActivityIndicator color={colors.link} /> : <Text style={{ fontSize: 17, fontWeight: '600', color: colors.link }}>Post</Text>}
+        <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{editing ? 'Edit check-in' : 'Check In'}</Text>
+        <Pressable onPress={submit} disabled={!item || busy} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', opacity: item ? 1 : 0.4 }}>
+          {busy ? <ActivityIndicator color={colors.link} /> : <Text style={{ fontSize: 17, fontWeight: '600', color: colors.link }}>{editing ? 'Save' : 'Post'}</Text>}
         </Pressable>
       </View>
 
-      {!item ? <Segmented options={KINDS.map((k) => k.label)} value={kind} onChange={setKind} /> : null}
+      {loadingEdit ? <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} /> : null}
+      {!item && !editing ? <Segmented options={KINDS.map((k) => k.label)} value={kind} onChange={setKind} /> : null}
 
       {item ? (
         <Animated.View key={item.id} entering={FadeIn.duration(250)}>
-          <PressScale onPress={() => { setItem(null); setDetails({}); }} style={{ backgroundColor: colors.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <PressScale disabled={editing} onPress={() => { setItem(null); setDetails({}); }} style={{ backgroundColor: colors.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             <Poster item={item} width={52} height={72} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{item.title}</Text>
               <Text style={{ fontSize: 13, color: colors.muted, marginTop: 3 }}>{[categoryLabel[item.category], item.subtitle].filter(Boolean).join(' · ')}</Text>
             </View>
-            <Text style={{ fontSize: 15, color: colors.link }}>Change</Text>
+            {editing ? null : <Text style={{ fontSize: 15, color: colors.link }}>Change</Text>}
           </PressScale>
         </Animated.View>
-      ) : (
+      ) : editing ? null : (
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 44 }}>
             <Ionicons name="search" size={17} color={colors.muted} />
@@ -131,6 +178,8 @@ export default function CheckInSheet() {
 
           <CheckInDetails key={item.id} item={item} value={details} onChange={setDetails} />
 
+          <WhenWith key={`ww-${loadingEdit}`} value={whenWith} onChange={setWhenWith} friends={friends.data ?? []} />
+
           <View style={{ backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' }}>
             <TextInput value={note} onChangeText={setNote} placeholder="Add a note for your friends" placeholderTextColor={colors.muted} multiline accessibilityLabel="Note" style={{ minHeight: 64, paddingHorizontal: 16, paddingTop: 14, fontSize: 17, color: colors.text }} />
             <Separator />
@@ -138,12 +187,28 @@ export default function CheckInSheet() {
               <Text style={{ fontSize: 17, color: colors.text }}>Share publicly</Text>
               <Switch disabled={!canPublic} value={isPublic && canPublic} onValueChange={setPublic} trackColor={{ true: colors.accent }} accessibilityLabel="Share publicly" />
             </View>
+            <Separator />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56, paddingVertical: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 17, color: colors.text }}>Show in Feed</Text>
+                <Text style={{ fontSize: 13, color: colors.muted }}>{inFeed ? 'Friends see it in their Feed.' : 'Only in your history and profile.'}</Text>
+              </View>
+              <Switch value={inFeed} onValueChange={(v) => { setInFeed(v); if (!v) setNotify(false); }} trackColor={{ true: colors.accent }} accessibilityLabel="Show in Feed" />
+            </View>
+            <Separator />
+            {editing ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56, paddingVertical: 8, opacity: inFeed ? 1 : 0.5 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 17, color: colors.text }}>Notify friends</Text>
+                <Text style={{ fontSize: 13, color: colors.muted }}>{notify ? 'Friends get an alert in Activity.' : 'No alert. It just shows in the Feed.'}</Text>
+              </View>
+              <Switch value={notify && inFeed} disabled={!inFeed} onValueChange={setNotify} trackColor={{ true: colors.accent }} accessibilityLabel="Notify friends" />
+            </View>}
           </View>
           <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, marginTop: -10 }}>
             {!canPublic ? 'Your profile is private, so only friends see this. Change it in Settings.' : isPublic ? 'Anyone can see this on your public profile.' : 'Only your friends see this check-in.'}
           </Text>
 
-          {(friends.data?.length ?? 0) > 0 ? (
+          {!editing && (friends.data?.length ?? 0) > 0 ? (
             <View>
               <SectionLabel>Recommend to</SectionLabel>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 16 }}>
@@ -162,6 +227,24 @@ export default function CheckInSheet() {
             </View>
           ) : null}
           {error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{error}</Text> : null}
+          {editing ? (
+            <PressScale onPress={() => setConfirmDelete(true)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
+              <Text style={{ fontSize: 17, fontWeight: '600', color: colors.accent }}>Delete check-in</Text>
+            </PressScale>
+          ) : null}
+          <ActionSheet
+            visible={confirmDelete}
+            onClose={() => setConfirmDelete(false)}
+            options={[
+              {
+                label: 'Delete check-in',
+                icon: 'trash-outline',
+                destructive: true,
+                confirm: { title: 'Delete this check-in?', message: 'It leaves your history, Feed and profile. This cannot be undone.', action: 'Delete' },
+                onPress: () => params.editId && del.mutate(params.editId, { onSuccess: () => router.back(), onError: (e) => setError(e.message) }),
+              },
+            ]}
+          />
         </>
       ) : null}
     </ScrollView>

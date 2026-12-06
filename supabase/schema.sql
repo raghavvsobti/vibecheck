@@ -343,6 +343,17 @@ drop policy if exists "own avatar delete" on storage.objects;
 create policy "own avatar delete" on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
+-- Per check-in switches: show in Feed, and alert friends.
+alter table public.checkins add column if not exists in_feed boolean not null default true;
+alter table public.checkins add column if not exists notify boolean not null default false;
+create index if not exists checkins_notify on public.checkins (created_at desc) where notify;
+
+
+-- When you watched, read, played or visited it, and who you were with.
+alter table public.checkins add column if not exists done_on date;
+alter table public.checkins add column if not exists with_ids uuid[] not null default '{}';
+alter table public.checkins add column if not exists with_text text;
+
 -- Data API access. Supabase projects created after 30 May 2026 no longer grant new tables to the API roles
 -- automatically, so the app gets "permission denied" without these. Row level security above still decides
 -- which rows each person can see or change.

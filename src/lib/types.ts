@@ -108,7 +108,28 @@ export type CheckIn = {
   bookFormat?: BookFormat;
   /** Books: private uploaded file (storage path or local file). Only the owner can open it. */
   filePath?: string;
+  /** False: kept in history and on the profile, left out of the Feed. */
+  inFeed?: boolean;
+  /** Friends got an alert for this check-in. */
+  notify?: boolean;
+  /** The day it happened (YYYY-MM-DD), when different from the post date. */
+  doneOn?: string;
+  /** Friends you were with. */
+  withPeople?: Profile[];
+  withIds?: string[];
+  /** Anyone else, as typed ("Mom, Dad"). */
+  withText?: string;
 };
+
+/** The day a check-in happened: the chosen date, or when it was posted. */
+export const doneAt = (c: Pick<CheckIn, 'doneOn' | 'createdAt'>) => (c.doneOn ? `${c.doneOn}T12:00:00` : c.createdAt);
+
+/** "with Aisha, Omar and Mom". */
+export function withLabel(c: Pick<CheckIn, 'withPeople' | 'withText'>): string | undefined {
+  const names = [...(c.withPeople ?? []).map((p) => p.displayName.split(' ')[0]), ...(c.withText ? [c.withText.trim()] : [])].filter(Boolean);
+  if (!names.length) return undefined;
+  return `with ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`}`;
+}
 
 export type BookFormat = 'physical' | 'kindle' | 'pdf';
 
@@ -133,7 +154,8 @@ export type ListEntry = { item: Item; kind: ListKind; recommendedBy?: Profile; d
 export type ActivityEvent =
   | { type: 'rec'; id: string; from: Profile; item: Item; message?: string; createdAt: string }
   | { type: 'rec-seen'; id: string; by: Profile; item: Item; verdict: Verdict; createdAt: string }
-  | { type: 'request'; id: string; from: Profile; createdAt: string };
+  | { type: 'request'; id: string; from: Profile; createdAt: string }
+  | { type: 'checkin'; id: string; from: Profile; item: Item; verdict: Verdict; note?: string; createdAt: string };
 
 export type WatchPrompt = { id: string; item: Item; provider: string; finishedAt: string };
 
@@ -168,6 +190,14 @@ export type CheckInInput = {
   bookFormat?: BookFormat;
   /** A picked file to keep privately with this check-in. */
   file?: { uri: string; name: string; mimeType?: string };
+  /** Default true. */
+  inFeed?: boolean;
+  /** Default false. */
+  notify?: boolean;
+  /** YYYY-MM-DD. */
+  doneOn?: string;
+  withIds?: string[];
+  withText?: string;
 };
 
 export type WatchEventInput = { title: string; finishedAt: Date; provider: string };

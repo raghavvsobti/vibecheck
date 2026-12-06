@@ -50,6 +50,10 @@ export interface Repo {
   feed(): Promise<CheckIn[]>;
   /** Your friends' check-ins (not yours), newest first, for the Friends' picks search. */
   friendsPicks(): Promise<CheckIn[]>;
+  /** One of your own check-ins, for editing. */
+  getCheckIn(id: string): Promise<CheckIn | null>;
+  updateCheckIn(id: string, input: CheckInInput): Promise<void>;
+  deleteCheckIn(id: string): Promise<void>;
   postCheckIn(input: CheckInInput): Promise<void>;
   /** Opens your own uploaded book file in the share sheet (open it in a reader, save it, send it). */
   shareMyFile(filePath: string, name: string): Promise<void>;

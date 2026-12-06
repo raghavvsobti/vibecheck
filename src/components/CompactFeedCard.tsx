@@ -5,7 +5,7 @@ import { Poster } from './Poster';
 import { Avatar, PressScale, VerdictPill } from './ui';
 import { useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
-import { categoryLabel, howLabel, verbFor, type CheckIn } from '@/lib/types';
+import { categoryLabel, howLabel, withLabel, verbFor, type CheckIn } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 /** Small list card: poster on the left, who and what on the right. */
@@ -16,7 +16,7 @@ export function CompactFeedCard({ checkIn, mine = false }: { checkIn: CheckIn; m
   const { user, item } = checkIn;
   const on = !!savedMap?.[item.id];
   const who = mine ? 'You' : user.displayName.split(' ')[0];
-  const meta = [categoryLabel[item.category], ...(item.genres ?? []).slice(0, 2), howLabel(checkIn)].filter(Boolean).join(' • ');
+  const meta = [categoryLabel[item.category], ...(item.genres ?? []).slice(0, 2), howLabel(checkIn), withLabel(checkIn)].filter(Boolean).join(' • ');
 
   return (
     <PressScale
@@ -42,12 +42,12 @@ export function CompactFeedCard({ checkIn, mine = false }: { checkIn: CheckIn; m
           <VerdictPill verdict={checkIn.verdict} />
           <View style={{ flex: 1 }} />
           <PressScale
-            onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })}
+            onPress={() => (mine ? router.push({ pathname: '/check-in', params: { editId: checkIn.id } }) : router.push({ pathname: '/send', params: { itemId: item.id } }))}
             accessibilityRole="button"
-            accessibilityLabel={`Send ${item.title} to friends`}
+            accessibilityLabel={mine ? 'Edit your check-in' : `Send ${item.title} to friends`}
             style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : colors.fill }}
           >
-            <Ionicons name="paper-plane-outline" size={17} color={colors.text} />
+            <Ionicons name={mine ? 'create-outline' : 'paper-plane-outline'} size={17} color={colors.text} />
           </PressScale>
           <PressScale
             onPress={() => toggle.mutate({ item, saved: on, recommendedBy: mine ? undefined : user.id })}
