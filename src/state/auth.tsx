@@ -6,12 +6,14 @@ import { repo } from '@/lib/repo';
 import { supabase } from '@/lib/supabase';
 import type { Profile, ProfileInput } from '@/lib/types';
 
-export type AuthStatus = 'loading' | 'offline' | 'signedOut' | 'needsProfile' | 'ready';
+export type AuthStatus = 'loading' | 'offline' | 'serverError' | 'signedOut' | 'needsProfile' | 'ready';
 
 type AuthValue = {
   status: AuthStatus;
   /** Set when a sign-in link was opened but did not work (expired, already used). */
   linkError: string;
+  /** The real error behind the offline or server-error screen. */
+  loadError: string;
   retry: () => Promise<void>;
   profile: Profile | null;
   demo: boolean;
@@ -54,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [linkError, setLinkError] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -62,8 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus(p ? 'ready' : 'needsProfile');
     } catch (e) {
       // A network error must not sign a valid user out. Only a missing session does.
-      const msg = e instanceof Error ? e.message : '';
-      setStatus(msg === 'Not signed in' ? 'signedOut' : 'offline');
+      const msg = e instanceof Error ? e.message : String(e);
+      setLoadError(msg);
+      if (msg === 'Not signed in') setStatus('signedOut');
+      else if (/network|fetch|timed? ?out|connection/i.test(msg)) setStatus('offline');
+      else setStatus('serverError');
     }
   }, []);
 
@@ -112,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       linkError,
+      loadError,
       retry: load,
       profile,
       demo: !supabase,
@@ -151,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         qc.clear();
       },
     }),
-    [status, profile, load, qc, linkError],
+    [status, profile, load, qc, linkError, loadError],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

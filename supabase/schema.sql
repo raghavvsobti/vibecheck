@@ -260,3 +260,11 @@ $$;
 
 revoke all on function public.block_user(uuid) from public, anon;
 grant execute on function public.block_user(uuid) to authenticated;
+
+-- Data API access. Supabase projects created after 30 May 2026 no longer grant new tables to the API roles
+-- automatically, so the app gets "permission denied" without these. Row level security above still decides
+-- which rows each person can see or change.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+grant execute on all functions in schema public to authenticated, service_role;

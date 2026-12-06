@@ -10,7 +10,7 @@ import { ThemeProvider, useTheme } from '@/theme';
 
 function RootStack() {
   const { colors, isDark } = useTheme();
-  const { status, retry } = useAuth();
+  const { status, retry, loadError, signOut } = useAuth();
   if (status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -18,13 +18,24 @@ function RootStack() {
       </View>
     );
   }
-  if (status === 'offline') {
+  if (status === 'offline' || status === 'serverError') {
+    const offline = status === 'offline';
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 }}>
-        <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>You are offline</Text>
-        <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center' }}>Check your connection. You are still signed in.</Text>
-        <Pressable onPress={retry} style={{ minHeight: 44, paddingHorizontal: 22, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.accent }}>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' }}>{offline ? 'You are offline' : 'Something is wrong on the server'}</Text>
+        <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center' }}>
+          {offline ? 'Check your connection. You are still signed in.' : 'You are signed in, but your profile could not load. Send this message to whoever runs the app:'}
+        </Text>
+        {loadError ? (
+          <Text selectable style={{ fontSize: 13, color: colors.text, textAlign: 'center', backgroundColor: colors.card, borderRadius: 10, padding: 12, overflow: 'hidden' }}>
+            {loadError}
+          </Text>
+        ) : null}
+        <Pressable onPress={retry} style={{ minHeight: 44, paddingHorizontal: 22, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 4 }}>
           <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>Try again</Text>
+        </Pressable>
+        <Pressable onPress={signOut} style={{ minHeight: 44, paddingHorizontal: 22, justifyContent: 'center' }}>
+          <Text style={{ fontSize: 15, color: colors.muted }}>Sign out</Text>
         </Pressable>
       </View>
     );
