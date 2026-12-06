@@ -52,13 +52,13 @@ jobs:
             if [ -n "$v" ]; then args="$args $k=$v"; echo "Saving $k"; fi
           done
           if [ -n "$args" ]; then
-            supabase secrets set --project-ref "$REF" $args
+            supabase secrets set --project-ref "$REF" --yes $args
           else
             echo "No optional API keys set. Search uses the free sources."
           fi
 
       - name: Deploy the search function
-        run: supabase functions deploy media --project-ref "$REF" --use-api
+        run: supabase functions deploy media --project-ref "$REF" --use-api --yes
 
       - name: Done
         run: echo "Search function is live. Open the app and search a movie."
