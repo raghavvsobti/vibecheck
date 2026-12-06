@@ -55,7 +55,9 @@ jobs:
       # Speed: Gradle build cache and parallel work, more memory, and no release lint pass.
       - name: Tune the Gradle build
         run: |
+          # The file may not end with a newline. Start on a fresh line so the last property is not corrupted.
           {
+            echo ""
             echo "org.gradle.caching=true"
             echo "org.gradle.parallel=true"
             echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
