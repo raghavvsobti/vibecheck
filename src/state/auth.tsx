@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { repo } from '@/lib/repo';
 import { supabase } from '@/lib/supabase';
@@ -9,6 +10,8 @@ export type AuthStatus = 'loading' | 'offline' | 'signedOut' | 'needsProfile' | 
 
 type AuthValue = {
   status: AuthStatus;
+  /** Set when a sign-in link was opened but did not work (expired, already used). */
+  linkError: string;
   retry: () => Promise<void>;
   profile: Profile | null;
   demo: boolean;
@@ -21,12 +24,36 @@ type AuthValue = {
 };
 
 const DEMO_FLAG = 'nextflix-demo-signed-in';
+
+/** Where Supabase sends people after they tap the link in a sign-in email. Add it under Authentication > URL Configuration. */
+export const AUTH_REDIRECT = Linking.createURL('auth-callback');
+
+/** Reads the session Supabase puts in the link (either #access_token=… or ?code=…) and signs in. */
+async function signInFromLink(url: string): Promise<'ok' | 'none' | string> {
+  if (!supabase || !url.includes('auth-callback')) return 'none';
+  const params = new URLSearchParams([url.split('#')[1] ?? '', url.split('?')[1]?.split('#')[0] ?? ''].filter(Boolean).join('&'));
+  const err = params.get('error_description');
+  if (err) return err.replace(/\+/g, ' ');
+  const access = params.get('access_token');
+  const refresh = params.get('refresh_token');
+  if (access && refresh) {
+    const { error } = await supabase.auth.setSession({ access_token: access, refresh_token: refresh });
+    return error ? error.message : 'ok';
+  }
+  const code = params.get('code');
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    return error ? error.message : 'ok';
+  }
+  return 'none';
+}
 const Ctx = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [linkError, setLinkError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -55,6 +82,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         else setStatus('signedOut');
       }
     })();
+    // Signing in by tapping the link in the email: the link opens the app with the session in it.
+    const fromLink = async (url: string | null) => {
+      if (!url) return;
+      const r = await signInFromLink(url);
+      if (!alive) return;
+      if (r === 'ok') {
+        setLinkError('');
+        await load();
+      } else if (r !== 'none') setLinkError(r);
+    };
+    Linking.getInitialURL().then(fromLink);
+    const linkSub = Linking.addEventListener('url', (e) => fromLink(e.url));
     const sub = supabase?.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         setProfile(null);
@@ -65,18 +104,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
       sub?.data.subscription.unsubscribe();
+      linkSub.remove();
     };
   }, [load, qc]);
 
   const value = useMemo<AuthValue>(
     () => ({
       status,
+      linkError,
       retry: load,
       profile,
       demo: !supabase,
       async sendCode(email) {
         if (!supabase) return;
-        const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+        const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: AUTH_REDIRECT } });
         if (error) throw new Error(error.message);
       },
       async verifyCode(email, code) {
@@ -110,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         qc.clear();
       },
     }),
-    [status, profile, load, qc],
+    [status, profile, load, qc, linkError],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

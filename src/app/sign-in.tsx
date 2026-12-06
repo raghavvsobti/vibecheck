@@ -15,7 +15,7 @@ export default function SignIn() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const tile = (width + 60 - 30) / 4;
-  const { demo, sendCode, verifyCode, startDemo } = useAuth();
+  const { demo, sendCode, verifyCode, startDemo, linkError } = useAuth();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
@@ -88,7 +88,7 @@ export default function SignIn() {
             </>
           ) : (
             <>
-              <Text style={[styles.fine, { color: colors.muted }]}>{`We sent a code to ${email}.`}</Text>
+              <Text style={[styles.fine, { color: colors.muted }]}>{`Check ${email}. Tap the link in the email on this phone, or type the code if it shows one.`}</Text>
               <TextInput
                 value={code}
                 onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 8))}
@@ -108,6 +108,7 @@ export default function SignIn() {
               </PressScale>
             </>
           )}
+          {linkError && !error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{`That link didn't work: ${linkError}. Send a new one.`}</Text> : null}
           {error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{error}</Text> : null}
         </Animated.View>
       </KeyboardAvoidingView>

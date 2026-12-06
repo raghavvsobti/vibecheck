@@ -33,6 +33,7 @@ function RootStack() {
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Screen name="auth-callback" options={{ animation: 'fade' }} />
         <Stack.Protected guard={status === 'signedOut'}>
           <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
         </Stack.Protected>
