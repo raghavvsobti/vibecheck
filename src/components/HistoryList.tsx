@@ -2,11 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { GenreChips, genresOf, hasGenre } from './GenreChips';
+import { FilterBar } from './FilterSheet';
 import { Poster } from './Poster';
 import { RowsSkeleton } from './Skeleton';
 import { PressScale, VerdictPill } from './ui';
 import { useHistory } from '@/hooks/data';
+import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { repo } from '@/lib/repo';
 import { howLabel, type Category, type CheckIn } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -26,14 +27,15 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
   const { colors } = useTheme();
   const { data, isLoading } = useHistory(userId, category);
   const [shown, setShown] = useState(PAGE);
-  const [genre, setGenre] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const all = data ?? [];
-  const genres = genresOf(all.map((c) => c.item));
-  const rows = all.filter((c) => hasGenre(c.item, genre));
+  const rows = applyFilters(all, filters);
+  // Month headers only make sense in date order.
+  const byDate = filters.sort === 'newest' || filters.sort === 'oldest';
 
   const groups: { month: string; items: CheckIn[] }[] = [];
   for (const c of rows.slice(0, shown)) {
-    const m = monthOf(c.createdAt);
+    const m = byDate ? monthOf(c.createdAt) : '';
     const last = groups[groups.length - 1];
     if (last && last.month === m) last.items.push(c);
     else groups.push({ month: m, items: [c] });
@@ -46,10 +48,14 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
         {rows.length ? <Text style={{ fontSize: 15, fontWeight: '600', color: colors.muted }}>{rows.length}</Text> : null}
       </View>
 
-      {genres.length > 1 || genre ? <GenreChips genres={genres} value={genre} onChange={setGenre} /> : null}
+      {all.length > 1 ? <FilterBar rows={all} value={filters} onChange={setFilters} people={false} /> : null}
 
       {isLoading ? (
         <RowsSkeleton count={4} />
+      ) : rows.length === 0 && all.length > 0 ? (
+        <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 20, alignItems: 'center' }}>
+          <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center' }}>No matches. Clear a filter to see more.</Text>
+        </View>
       ) : rows.length === 0 ? (
         <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 20, alignItems: 'center' }}>
           <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center' }}>
@@ -58,8 +64,8 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
         </View>
       ) : (
         groups.map((g) => (
-          <View key={g.month} style={{ gap: 6 }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 4, marginTop: 6 }}>{g.month.toUpperCase()}</Text>
+          <View key={g.month || 'all'} style={{ gap: 6 }}>
+            {g.month ? <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 4, marginTop: 6 }}>{g.month.toUpperCase()}</Text> : null}
             <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
               {g.items.map((c, i) => (
                 <PressScale

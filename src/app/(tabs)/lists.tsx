@@ -1,31 +1,62 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
-import { EmptyState, LargeTitle, PressScale, Rise, SectionLabel, Segmented, usePop } from '@/components/ui';
-import { useLists, useSetDone } from '@/hooks/data';
-import { listKinds, type ListEntry } from '@/lib/types';
+import { EmptyState, LargeTitle, PressScale, SectionLabel, Segmented, usePop } from '@/components/ui';
+import { useLists, useMediaSearch, useSavedIds, useSetDone, useToggleSave } from '@/hooks/data';
+import { categoryLabel, listKinds, type Category, type ListEntry, type ListKind } from '@/lib/types';
 import { useTheme } from '@/theme';
+
+const FIND: Record<ListKind, { cats: Category[]; hint: string }> = {
+  watch: { cats: ['movie', 'tv'], hint: 'Add a movie or show' },
+  read: { cats: ['book'], hint: 'Add a book' },
+  play: { cats: ['game'], hint: 'Add a game' },
+  visit: { cats: ['place', 'experience'], hint: 'Add a place' },
+};
 
 export default function Lists() {
   const { colors } = useTheme();
   const [tab, setTab] = useState(0);
-  const { data, isLoading, isRefetching, refetch } = useLists(listKinds[tab].kind);
+  const [q, setQ] = useState('');
+  const kind = listKinds[tab].kind;
+  const { data, isLoading, isRefetching, refetch } = useLists(kind);
   const rows = data ?? [];
+  const searching = q.trim().length >= 2;
 
   return (
     <Screen onRefresh={refetch} refreshing={isRefetching}>
-      <Rise><LargeTitle>Lists</LargeTitle></Rise>
-      <Rise index={1}><Segmented options={listKinds.map((k) => k.label)} value={tab} onChange={setTab} /></Rise>
-      <Rise index={2}>
-        {isLoading ? (
+      <LargeTitle>Lists</LargeTitle>
+      <Segmented options={listKinds.map((k) => k.label)} value={tab} onChange={setTab} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 44 }}>
+        <Ionicons name="add-circle-outline" size={19} color={colors.muted} />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={FIND[kind].hint}
+          placeholderTextColor={colors.muted}
+          accessibilityLabel={FIND[kind].hint}
+          autoCorrect={false}
+          returnKeyType="search"
+          selectionColor={colors.accent}
+          style={{ flex: 1, fontSize: 17, color: colors.text }}
+        />
+        {q ? (
+          <PressScale onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel="Clear search" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="close-circle" size={18} color={colors.muted} />
+          </PressScale>
+        ) : null}
+      </View>
+      <View>
+        {searching ? (
+          <AddResults q={q} cats={FIND[kind].cats} />
+        ) : isLoading ? (
           <RowsSkeleton count={5} />
         ) : rows.length === 0 ? (
-          <EmptyState title="Nothing saved yet" body="Tap Add to list on a friend's pick and it shows up here." />
+          <EmptyState title="Nothing saved yet" body="Search above to add something, or tap Add to list on a friend's pick." />
         ) : (
           <>
             <SectionLabel>{`${rows.length} saved`}</SectionLabel>
@@ -35,7 +66,7 @@ export default function Lists() {
             <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, paddingTop: 8 }}>Tick an item when you finish it.</Text>
           </>
         )}
-      </Rise>
+      </View>
     </Screen>
   );
 }
@@ -61,6 +92,50 @@ function ListRow({ entry }: { entry: ListEntry }) {
           {entry.recommendedBy ? <Text style={{ fontSize: 13, color: colors.link, marginTop: 3 }}>{`${entry.recommendedBy.displayName.split(' ')[0]} recommended`}</Text> : null}
         </PressScale>
       </Link>
+    </View>
+  );
+}
+
+/** Search results with a one-tap Add button. Adding puts the title on the matching list. */
+function AddResults({ q, cats }: { q: string; cats: Category[] }) {
+  const { colors } = useTheme();
+  const media = useMediaSearch(q, cats);
+  const { data: saved } = useSavedIds();
+  const toggle = useToggleSave();
+  const rows = media.data ?? [];
+  if (media.isFetching && rows.length === 0) return <RowsSkeleton count={5} />;
+  if (rows.length === 0) return <EmptyState title={`No results for "${q.trim()}"`} body="Check the spelling or try another title." />;
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <SectionLabel>Results</SectionLabel>
+        {media.isFetching ? <ActivityIndicator size="small" color={colors.muted} style={{ marginBottom: 8 }} /> : null}
+      </View>
+      <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
+        {rows.map((it, i) => {
+          const on = !!saved?.[it.id];
+          return (
+            <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderTopWidth: i ? 0.5 : 0, borderTopColor: colors.sep }}>
+              <Poster item={it} width={40} height={56} radius={6} />
+              <Link href={`/item/${it.id}`} asChild>
+                <PressScale haptic={false} style={{ flex: 1 }}>
+                  <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{it.title}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{[categoryLabel[it.category], it.subtitle, ...(it.genres ?? []).slice(0, 2)].filter(Boolean).join(' · ')}</Text>
+                </PressScale>
+              </Link>
+              <PressScale
+                onPress={() => toggle.mutate({ item: it, saved: on })}
+                accessibilityRole="button"
+                accessibilityLabel={on ? `Remove ${it.title} from list` : `Add ${it.title} to list`}
+                style={{ minHeight: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: on ? colors.fill : colors.text }}
+              >
+                <Ionicons name={on ? 'checkmark' : 'add'} size={16} color={on ? colors.text : colors.bg} />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: on ? colors.text : colors.bg }}>{on ? 'Added' : 'Add'}</Text>
+              </PressScale>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }
