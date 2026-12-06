@@ -1,10 +1,14 @@
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useAuth } from '@/state/auth';
 import { useTheme } from '@/theme';
 
-/** The email sign-in link lands here. AuthProvider reads the session from the link; this screen waits, then moves on. */
+// On web, closes the Google popup and hands the result back to the window that opened it. No-op on phones.
+WebBrowser.maybeCompleteAuthSession();
+
+/** The email sign-in link and the Google sign-in redirect land here. AuthProvider reads the session from the link; this screen waits, then moves on. */
 export default function AuthCallback() {
   const { colors } = useTheme();
   const { status, linkError } = useAuth();

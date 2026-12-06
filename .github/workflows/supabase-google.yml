@@ -1,0 +1,75 @@
+name: Turn on Google sign-in
+
+# Turns on "Sign in with Google" in your Supabase project through the Management API.
+# Needs these repo secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
+# It also makes sure nextflix://auth-callback is in the allowed redirect URLs (adds it, never removes others).
+# See docs/google-sign-in.md.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/supabase-google.yml']
+
+jobs:
+  google:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      APP_REDIRECT: nextflix://auth-callback
+    steps:
+      - name: Check the secrets are there
+        run: |
+          missing=""
+          [ -n "$TOKEN" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -n "$REF" ] || missing="$missing SUPABASE_PROJECT_REF"
+          [ -n "$GOOGLE_CLIENT_ID" ] || missing="$missing GOOGLE_CLIENT_ID"
+          [ -n "$GOOGLE_CLIENT_SECRET" ] || missing="$missing GOOGLE_CLIENT_SECRET"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repo secrets:$missing. Add them under Settings > Secrets and variables > Actions, then run this again. See docs/google-sign-in.md."
+            exit 1
+          fi
+
+      - name: Read current auth settings
+        run: |
+          code=$(curl -sS -o current.json -w '%{http_code}' "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $TOKEN")
+          echo "HTTP $code"
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "::error::Could not read Supabase auth settings (HTTP $code). Check SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF."
+            exit 1
+          fi
+          echo "Google sign-in currently on: $(jq -r '.external_google_enabled // false' current.json)"
+          echo "Allowed redirect URLs now: $(jq -r '.uri_allow_list // ""' current.json)"
+
+      - name: Turn on Google and keep the app redirect allowed
+        run: |
+          allow=$(jq -r --arg u "$APP_REDIRECT" '
+            (.uri_allow_list // "") | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))
+            | if index($u) then . else . + [$u] end | join(",")' current.json)
+          body=$(jq -n --arg id "$GOOGLE_CLIENT_ID" --arg secret "$GOOGLE_CLIENT_SECRET" --arg allow "$allow" \
+            '{external_google_enabled: true, external_google_client_id: $id, external_google_secret: $secret, uri_allow_list: $allow}')
+          code=$(printf '%s' "$body" | curl -sS -o out.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @-)
+          echo "HTTP $code"
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            # The error body can echo the request, so only print its message field.
+            echo "::error::Supabase refused the change (HTTP $code): $(jq -r '.message // .error // "no message"' out.json 2>/dev/null)"
+            exit 1
+          fi
+          rm -f out.json
+
+      - name: Check it worked
+        run: |
+          curl -sS -o after.json "https://api.supabase.com/v1/projects/$REF/config/auth" -H "Authorization: Bearer $TOKEN"
+          on=$(jq -r '.external_google_enabled // false' after.json)
+          allow=$(jq -r '.uri_allow_list // ""' after.json)
+          rm -f current.json after.json
+          echo "Google sign-in on: $on"
+          echo "Allowed redirect URLs: $allow"
+          [ "$on" = "true" ] || { echo "::error::Google sign-in is still off."; exit 1; }
+          case ",$allow," in *",$APP_REDIRECT,"*) ;; *) echo "::error::$APP_REDIRECT is not in the allowed redirect URLs."; exit 1 ;; esac
+          echo "Done. Open the app and tap Continue with Google."

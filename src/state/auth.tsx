@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { repo } from '@/lib/repo';
 import { supabase } from '@/lib/supabase';
@@ -19,6 +20,8 @@ type AuthValue = {
   demo: boolean;
   sendCode: (email: string) => Promise<void>;
   verifyCode: (email: string, code: string) => Promise<void>;
+  /** Opens Google in an in-app browser. Resolves quietly if the person cancels. */
+  signInWithGoogle: () => Promise<void>;
   startDemo: () => Promise<void>;
   saveProfile: (input: ProfileInput) => Promise<void>;
   signOut: () => Promise<void>;
@@ -30,8 +33,21 @@ const DEMO_FLAG = 'nextflix-demo-signed-in';
 /** Where Supabase sends people after they tap the link in a sign-in email. Add it under Authentication > URL Configuration. */
 export const AUTH_REDIRECT = Linking.createURL('auth-callback');
 
+// The same redirect can reach us twice (from openAuthSessionAsync and from the app's url listener).
+// Share one attempt per URL so a one-time code is never exchanged twice.
+const linkAttempts = new Map<string, Promise<'ok' | 'none' | string>>();
+
 /** Reads the session Supabase puts in the link (either #access_token=… or ?code=…) and signs in. */
-async function signInFromLink(url: string): Promise<'ok' | 'none' | string> {
+function signInFromLink(url: string): Promise<'ok' | 'none' | string> {
+  let p = linkAttempts.get(url);
+  if (!p) {
+    p = readLink(url);
+    linkAttempts.set(url, p);
+  }
+  return p;
+}
+
+async function readLink(url: string): Promise<'ok' | 'none' | string> {
   if (!supabase || !url.includes('auth-callback')) return 'none';
   const params = new URLSearchParams([url.split('#')[1] ?? '', url.split('?')[1]?.split('#')[0] ?? ''].filter(Boolean).join('&'));
   const err = params.get('error_description');
@@ -131,6 +147,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!supabase) return;
         const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
         if (error) throw new Error(error.message);
+        await load();
+      },
+      async signInWithGoogle() {
+        if (!supabase) return;
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: AUTH_REDIRECT, skipBrowserRedirect: true },
+        });
+        if (error) throw new Error(error.message);
+        if (!data.url) throw new Error('Google sign-in is not available right now.');
+        const result = await WebBrowser.openAuthSessionAsync(data.url, AUTH_REDIRECT);
+        if (result.type !== 'success') return; // cancelled or dismissed: stay quiet
+        const r = await signInFromLink(result.url);
+        if (r === 'none') throw new Error('Google sign-in did not finish. Try again.');
+        if (r !== 'ok') throw new Error(r);
+        setLinkError('');
         await load();
       },
       async startDemo() {
