@@ -3,6 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, Te
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GoogleButton } from '@/components/GoogleButton';
 import { PressScale } from '@/components/ui';
 import { useAuth } from '@/state/auth';
 import { useTheme } from '@/theme';
@@ -15,11 +16,12 @@ export default function SignIn() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const tile = (width + 60 - 30) / 4;
-  const { demo, sendCode, verifyCode, startDemo, linkError } = useAuth();
+  const { demo, sendCode, verifyCode, signInWithGoogle, startDemo, linkError } = useAuth();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState('');
 
   const run = async (fn: () => Promise<void>) => {
@@ -38,6 +40,17 @@ export default function SignIn() {
       await sendCode(email.trim().toLowerCase());
       setStep('code');
     });
+  const google = async () => {
+    setGoogleBusy(true);
+    setError('');
+    try {
+      await signInWithGoogle();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Google sign-in failed. Try again.');
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
   const submitCode = () => run(() => verifyCode(email.trim().toLowerCase(), code.trim()));
   const input = [styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.sep }];
 
@@ -69,6 +82,12 @@ export default function SignIn() {
             </>
           ) : step === 'email' ? (
             <>
+              <GoogleButton onPress={google} busy={googleBusy} disabled={busy} />
+              <View style={styles.or}>
+                <View style={[styles.orLine, { backgroundColor: colors.sep }]} />
+                <Text style={[styles.orText, { color: colors.muted }]}>or</Text>
+                <View style={[styles.orLine, { backgroundColor: colors.sep }]} />
+              </View>
               <TextInput
                 value={email}
                 onChangeText={setEmail}
@@ -82,7 +101,7 @@ export default function SignIn() {
                 onSubmitEditing={submitEmail}
                 style={input}
               />
-              <PressScale onPress={submitEmail} disabled={busy || !email.includes('@')} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent, opacity: email.includes('@') ? 1 : 0.5 }]}>
+              <PressScale onPress={submitEmail} disabled={busy || googleBusy || !email.includes('@')} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent, opacity: email.includes('@') ? 1 : 0.5 }]}>
                 {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={[styles.btnText, { color: colors.onAccent }]}>Email me a code</Text>}
               </PressScale>
             </>
@@ -126,4 +145,7 @@ const styles = StyleSheet.create({
   btn: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontSize: 17, fontWeight: '600' },
   fine: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 2 },
+  orLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  orText: { fontSize: 13, fontWeight: '600' },
 });
