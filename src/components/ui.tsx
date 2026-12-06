@@ -85,13 +85,14 @@ export function VerdictPill({ verdict }: { verdict: Verdict }) {
 }
 
 /** iOS-style segmented control with a sliding thumb. */
+/** `value` -1 means nothing picked yet: no thumb shows. */
 export function Segmented({ options, value, onChange }: { options: string[]; value: number; onChange: (i: number) => void }) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const x = useSharedValue(0);
   const seg = width > 0 ? (width - 4) / options.length : 0;
   useEffect(() => {
-    x.set(withSpring(value * seg, settle));
+    if (value >= 0) x.set(withSpring(value * seg, settle));
   }, [value, seg, x]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
@@ -100,7 +101,7 @@ export function Segmented({ options, value, onChange }: { options: string[]; val
       style={{ flexDirection: 'row', backgroundColor: colors.fill, borderRadius: 9, padding: 2 }}
       accessibilityRole="tablist"
     >
-      {seg > 0 && (
+      {seg > 0 && value >= 0 && (
         <Animated.View
           style={[
             { position: 'absolute', top: 2, bottom: 2, left: 2, width: seg, borderRadius: 7, backgroundColor: colors.thumb },

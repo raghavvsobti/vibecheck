@@ -2,12 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { itemId, seedCheckIns, seedFriendIds, seedIncomingIds, seedItems, seedMatch, seedProfiles, seedTopTen } from '@/data/seed';
 import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, type MediaRow } from '../../supabase/functions/_shared/freeMedia';
 import { deviceRegion, slug } from './format';
+import { keepLocalFile, shareLocalFile } from './files';
 import type { Repo } from './repoTypes';
 import {
   listKindFor,
   type ActivityEvent,
   type Category,
   type CheckIn,
+  type BookFormat,
   type Item,
   type ItemInfo,
   type ListKind,
@@ -23,7 +25,7 @@ const KEY = 'nextflix-demo-v3';
 const ME = 'me';
 const HOUR = 3_600_000;
 
-type StoredCheckIn = { id: string; userId: string; itemId: string; verdict: Verdict; note?: string; visibility: 'friends' | 'public'; createdAt: string };
+type StoredCheckIn = { id: string; userId: string; itemId: string; verdict: Verdict; note?: string; visibility: 'friends' | 'public'; createdAt: string; inTheatre?: boolean; platform?: string; bookFormat?: BookFormat; filePath?: string };
 
 type State = {
   me: Profile | null;
@@ -151,7 +153,7 @@ const relationOf = (s: State, id: string): Relation =>
 const visibleIds = (s: State) => [ME, ...s.friendIds.filter((f) => !s.blocked.includes(f))];
 
 function toCheckIn(s: State, c: StoredCheckIn): CheckIn {
-  return { id: c.id, user: profileOf(s, c.userId), item: itemOf(s, c.itemId), verdict: c.verdict, note: c.note, visibility: c.visibility, createdAt: c.createdAt };
+  return { id: c.id, user: profileOf(s, c.userId), item: itemOf(s, c.itemId), verdict: c.verdict, note: c.note, visibility: c.visibility, createdAt: c.createdAt, inTheatre: c.inTheatre, platform: c.platform, bookFormat: c.bookFormat, filePath: c.filePath };
 }
 
 const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 120));
@@ -291,10 +293,28 @@ export const demoRepo: Repo = {
     const s = await S();
     keep(s, input.item);
     const createdAt = new Date().toISOString();
-    s.checkIns.push({ id: `c-${Date.now()}`, userId: ME, itemId: input.item.id, verdict: input.verdict, note: input.note, visibility: input.visibility, createdAt });
+    // Demo mode keeps an uploaded book on the device, in the app's own folder.
+    let filePath: string | undefined;
+    if (input.file) filePath = await keepLocalFile(input.file.uri, input.file.name);
+    s.checkIns.push({
+      id: `c-${Date.now()}`,
+      userId: ME,
+      itemId: input.item.id,
+      verdict: input.verdict,
+      note: input.note,
+      visibility: input.visibility,
+      createdAt,
+      inTheatre: input.inTheatre || undefined,
+      platform: input.platform,
+      bookFormat: input.bookFormat,
+      filePath,
+    });
     for (const to of input.recommendTo) s.recs.push({ id: `r-${Date.now()}-${to}`, fromId: ME, toId: to, itemId: input.item.id, message: input.note, createdAt });
     if (input.promptId) s.prompts = s.prompts.filter((p) => p.id !== input.promptId);
     await save();
+  },
+  async shareMyFile(filePath, name) {
+    await shareLocalFile(filePath, name);
   },
   async recommend(item, toIds, message) {
     const s = await S();

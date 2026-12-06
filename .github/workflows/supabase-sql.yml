@@ -2,12 +2,12 @@ name: Fix Supabase database
 
 # Runs SQL on your Supabase project through the Management API, using the SUPABASE_ACCESS_TOKEN and
 # SUPABASE_PROJECT_REF secrets. If the app's tables are missing it runs schema.sql first. It always
-# applies grants.sql (API access for new projects), then prints a short health check.
+# applies every upgrade-*.sql and grants.sql (all safe to repeat), then prints a short health check.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['supabase/grants.sql', '.github/workflows/supabase-sql.yml']
+    paths: ['supabase/grants.sql', 'supabase/upgrade-*.sql', '.github/workflows/supabase-sql.yml']
 
 jobs:
   sql:
@@ -45,6 +45,13 @@ jobs:
           else
             echo "Tables already there."
           fi
+
+      - name: Apply upgrades (each one is safe to run again)
+        run: |
+          for f in supabase/upgrade-*.sql; do
+            echo "Running $f"
+            ./run.sh "$f"
+          done
 
       - name: Apply API grants
         run: ./run.sh supabase/grants.sql

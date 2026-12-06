@@ -92,7 +92,29 @@ export type CheckIn = {
   note?: string;
   visibility: Visibility;
   createdAt: string;
+  /** Movies: watched in a cinema. */
+  inTheatre?: boolean;
+  /** Movies and TV: where it was watched, e.g. Netflix. */
+  platform?: string;
+  /** Books: how it was read. */
+  bookFormat?: BookFormat;
+  /** Books: private uploaded file (storage path or local file). Only the owner can open it. */
+  filePath?: string;
 };
+
+export type BookFormat = 'physical' | 'kindle' | 'pdf';
+
+/** "In theatre", "Netflix", "Kindle"… the one-line how of a check-in, or undefined. */
+export function howLabel(c: Pick<CheckIn, 'inTheatre' | 'platform' | 'bookFormat'>): string | undefined {
+  if (c.inTheatre) return 'In theatre';
+  if (c.platform) return c.platform;
+  if (c.bookFormat) return bookFormatLabel[c.bookFormat];
+  return undefined;
+}
+export const bookFormatLabel: Record<BookFormat, string> = { physical: 'Physical copy', kindle: 'Kindle', pdf: 'PDF / ebook' };
+
+/** Common streaming services, India first. People can add their own. */
+export const PLATFORMS = ['Netflix', 'Prime Video', 'JioHotstar', 'SonyLIV', 'ZEE5', 'Apple TV+', 'YouTube', 'Disney+', 'Max', 'MX Player', 'Aha', 'TV channel'];
 
 /** 'blocked' means you blocked them. People who blocked you are not visible at all. */
 export type Relation = 'self' | 'friend' | 'requested' | 'incoming' | 'blocked' | 'none';
@@ -133,6 +155,11 @@ export type CheckInInput = {
   visibility: Visibility;
   recommendTo: string[];
   promptId?: string;
+  inTheatre?: boolean;
+  platform?: string;
+  bookFormat?: BookFormat;
+  /** A picked file to keep privately with this check-in. */
+  file?: { uri: string; name: string; mimeType?: string };
 };
 
 export type WatchEventInput = { title: string; finishedAt: Date; provider: string };

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CheckInDetails, type Details } from '@/components/CheckInDetails';
 import { Poster } from '@/components/Poster';
 import { Avatar, PressScale, SectionLabel, Segmented, Separator, usePop } from '@/components/ui';
 import { useAuth } from '@/state/auth';
@@ -32,6 +33,7 @@ export default function CheckInSheet() {
   const [verdict, setVerdict] = useState<Verdict>('loved');
   const [note, setNote] = useState('');
   const [isPublic, setPublic] = useState(false);
+  const [details, setDetails] = useState<Details>({});
   const [to, setTo] = useState<string[]>(params.to ? [params.to] : []);
   const [error, setError] = useState('');
   const results = useMediaSearch(item ? '' : q, KINDS[kind].categories);
@@ -58,7 +60,7 @@ export default function CheckInSheet() {
     if (!item) return;
     setError('');
     post.mutate(
-      { item, verdict, note: note.trim() || undefined, visibility: isPublic && canPublic ? 'public' : 'friends', recommendTo: to, promptId: params.promptId },
+      { item, verdict, note: note.trim() || undefined, visibility: isPublic && canPublic ? 'public' : 'friends', recommendTo: to, promptId: params.promptId, ...details },
       { onSuccess: () => router.back(), onError: (e) => setError(e instanceof Error ? e.message : 'Could not post. Try again.') },
     );
   };
@@ -78,7 +80,7 @@ export default function CheckInSheet() {
 
       {item ? (
         <Animated.View key={item.id} entering={FadeIn.duration(250)}>
-          <PressScale onPress={() => setItem(null)} style={{ backgroundColor: colors.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <PressScale onPress={() => { setItem(null); setDetails({}); }} style={{ backgroundColor: colors.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             <Poster item={item} width={52} height={72} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{item.title}</Text>
@@ -126,6 +128,8 @@ export default function CheckInSheet() {
               {verdicts.map((v) => <VerdictButton key={v} v={v} selected={v === verdict} onPress={() => setVerdict(v)} />)}
             </View>
           </View>
+
+          <CheckInDetails key={item.id} item={item} value={details} onChange={setDetails} />
 
           <View style={{ backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' }}>
             <TextInput value={note} onChangeText={setNote} placeholder="Add a note for your friends" placeholderTextColor={colors.muted} multiline accessibilityLabel="Note" style={{ minHeight: 64, paddingHorizontal: 16, paddingTop: 14, fontSize: 17, color: colors.text }} />

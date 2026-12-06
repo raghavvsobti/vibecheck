@@ -5,7 +5,7 @@ import Animated from 'react-native-reanimated';
 import { Poster } from './Poster';
 import { Avatar, PressScale, VerdictPill, usePop } from './ui';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
-import { categoryLabel, saveLabel, verbFor, type CheckIn } from '@/lib/types';
+import { categoryLabel, howLabel, saveLabel, verbFor, type CheckIn } from '@/lib/types';
 import { useSavedIds, useToggleSave } from '@/hooks/data';
 import { useTheme } from '@/theme';
 
@@ -27,7 +27,7 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
               <Text style={{ fontWeight: '600' }}>{mine ? 'You' : user.displayName.split(' ')[0]}</Text>
               <Text style={{ color: colors.muted }}> {verbFor[item.category]}</Text>
             </Text>
-            <Text style={{ fontSize: 12, color: colors.muted }}>{categoryLabel[item.category]} · {timeAgo(checkIn.createdAt)}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 12, color: colors.muted }}>{[categoryLabel[item.category], howLabel(checkIn), timeAgo(checkIn.createdAt)].filter(Boolean).join(' · ')}</Text>
           </View>
           <VerdictPill verdict={checkIn.verdict} />
         </PressScale>

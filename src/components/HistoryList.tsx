@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -5,7 +6,8 @@ import { Poster } from './Poster';
 import { RowsSkeleton } from './Skeleton';
 import { PressScale, VerdictPill } from './ui';
 import { useHistory } from '@/hooks/data';
-import type { Category, CheckIn } from '@/lib/types';
+import { repo } from '@/lib/repo';
+import { howLabel, type Category, type CheckIn } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 const TITLE: Record<string, string> = { movie: 'Movies watched', tv: 'Shows watched', book: 'Books read', place: 'Places visited', game: 'Games played' };
@@ -66,9 +68,18 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{c.item.title}</Text>
                     <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{[dayOf(c.createdAt), c.item.subtitle].filter(Boolean).join(' · ')}</Text>
+                    {howLabel(c) ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Ionicons name={c.inTheatre ? 'film-outline' : c.bookFormat ? 'book-outline' : 'tv-outline'} size={12} color={colors.text2} />
+                        <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.text2 }}>{howLabel(c)}</Text>
+                      </View>
+                    ) : null}
                     {c.note ? <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, color: colors.text2 }}>{c.note}</Text> : null}
                   </View>
-                  <VerdictPill verdict={c.verdict} />
+                  <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                    <VerdictPill verdict={c.verdict} />
+                    {isSelf && c.filePath ? <FileButton path={c.filePath} title={c.item.title} /> : null}
+                  </View>
                 </PressScale>
               ))}
             </View>
@@ -82,5 +93,30 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
         </PressScale>
       ) : null}
     </View>
+  );
+}
+
+/** Your own uploaded book file: opens the share sheet to read it, save it or send it. Only the owner sees this. */
+function FileButton({ path, title }: { path: string; title: string }) {
+  const { colors } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const ext = path.toLowerCase().endsWith('.epub') ? '.epub' : '.pdf';
+  const open = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await repo.shareMyFile(path, `${title.replace(/[^A-Za-z0-9 ._-]+/g, '').trim() || 'book'}${ext}`);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <PressScale onPress={open} disabled={busy} accessibilityRole="button" accessibilityLabel={`Open your file for ${title}`} style={{ minHeight: 30, paddingHorizontal: 10, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.fill }}>
+      <Ionicons name={failed ? 'alert-circle-outline' : 'document-attach-outline'} size={14} color={failed ? colors.accent : colors.text} />
+      <Text style={{ fontSize: 12, fontWeight: '600', color: failed ? colors.accent : colors.text }}>{busy ? 'Opening' : failed ? 'Try again' : 'File'}</Text>
+    </PressScale>
   );
 }

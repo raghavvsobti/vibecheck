@@ -1,4 +1,6 @@
 import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
+import { File } from 'expo-file-system';
+import { shareRemoteFile } from './files';
 import { deviceRegion } from './format';
 import type { Repo } from './repoTypes';
 import { supabase } from './supabase';
@@ -63,6 +65,10 @@ const toCheckIn = (r: any): CheckIn => ({
   note: r.note ?? undefined,
   visibility: r.visibility,
   createdAt: r.created_at,
+  inTheatre: !!r.in_theatre,
+  platform: r.platform ?? undefined,
+  bookFormat: r.book_format ?? undefined,
+  filePath: r.file_path ?? undefined,
 });
 
 type FriendRow = { other: string; status: 'pending' | 'accepted'; requestedBy: string; createdAt: string };
@@ -235,10 +241,30 @@ export const supabaseRepo: Repo = {
   },
   async postCheckIn(input) {
     const me = await uid();
+    // Upload the book file first, into the owner's private folder, so the check-in can point at it.
+    let filePath: string | null = null;
+    if (input.file && input.bookFormat === 'pdf') {
+      const bytes = await new File(input.file.uri).arrayBuffer();
+      const safe = input.file.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80);
+      filePath = `${me}/${Date.now()}-${safe}`;
+      const up = await sb().storage.from('ebooks').upload(filePath, bytes, { contentType: input.file.mimeType || 'application/pdf' });
+      if (up.error) throw new Error(`Upload failed: ${up.error.message}`);
+    }
     const row = check(
       await sb()
         .from('checkins')
-        .insert({ user_id: me, item_id: input.item.id, verdict: input.verdict, note: input.note || null, visibility: input.visibility, source: input.promptId ? 'watch_sync' : 'manual' })
+        .insert({
+          user_id: me,
+          item_id: input.item.id,
+          verdict: input.verdict,
+          note: input.note || null,
+          visibility: input.visibility,
+          source: input.promptId ? 'watch_sync' : 'manual',
+          in_theatre: !!input.inTheatre,
+          platform: input.platform || null,
+          book_format: input.bookFormat || null,
+          file_path: filePath,
+        })
         .select('id')
         .single(),
     ) as any;
@@ -246,6 +272,12 @@ export const supabaseRepo: Repo = {
       check(await sb().from('recommendations').insert(input.recommendTo.map((to) => ({ from_user: me, to_user: to, item_id: input.item.id, message: input.note || null }))));
     }
     if (input.promptId) check(await sb().from('watch_events').update({ answered_checkin: row.id }).eq('id', input.promptId));
+  },
+  async shareMyFile(filePath, name) {
+    // Storage only lets the owner read their files; a short-lived link downloads it to this phone.
+    const { data, error } = await sb().storage.from('ebooks').createSignedUrl(filePath, 300);
+    if (error || !data?.signedUrl) throw new Error(error?.message ?? 'Could not open the file');
+    await shareRemoteFile(data.signedUrl, name);
   },
   async recommend(item, toIds, message) {
     const me = await uid();

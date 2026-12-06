@@ -41,6 +41,8 @@ export interface Repo {
 
   feed(): Promise<CheckIn[]>;
   postCheckIn(input: CheckInInput): Promise<void>;
+  /** Opens your own uploaded book file in the share sheet (open it in a reader, save it, send it). */
+  shareMyFile(filePath: string, name: string): Promise<void>;
   /** Send an item to friends without checking in. */
   recommend(item: Item, toIds: string[], message?: string): Promise<void>;
 
