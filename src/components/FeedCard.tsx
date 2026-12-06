@@ -35,7 +35,7 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
 
       <Link href={`/friend/${mine ? 'me' : user.id}`} asChild>
         <PressScale haptic={false} style={{ position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Avatar initials={initials(user.displayName)} color={avatarColor(user.id)} size={34} />
+          <Avatar initials={initials(user.displayName)} color={avatarColor(user.id)} uri={user.avatarUrl} size={34} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ fontSize: 14, color: '#FFFFFF', fontWeight: '700' }}>
               {mine ? 'You' : user.displayName.split(' ')[0]}

@@ -132,7 +132,7 @@ function FriendTile({ friend, on, onPress }: { friend: Profile; on: boolean; onP
     <PressScale onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={friend.displayName} style={{ width: '25%', alignItems: 'center', gap: 6 }}>
       <View>
         <View style={{ borderRadius: 34, borderWidth: 2.5, borderColor: on ? colors.accent : 'transparent', padding: 2 }}>
-          <Avatar initials={initials(friend.displayName)} color={avatarColor(friend.id)} size={56} />
+          <Avatar initials={initials(friend.displayName)} color={avatarColor(friend.id)} uri={friend.avatarUrl} size={56} />
         </View>
         {on ? (
           <Animated.View entering={FadeIn.duration(DUR.fast)} style={{ position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.accent, borderWidth: 2, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>

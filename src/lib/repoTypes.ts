@@ -10,6 +10,8 @@ import type {
   Person,
   Profile,
   ProfileInput,
+  Birthday,
+  FriendBirthday,
   ProfileView,
   WatchEventInput,
   WatchPrompt,
@@ -21,6 +23,12 @@ export interface Repo {
 
   getMyProfile(): Promise<Profile | null>;
   saveMyProfile(input: ProfileInput): Promise<Profile>;
+  /** Upload a new profile photo from a local file, or pass null to remove it. */
+  setAvatar(file: { uri: string; mimeType?: string } | null): Promise<Profile>;
+  myBirthday(): Promise<Birthday | null>;
+  saveBirthday(b: Birthday | null): Promise<void>;
+  /** Accepted friends who shared a birthday. */
+  friendBirthdays(): Promise<FriendBirthday[]>;
   isHandleFree(handle: string): Promise<boolean>;
   signOut(): Promise<void>;
   deleteAccount(): Promise<void>;

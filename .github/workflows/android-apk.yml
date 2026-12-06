@@ -38,17 +38,42 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Most of the build time is C++ for the native libraries. ccache keeps the compiled objects
+      # between runs, so only what changed is compiled again.
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: android-arm64-v1
+          max-size: 2G
+
       - name: Install dependencies
         run: npm ci
 
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install --clean
 
+      # Speed: Gradle build cache and parallel work, more memory, and no release lint pass.
+      - name: Tune the Gradle build
+        run: |
+          {
+            echo "org.gradle.caching=true"
+            echo "org.gradle.parallel=true"
+            echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          } >> android/gradle.properties
+          printf '\nandroid { lint { checkReleaseBuilds = false } }\n' >> android/app/build.gradle
+
       # Release build signed with the debug key: installable by sideloading, not for the Play Store.
       # arm64 only keeps the build fast and the APK small. Covers every phone from the last 7+ years.
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_BASEDIR: ${{ github.workspace }}
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+          ccache -s || true
 
       - name: Name the APK
         id: apk

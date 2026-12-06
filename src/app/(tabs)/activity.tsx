@@ -4,11 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { BirthdaysSection } from '@/components/Birthdays';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
-import { Avatar, EmptyState, LargeTitle, PressScale, Rise, SectionLabel, Separator } from '@/components/ui';
-import { useActivity, useDismissPrompt, useFriendActions, usePostCheckIn, useWatchPrompts } from '@/hooks/data';
+import { Avatar, EmptyState, LargeTitle, PressScale, SectionLabel, Separator } from '@/components/ui';
+import { useActivity, useFriendBirthdays, useDismissPrompt, useFriendActions, usePostCheckIn, useWatchPrompts } from '@/hooks/data';
+import { upcoming } from '@/lib/birthdays';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
 import type { ActivityEvent, WatchPrompt } from '@/lib/types';
 import { fade, layout } from '@/theme/motion';
@@ -23,7 +25,8 @@ export default function Activity() {
   const first = prompts.data?.[0];
   const rest = (prompts.data?.length ?? 1) - 1;
   const loading = prompts.isLoading || events.isLoading;
-  const empty = !loading && !first && (events.data?.length ?? 0) === 0;
+  const birthdays = upcoming(useFriendBirthdays().data ?? [], 7);
+  const empty = !loading && !first && (events.data?.length ?? 0) === 0 && birthdays.length === 0;
 
   return (
     <Screen
@@ -33,18 +36,19 @@ export default function Activity() {
       }}
       refreshing={prompts.isRefetching || events.isRefetching}
     >
-      <Rise><LargeTitle>Activity</LargeTitle></Rise>
+      <View><LargeTitle>Activity</LargeTitle></View>
+      <BirthdaysSection />
       {loading ? <RowsSkeleton count={4} round /> : null}
       {first ? (
-        <Rise index={1}>
+        <View>
           <PromptCard key={first.id} prompt={first} />
           {rest > 0 ? (
             <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 8, paddingTop: 8 }}>{`${rest} more to rate after this one.`}</Text>
           ) : null}
-        </Rise>
+        </View>
       ) : null}
       {(events.data?.length ?? 0) > 0 ? (
-        <Rise index={2}>
+        <View>
           <SectionLabel>Recent</SectionLabel>
           <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
             {events.data!.map((e, i) => (
@@ -54,7 +58,7 @@ export default function Activity() {
               </View>
             ))}
           </View>
-        </Rise>
+        </View>
       ) : null}
       {empty ? <EmptyState title="All caught up" body="Friend picks and watch prompts show up here. Import your Netflix history in Settings." /> : null}
     </Screen>
@@ -162,7 +166,7 @@ function EventRow({ event }: { event: ActivityEvent }) {
 
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingHorizontal: 16 }}>
-      <Avatar initials={initials(who.displayName)} color={avatarColor(who.id)} size={40} />
+      <Avatar initials={initials(who.displayName)} color={avatarColor(who.id)} uri={who.avatarUrl} size={40} />
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, lineHeight: 20, color: colors.text }}>{title}</Text>
         <Text numberOfLines={2} style={{ fontSize: 13, color: subColor ?? colors.muted, fontWeight: subColor ? '600' : '400' }}>{sub}</Text>

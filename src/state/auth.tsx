@@ -24,6 +24,8 @@ type AuthValue = {
   signInWithGoogle: () => Promise<void>;
   startDemo: () => Promise<void>;
   saveProfile: (input: ProfileInput) => Promise<void>;
+  /** Re-read your own profile, e.g. after a new photo. */
+  refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
 };
@@ -174,6 +176,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(p);
         setStatus('ready');
         qc.invalidateQueries();
+      },
+      async refreshProfile() {
+        const p = await repo.getMyProfile();
+        if (p) setProfile(p);
       },
       async signOut() {
         await repo.signOut();

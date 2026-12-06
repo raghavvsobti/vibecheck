@@ -97,7 +97,7 @@ export default function Search() {
               {friends.data!.map((f) => (
                 <Link key={f.id} href={`/friend/${f.id}`} asChild>
                   <PressScale haptic={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
-                    <Avatar initials={initials(f.displayName)} color={avatarColor(f.id)} size={44} />
+                    <Avatar initials={initials(f.displayName)} color={avatarColor(f.id)} uri={f.avatarUrl} size={44} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{f.displayName}</Text>
                       <Text style={{ fontSize: 13, color: colors.muted }}>{`@${f.handle}`}</Text>
@@ -116,7 +116,7 @@ export default function Search() {
           <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
             {peopleRows.map((f) => (
               <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
-                <Avatar initials={initials(f.displayName)} color={avatarColor(f.id)} size={44} />
+                <Avatar initials={initials(f.displayName)} color={avatarColor(f.id)} uri={f.avatarUrl} size={44} />
                 <Link href={`/friend/${f.id}`} asChild>
                   <PressScale haptic={false} style={{ flex: 1 }}>
                     <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{f.displayName}</Text>

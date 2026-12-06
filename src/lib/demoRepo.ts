@@ -10,6 +10,7 @@ import {
   type Category,
   type CheckIn,
   type BookFormat,
+  type Birthday,
   type Item,
   type ItemInfo,
   type ListKind,
@@ -40,6 +41,7 @@ type State = {
   list: { itemId: string; kind: ListKind; recommendedBy?: string; doneAt?: string }[];
   topTen: Record<string, Partial<Record<Category, string[]>>>;
   prompts: { id: string; itemId: string; provider: string; finishedAt: string; dismissed?: boolean }[];
+  birthday?: Birthday | null;
   recs: { id: string; fromId: string; toId: string; itemId: string; message?: string; createdAt: string }[];
 };
 
@@ -168,9 +170,43 @@ export const demoRepo: Repo = {
   },
   async saveMyProfile(input) {
     const s = await S();
-    s.me = { id: ME, handle: input.handle, displayName: input.displayName, city: input.city, isPublic: input.isPublic };
+    s.me = {
+      id: ME,
+      handle: input.handle,
+      displayName: input.displayName,
+      city: input.city,
+      isPublic: input.isPublic,
+      avatarUrl: s.me?.avatarUrl,
+      bio: input.bio !== undefined ? input.bio.trim() || undefined : s.me?.bio,
+    };
     await save();
     return s.me;
+  },
+  async setAvatar(file) {
+    const s = await S();
+    if (!s.me) throw new Error('Not signed in');
+    s.me = { ...s.me, avatarUrl: file ? await keepLocalFile(file.uri, `avatar-${Date.now()}.jpg`) : undefined };
+    await save();
+    return s.me;
+  },
+  async myBirthday() {
+    return delay((await S()).birthday ?? null);
+  },
+  async saveBirthday(b) {
+    const s = await S();
+    s.birthday = b;
+    await save();
+  },
+  async friendBirthdays() {
+    // Demo: one friend today, one in three days, so the reminders have something to show.
+    const s = await S();
+    const at = (days: number) => new Date(Date.now() + days * 86400000);
+    return delay(
+      s.friendIds.slice(0, 3).map((id, i) => {
+        const d = at([0, 3, 40][i]);
+        return { profile: profileOf(s, id), month: d.getMonth() + 1, day: d.getDate(), year: i === 0 ? 1996 : undefined };
+      }),
+    );
   },
   async isHandleFree(handle) {
     return delay(!seedProfiles.some((p) => p.handle === handle));

@@ -3,6 +3,8 @@ import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { AppMark } from '@/components/AppMark';
+import { BirthdayBanner } from '@/components/Birthdays';
+import { CompactFeedCard } from '@/components/CompactFeedCard';
 import { FeedCard } from '@/components/FeedCard';
 import { FilterBar } from '@/components/FilterSheet';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
@@ -14,6 +16,7 @@ import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
 import type { Category } from '@/lib/types';
 import { useAuth } from '@/state/auth';
+import { useFeedLayout } from '@/state/prefs';
 import { useTheme } from '@/theme';
 
 const FILTERS: [string, Category[] | null][] = [
@@ -30,6 +33,8 @@ export default function Feed() {
   const { profile } = useAuth();
   const { data, isLoading, isRefetching, refetch, error } = useFeed();
   const [filter, setFilter] = useState(0);
+  const [layout, setLayout] = useFeedLayout();
+  const compact = layout === 'compact';
   const [filtersBy, setFiltersBy] = useState<Record<number, Filters>>({});
   const chipsRef = useRef<ScrollViewInstance>(null);
   const chipX = useRef<number[]>([]);
@@ -50,12 +55,20 @@ export default function Feed() {
           <LargeTitle style={{ paddingHorizontal: 0 }}>Feed</LargeTitle>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <PressScale
+            onPress={() => setLayout(compact ? 'expanded' : 'compact')}
+            accessibilityRole="button"
+            accessibilityLabel={compact ? 'Show big cards' : 'Show compact list'}
+            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Ionicons name={compact ? 'albums-outline' : 'list-outline'} size={20} color={colors.text} />
+          </PressScale>
           <PressScale onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="settings-outline" size={20} color={colors.text} />
           </PressScale>
           <Link href="/friend/me" asChild>
             <PressScale accessibilityLabel="Your profile">
-              <Avatar initials={initials(profile?.displayName ?? '?')} color={avatarColor(profile?.id ?? 'me')} size={40} />
+              <Avatar initials={initials(profile?.displayName ?? '?')} color={avatarColor(profile?.id ?? 'me')} uri={profile?.avatarUrl} size={40} />
             </PressScale>
           </Link>
         </View>
@@ -70,6 +83,8 @@ export default function Feed() {
           ))}
         </ScrollView>
       </View>
+
+      <BirthdayBanner />
 
       {/* Outside the swipe pager: a horizontal row inside it would steal the swipe and switch tabs. */}
       {!isLoading && !error ? (
@@ -97,7 +112,7 @@ export default function Feed() {
               const shown = applyFilters(all, f);
               const filtered = shown.length < all.length;
               return (
-                <View style={{ gap: 16, paddingHorizontal: 16, minHeight: 480 }}>
+                <View style={{ gap: compact ? 10 : 16, paddingHorizontal: 16, minHeight: 480 }}>
                   {shown.length === 0 && filtered ? (
                     <EmptyState title="No matches" body="Clear a filter to see everything." />
                   ) : shown.length === 0 ? (
@@ -111,7 +126,9 @@ export default function Feed() {
                       }
                     />
                   ) : (
-                    shown.map((c) => <FeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} />)
+                    shown.map((c) =>
+                      compact ? <CompactFeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} /> : <FeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} />,
+                    )
                   )}
                 </View>
               );

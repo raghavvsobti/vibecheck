@@ -55,6 +55,7 @@ function RootStack() {
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="check-in" options={{ presentation: 'modal' }} />
           <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
           <Stack.Screen name="pick" options={{ presentation: 'modal' }} />
           <Stack.Screen name="send" options={{ presentation: 'modal' }} />
           <Stack.Screen name="blocked" options={{ presentation: 'modal' }} />

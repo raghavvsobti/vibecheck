@@ -1,10 +1,12 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Segmented, SectionLabel } from '@/components/ui';
-import { useImportHistory } from '@/hooks/data';
+import { useFriendBirthdays, useImportHistory } from '@/hooks/data';
+import { remindersOn, setRemindersOn } from '@/lib/reminders';
+import { useFeedLayout } from '@/state/prefs';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { parseNetflixCsv } from '@/lib/watchSync';
@@ -37,6 +39,12 @@ export default function Settings() {
   const { profile, saveProfile, signOut, deleteAccount, demo } = useAuth();
   const importer = useImportHistory();
   const [msg, setMsg] = useState('');
+  const [layout, setLayout] = useFeedLayout();
+  const birthdays = useFriendBirthdays();
+  const [reminders, setReminders] = useState(true);
+  useEffect(() => {
+    remindersOn().then(setReminders);
+  }, []);
 
   if (!profile) return null;
 
@@ -67,14 +75,43 @@ export default function Settings() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: 24, paddingBottom: insets.bottom + 40, gap: 22 }}>
       <View style={{ alignItems: 'center', gap: 8 }}>
-        <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} size={72} />
+        <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} uri={profile.avatarUrl} size={72} />
         <Text style={{ fontSize: 22, fontWeight: '700', color: colors.text }}>{profile.displayName}</Text>
         <Text style={{ fontSize: 15, color: colors.muted }}>@{profile.handle}</Text>
+        <PressScale onPress={() => router.push('/edit-profile')} accessibilityRole="button" style={{ minHeight: 38, paddingHorizontal: 18, borderRadius: 10, justifyContent: 'center', backgroundColor: colors.fill, marginTop: 4 }}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>Edit profile</Text>
+        </PressScale>
       </View>
 
       <View>
         <SectionLabel>Appearance</SectionLabel>
         <Segmented options={['System', 'Light', 'Dark']} value={modes.indexOf(mode)} onChange={(i) => setMode(modes[i])} />
+      </View>
+
+      <View>
+        <SectionLabel>Feed layout</SectionLabel>
+        <Segmented options={['Big cards', 'Compact list']} value={layout === 'compact' ? 1 : 0} onChange={(i) => setLayout(i ? 'compact' : 'expanded')} />
+      </View>
+
+      <View>
+        <SectionLabel>Notifications</SectionLabel>
+        <Group>
+          <Row
+            label="Birthday reminders"
+            detail="A reminder at 9 am on each friend's birthday."
+            right={
+              <Switch
+                value={reminders}
+                onValueChange={(v) => {
+                  setReminders(v);
+                  setRemindersOn(v, birthdays.data ?? []);
+                }}
+                trackColor={{ true: colors.accent }}
+                accessibilityLabel="Birthday reminders"
+              />
+            }
+          />
+        </Group>
       </View>
 
       <View>

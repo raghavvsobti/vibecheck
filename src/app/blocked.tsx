@@ -34,7 +34,7 @@ export default function Blocked() {
           <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
             {data!.map((p) => (
               <Animated.View key={p.id} exiting={FadeOut} layout={LinearTransition} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
-                <Avatar initials={initials(p.displayName)} color={avatarColor(p.id)} size={44} />
+                <Avatar initials={initials(p.displayName)} color={avatarColor(p.id)} uri={p.avatarUrl} size={44} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{p.displayName}</Text>
                   <Text style={{ fontSize: 13, color: colors.muted }}>{`@${p.handle}`}</Text>

@@ -68,7 +68,13 @@ export type Profile = {
   city?: string;
   isPublic: boolean;
   avatarUrl?: string;
+  /** Short line about yourself, up to 160 characters. */
+  bio?: string;
 };
+
+/** Month is 1 to 12. Friends see the year only when showYear is on. */
+export type Birthday = { month: number; day: number; year?: number; showYear: boolean };
+export type FriendBirthday = { profile: Profile; month: number; day: number; year?: number };
 
 export type Item = {
   id: string;
@@ -166,4 +172,5 @@ export type CheckInInput = {
 
 export type WatchEventInput = { title: string; finishedAt: Date; provider: string };
 
-export type ProfileInput = { handle: string; displayName: string; city?: string; isPublic: boolean };
+/** Leave bio undefined to keep the saved one. */
+export type ProfileInput = { handle: string; displayName: string; city?: string; isPublic: boolean; bio?: string };

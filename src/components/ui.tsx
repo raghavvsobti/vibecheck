@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -67,10 +68,17 @@ export function Rise({ index = 0, children, style }: { index?: number; children:
   );
 }
 
-export function Avatar({ initials, color, size = 38 }: { initials: string; color: string; size?: number }) {
+/** Profile photo when there is one, initials on a colour otherwise. */
+export function Avatar({ initials, color, size = 38, uri }: { initials: string; color: string; size?: number; uri?: string }) {
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const failed = !!uri && failedUri === uri;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: size * 0.37 }}>{initials}</Text>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      {uri && !failed ? (
+        <Image source={{ uri }} style={{ width: size, height: size }} contentFit="cover" transition={150} onError={() => setFailedUri(uri)} accessibilityIgnoresInvertColors />
+      ) : (
+        <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: size * 0.37 }}>{initials}</Text>
+      )}
     </View>
   );
 }

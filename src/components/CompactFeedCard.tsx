@@ -1,0 +1,64 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { Text, View } from 'react-native';
+import { Poster } from './Poster';
+import { Avatar, PressScale, VerdictPill } from './ui';
+import { useSavedIds, useToggleSave } from '@/hooks/data';
+import { avatarColor, initials, timeAgo } from '@/lib/format';
+import { categoryLabel, howLabel, verbFor, type CheckIn } from '@/lib/types';
+import { useTheme } from '@/theme';
+
+/** Small list card: poster on the left, who and what on the right. */
+export function CompactFeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: boolean }) {
+  const { colors, isDark } = useTheme();
+  const { data: savedMap } = useSavedIds();
+  const toggle = useToggleSave();
+  const { user, item } = checkIn;
+  const on = !!savedMap?.[item.id];
+  const who = mine ? 'You' : user.displayName.split(' ')[0];
+  const meta = [categoryLabel[item.category], ...(item.genres ?? []).slice(0, 2), howLabel(checkIn)].filter(Boolean).join(' • ');
+
+  return (
+    <PressScale
+      haptic={false}
+      onPress={() => router.push(`/item/${item.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`${who} ${verbFor[item.category]} ${item.title}`}
+      style={{ flexDirection: 'row', gap: 12, padding: 10, borderRadius: 16, backgroundColor: isDark ? '#1B1B1B' : colors.card, borderWidth: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }}
+    >
+      <Poster item={item} width={72} height={104} radius={10} />
+      <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Avatar initials={initials(user.displayName)} color={avatarColor(user.id)} uri={user.avatarUrl} size={20} />
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, color: colors.muted }}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>{who}</Text>
+            {` · ${timeAgo(checkIn.createdAt)}`}
+          </Text>
+        </View>
+        <Text numberOfLines={2} style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{item.title}</Text>
+        <Text numberOfLines={1} style={{ fontSize: 13, color: colors.text2 }}>{meta}</Text>
+        {checkIn.note ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{`"${checkIn.note}"`}</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
+          <VerdictPill verdict={checkIn.verdict} />
+          <View style={{ flex: 1 }} />
+          <PressScale
+            onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })}
+            accessibilityRole="button"
+            accessibilityLabel={`Send ${item.title} to friends`}
+            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : colors.fill }}
+          >
+            <Ionicons name="paper-plane-outline" size={17} color={colors.text} />
+          </PressScale>
+          <PressScale
+            onPress={() => toggle.mutate({ item, saved: on, recommendedBy: mine ? undefined : user.id })}
+            accessibilityRole="button"
+            accessibilityLabel={on ? `Remove ${item.title} from your list` : `Add ${item.title} to your list`}
+            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.text : isDark ? 'rgba(255,255,255,0.1)' : colors.fill }}
+          >
+            <Ionicons name={on ? 'checkmark' : 'add'} size={20} color={on ? colors.bg : colors.text} />
+          </PressScale>
+        </View>
+      </View>
+    </PressScale>
+  );
+}

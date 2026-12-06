@@ -2,10 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
+import { SwipePager } from '@/components/SwipePager';
 import { EmptyState, LargeTitle, PressScale, SectionLabel, Segmented, usePop } from '@/components/ui';
 import { useLists, useMediaSearch, useSavedIds, useSetDone, useToggleSave } from '@/hooks/data';
 import { categoryLabel, listKinds, type Category, type ListEntry, type ListKind } from '@/lib/types';
@@ -23,8 +24,7 @@ export default function Lists() {
   const [tab, setTab] = useState(0);
   const [q, setQ] = useState('');
   const kind = listKinds[tab].kind;
-  const { data, isLoading, isRefetching, refetch } = useLists(kind);
-  const rows = data ?? [];
+  const { isRefetching, refetch } = useLists(kind);
   const searching = q.trim().length >= 2;
 
   return (
@@ -50,24 +50,44 @@ export default function Lists() {
           </PressScale>
         ) : null}
       </View>
-      <View>
-        {searching ? (
-          <AddResults q={q} cats={FIND[kind].cats} />
-        ) : isLoading ? (
-          <RowsSkeleton count={5} />
-        ) : rows.length === 0 ? (
-          <EmptyState title="Nothing saved yet" body="Search above to add something, or tap Add to list on a friend's pick." />
-        ) : (
-          <>
-            <SectionLabel>{`${rows.length} saved`}</SectionLabel>
-            <Animated.View key={tab} entering={FadeIn.duration(250)} layout={LinearTransition} style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
-              {rows.map((r) => <ListRow key={r.item.id} entry={r} />)}
-            </Animated.View>
-            <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, paddingTop: 8 }}>Tick an item when you finish it.</Text>
-          </>
-        )}
-      </View>
+      {searching ? (
+        <AddResults q={q} cats={FIND[kind].cats} />
+      ) : (
+        <View style={{ marginHorizontal: -16 }}>
+          <SwipePager
+            count={listKinds.length}
+            index={tab}
+            onIndexChange={setTab}
+            placeholder={<View style={{ paddingHorizontal: 16 }}><RowsSkeleton count={5} /></View>}
+            renderPage={(i) => <ListPage kind={listKinds[i].kind} />}
+          />
+        </View>
+      )}
     </Screen>
+  );
+}
+
+/** One list (Watch, Read, Play or Visit). Swipe sideways for the next. */
+function ListPage({ kind }: { kind: ListKind }) {
+  const { colors } = useTheme();
+  const { data, isLoading } = useLists(kind);
+  const rows = data ?? [];
+  return (
+    <View style={{ paddingHorizontal: 16, minHeight: 420 }}>
+      {isLoading ? (
+        <RowsSkeleton count={5} />
+      ) : rows.length === 0 ? (
+        <EmptyState title="Nothing saved yet" body="Search above to add something, or tap Add to list on a friend's pick." />
+      ) : (
+        <>
+          <SectionLabel>{`${rows.length} saved`}</SectionLabel>
+          <Animated.View layout={LinearTransition} style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
+            {rows.map((r) => <ListRow key={r.item.id} entry={r} />)}
+          </Animated.View>
+          <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, paddingTop: 8 }}>Tick an item when you finish it.</Text>
+        </>
+      )}
+    </View>
   );
 }
 

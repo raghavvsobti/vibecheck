@@ -43,6 +43,7 @@ const toProfile = (r: any): Profile => ({
   city: r.city ?? undefined,
   isPublic: !!r.is_public,
   avatarUrl: r.avatar_url ?? undefined,
+  bio: r.bio ?? undefined,
 });
 
 const toItem = (r: any): Item => ({
@@ -144,11 +145,59 @@ export const supabaseRepo: Repo = {
     const row = check(
       await sb()
         .from('profiles')
-        .upsert({ id: me, handle: input.handle, display_name: input.displayName, city: input.city || null, is_public: input.isPublic })
+        .upsert({
+          id: me,
+          handle: input.handle,
+          display_name: input.displayName,
+          city: input.city || null,
+          is_public: input.isPublic,
+          ...(input.bio !== undefined ? { bio: input.bio.trim() || null } : {}),
+        })
         .select('*')
         .single(),
     );
     return toProfile(row);
+  },
+  async setAvatar(file) {
+    const me = await uid();
+    const old = (check(await sb().from('profiles').select('avatar_url').eq('id', me).single()) as any)?.avatar_url as string | null;
+    let url: string | null = null;
+    if (file) {
+      const bytes = await new File(file.uri).arrayBuffer();
+      const type = file.mimeType && file.mimeType.startsWith('image/') ? file.mimeType : 'image/jpeg';
+      // A new name each time, so phones never show a cached old photo.
+      const path = `${me}/avatar-${Date.now()}.${type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg'}`;
+      const up = await sb().storage.from('avatars').upload(path, bytes, { contentType: type, upsert: true });
+      if (up.error) throw new Error(`Upload failed: ${up.error.message}`);
+      url = sb().storage.from('avatars').getPublicUrl(path).data.publicUrl;
+    }
+    const row = check(await sb().from('profiles').update({ avatar_url: url }).eq('id', me).select('*').single());
+    const oldPath = old?.split('/storage/v1/object/public/avatars/')[1];
+    if (oldPath) await sb().storage.from('avatars').remove([decodeURIComponent(oldPath)]);
+    return toProfile(row);
+  },
+  async myBirthday() {
+    const me = await uid();
+    const r = check(await sb().from('birthdays').select('*').eq('user_id', me).maybeSingle()) as any;
+    return r ? { month: r.month, day: r.day, year: r.year ?? undefined, showYear: !!r.show_year } : null;
+  },
+  async saveBirthday(b) {
+    const me = await uid();
+    if (!b) {
+      check(await sb().from('birthdays').delete().eq('user_id', me));
+      return;
+    }
+    check(await sb().from('birthdays').upsert({ user_id: me, month: b.month, day: b.day, year: b.year ?? null, show_year: b.showYear, updated_at: new Date().toISOString() }));
+  },
+  async friendBirthdays() {
+    const me = await uid();
+    const ids = await acceptedFriendIds(me);
+    if (ids.length === 0) return [];
+    const rows = check(await sb().from('friend_birthdays').select('*').in('user_id', ids)) as any[];
+    const map = await profilesByIds(rows.map((r) => r.user_id));
+    return rows
+      .map((r) => ({ profile: map.get(r.user_id)!, month: r.month, day: r.day, year: r.year ?? undefined }))
+      .filter((b) => !!b.profile);
   },
   async isHandleFree(handle) {
     const me = await uid();

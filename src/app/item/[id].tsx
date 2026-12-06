@@ -341,7 +341,7 @@ function Verdicts({ data }: { data: NonNullable<ReturnType<typeof useItemDetails
         <View key={n.id} style={{ gap: 12 }}>
           <View style={{ height: 0.5, backgroundColor: colors.sep }} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Avatar initials={initials(n.user.displayName)} color={avatarColor(n.user.id)} size={34} />
+            <Avatar initials={initials(n.user.displayName)} color={avatarColor(n.user.id)} uri={n.user.avatarUrl} size={34} />
             <Text style={{ flex: 1, fontSize: 15, lineHeight: 22, color: colors.text2 }}>
               <Text style={{ fontWeight: '600', color: colors.text }}>{n.user.displayName.split(' ')[0]}</Text>
               {` · ${verdictLabel[n.verdict]}\n${n.note ?? ''}`}

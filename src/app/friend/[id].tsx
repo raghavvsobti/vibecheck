@@ -7,8 +7,9 @@ import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { HistoryList } from '@/components/HistoryList';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
-import { Avatar, EmptyState, PressScale, Rise, Segmented } from '@/components/ui';
-import { useBlockActions, useFriendActions, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
+import { Avatar, EmptyState, PressScale, Segmented } from '@/components/ui';
+import { useBlockActions, useFriendActions, useFriendBirthdays, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
+import { birthdayLabel, upcoming } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
 import { topCategories, type Item, type Profile, type Relation } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -28,6 +29,8 @@ export default function FriendProfile() {
   const { request, accept, remove } = useFriendActions();
   const { block, unblock } = useBlockActions();
   const [menu, setMenu] = useState(false);
+  const birthdays = useFriendBirthdays();
+  const bday = upcoming((birthdays.data ?? []).filter((b) => b.profile.id === id), 366)[0];
 
   const back = (
     <PressScale onPress={() => router.back()} accessibilityLabel="Back" style={{ position: 'absolute', top: 54, left: 16, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
@@ -81,13 +84,22 @@ export default function FriendProfile() {
   return (
     <View style={{ flex: 1 }}>
       <Screen tabs={false} gap={18} style={{ paddingTop: 70 }}>
-        <Rise style={{ alignItems: 'center', gap: 8 }}>
-          <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} size={92} />
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} uri={profile.avatarUrl} size={92} />
           <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: colors.text, marginTop: 4 }}>{profile.displayName}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name={profile.isPublic ? 'globe-outline' : 'lock-closed-outline'} size={14} color={colors.muted} />
             <Text style={{ fontSize: 15, color: colors.muted }}>{`@${profile.handle} · ${profile.isPublic ? 'Public' : 'Private'}${profile.city && canSee ? ` · ${profile.city}` : ''}`}</Text>
           </View>
+          {profile.bio ? <Text style={{ fontSize: 15, lineHeight: 21, color: colors.text2, textAlign: 'center', paddingHorizontal: 24 }}>{profile.bio}</Text> : null}
+          {bday ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="gift-outline" size={15} color={bday.inDays === 0 ? colors.accent : colors.muted} />
+              <Text style={{ fontSize: 14, fontWeight: bday.inDays === 0 ? '700' : '500', color: bday.inDays === 0 ? colors.text : colors.muted }}>
+                {bday.inDays === 0 ? `Birthday today${bday.turning ? `, turning ${bday.turning}` : ''}` : `Birthday ${birthdayLabel({ month: bday.month, day: bday.day })}`}
+              </Text>
+            </View>
+          ) : null}
           <Actions
             relation={relation}
             profile={profile}
@@ -96,27 +108,27 @@ export default function FriendProfile() {
             onRemove={() => remove.mutate(profile.id)}
             onUnblock={() => unblock.mutate(profile.id)}
           />
-        </Rise>
+        </View>
 
         {relation === 'blocked' ? (
-          <Rise index={1} style={{ backgroundColor: colors.card, borderRadius: 16 }}>
+          <View style={{ backgroundColor: colors.card, borderRadius: 16 }}>
             <EmptyState title={`You blocked ${firstName}`} body="They can't find your profile, see your check-ins or send you picks." />
-          </Rise>
+          </View>
         ) : !canSee ? (
-          <Rise index={1} style={{ backgroundColor: colors.card, borderRadius: 16 }}>
+          <View style={{ backgroundColor: colors.card, borderRadius: 16 }}>
             <EmptyState title="This profile is private" body={`Add ${firstName} as a friend to see their Top 10 lists and check-ins.`} />
-          </Rise>
+          </View>
         ) : (
           <>
-            <Rise index={1} style={{ flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, paddingVertical: 14 }}>
+            <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, paddingVertical: 14 }}>
               <Stat value={String(view.data.checkinCount)} label="Check-ins" />
               <Stat value={String(view.data.friendCount)} label="Friends" divider />
               <Stat value={taste.data ? `${taste.data}%` : '-'} label="Taste match" highlight />
-            </Rise>
+            </View>
 
-            <Rise index={2}><Segmented options={topCategories.map((c) => c.label)} value={cat} onChange={setCat} /></Rise>
+            <View><Segmented options={topCategories.map((c) => c.label)} value={cat} onChange={setCat} /></View>
 
-            <Rise index={3}>
+            <View>
               <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, paddingHorizontal: 4, paddingBottom: 8 }}>{`${first} Top 10 ${topCategories[cat].label}`}</Text>
               {list.isLoading ? (
                 <ActivityIndicator color={colors.muted} />
@@ -138,11 +150,11 @@ export default function FriendProfile() {
                   <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{`Add to your Top 10 (${items.length}/10)`}</Text>
                 </PressScale>
               ) : null}
-            </Rise>
+            </View>
 
-            <Rise index={4}>
+            <View>
               <HistoryList key={`${id}-${category}`} userId={id} category={category} isSelf={isSelf} />
-            </Rise>
+            </View>
           </>
         )}
       </Screen>
@@ -161,7 +173,7 @@ function SheetHeader({ profile }: { profile: Profile }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} size={40} />
+      <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} uri={profile.avatarUrl} size={40} />
       <View>
         <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{profile.displayName}</Text>
         <Text style={{ fontSize: 13, color: colors.muted }}>{`@${profile.handle}`}</Text>
@@ -178,9 +190,13 @@ function Actions({ relation, profile, onRequest, onAccept, onRemove, onUnblock }
 
   if (relation === 'self') {
     return (
-      <View style={{ marginTop: 6 }}>
-        <PressScale onPress={() => router.push('/settings')} style={{ minHeight: 36, paddingHorizontal: 18, borderRadius: 18, justifyContent: 'center', backgroundColor: colors.fill }}>
-          <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>Settings</Text>
+      <View style={{ marginTop: 6, flexDirection: 'row', gap: 8 }}>
+        <PressScale onPress={() => router.push('/edit-profile')} accessibilityRole="button" style={{ minHeight: 38, paddingHorizontal: 18, borderRadius: 10, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
+          <Ionicons name="create-outline" size={16} color={colors.text} />
+          <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>Edit profile</Text>
+        </PressScale>
+        <PressScale onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="Settings" style={{ minHeight: 38, width: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
+          <Ionicons name="settings-outline" size={18} color={colors.text} />
         </PressScale>
       </View>
     );

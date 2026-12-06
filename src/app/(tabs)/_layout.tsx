@@ -3,7 +3,12 @@ import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useActivity, useWatchPrompts } from '@/hooks/data';
+import * as Notifications from 'expo-notifications';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
+import { useActivity, useFriendBirthdays, useWatchPrompts } from '@/hooks/data';
+import { upcoming } from '@/lib/birthdays';
+import { syncBirthdayReminders } from '@/lib/reminders';
 import { useTheme } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -15,7 +20,23 @@ const icon = (on: IconName, off: IconName) =>
 
 export default function TabsLayout() {
   const { colors } = useTheme();
-  const badge = (useWatchPrompts().data?.length ?? 0) + (useActivity().data?.filter((e) => e.type === 'request').length ?? 0);
+  const birthdays = useFriendBirthdays().data;
+  const badge = (useWatchPrompts().data?.length ?? 0) + (useActivity().data?.filter((e) => e.type === 'request').length ?? 0) + upcoming(birthdays ?? [], 0).length;
+
+  // Keep the yearly birthday reminders on this phone in step with your friends.
+  useEffect(() => {
+    if (birthdays) syncBirthdayReminders(birthdays);
+  }, [birthdays]);
+
+  // Tapping a reminder opens Activity.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      const url = r.notification.request.content.data?.url;
+      if (typeof url === 'string') router.push(url as '/activity');
+    });
+    return () => sub.remove();
+  }, []);
   return (
     <Tabs
       tabBar={(props) => <FloatingTabBar {...props} />}

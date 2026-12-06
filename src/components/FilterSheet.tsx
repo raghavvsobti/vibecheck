@@ -97,7 +97,7 @@ export function FilterSheet({ visible, onClose, rows, value, onChange, people = 
                     return (
                       <PressScale key={p.id} haptic={false} onPress={() => flip('people', p.id)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={p.displayName} style={{ alignItems: 'center', gap: 4, width: 60 }}>
                         <View style={{ borderRadius: 26, borderWidth: 2, borderColor: on ? colors.text : 'transparent', padding: 2, opacity: value.people.length && !on ? 0.5 : 1 }}>
-                          <Avatar initials={initials(p.displayName)} color={avatarColor(p.id)} size={44} />
+                          <Avatar initials={initials(p.displayName)} color={avatarColor(p.id)} uri={p.avatarUrl} size={44} />
                         </View>
                         <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: on ? colors.text : colors.text2 }}>{p.displayName.split(' ')[0]}</Text>
                       </PressScale>

@@ -152,7 +152,7 @@ export default function CheckInSheet() {
                   return (
                     <PressScale key={f.id} onPress={() => setTo((t) => (on ? t.filter((x) => x !== f.id) : [...t, f.id]))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ alignItems: 'center', gap: 4, width: 64 }}>
                       <View style={{ borderRadius: 30, borderWidth: 3, borderColor: on ? colors.accent : 'transparent', padding: 2 }}>
-                        <Avatar initials={initials(f.displayName)} color={avatarColor(f.id)} size={46} />
+                        <Avatar initials={initials(f.displayName)} color={avatarColor(f.id)} uri={f.avatarUrl} size={46} />
                       </View>
                       <Text numberOfLines={1} style={{ fontSize: 12, color: on ? colors.text : colors.muted }}>{f.displayName.split(' ')[0]}</Text>
                     </PressScale>

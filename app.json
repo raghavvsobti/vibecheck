@@ -25,7 +25,22 @@
     },
     "scheme": "nextflix",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#E50914"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Nextflix uses your photos so you can pick a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }
