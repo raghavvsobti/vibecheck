@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import { Poster } from '@/components/Poster';
+import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { Avatar, Chip, EmptyState, LargeTitle, PressScale, Rise, SectionLabel } from '@/components/ui';
 import { useFriendActions, useFriends, useMediaSearch, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
@@ -129,6 +130,8 @@ export default function Search() {
           </View>
         </Rise>
       )}
+
+      {searching && loading && peopleRows.length === 0 && mediaRows.length === 0 ? <RowsSkeleton count={5} /> : null}
 
       {searching && !loading && peopleRows.length === 0 && mediaRows.length === 0 ? (
         <EmptyState title={`No results for "${q.trim()}"`} body="Check the spelling or try another scope." />

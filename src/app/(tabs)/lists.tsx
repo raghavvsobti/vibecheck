@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
+import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { EmptyState, LargeTitle, PressScale, Rise, SectionLabel, Segmented, usePop } from '@/components/ui';
 import { useLists, useSetDone } from '@/hooks/data';
@@ -22,7 +23,7 @@ export default function Lists() {
       <Rise index={1}><Segmented options={listKinds.map((k) => k.label)} value={tab} onChange={setTab} /></Rise>
       <Rise index={2}>
         {isLoading ? (
-          <ActivityIndicator color={colors.muted} style={{ marginTop: 30 }} />
+          <RowsSkeleton count={5} />
         ) : rows.length === 0 ? (
           <EmptyState title="Nothing saved yet" body="Tap Add to list on a friend's pick and it shows up here." />
         ) : (

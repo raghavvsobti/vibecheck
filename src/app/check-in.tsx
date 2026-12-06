@@ -8,6 +8,7 @@ import { Poster } from '@/components/Poster';
 import { Avatar, PressScale, SectionLabel, Segmented, Separator, usePop } from '@/components/ui';
 import { useAuth } from '@/state/auth';
 import { useFriends, useMediaSearch, usePostCheckIn, useTrending } from '@/hooks/data';
+import { Bone } from '@/components/Skeleton';
 import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
@@ -111,7 +112,7 @@ export default function CheckInSheet() {
 
           {!searching ? (
             <View style={{ marginHorizontal: -16 }}>
-              <SwipePager count={KINDS.length} index={kind} onIndexChange={setKind} renderPage={(i) => <TrendingGrid kind={i} onPick={setItem} />} />
+              <SwipePager count={KINDS.length} index={kind} onIndexChange={setKind} renderPage={(i) => <TrendingGrid kind={i} onPick={setItem} />} placeholder={<View style={{ paddingHorizontal: 16, paddingTop: 30 }}><TilesSkeleton /></View>} />
             </View>
           ) : null}
         </View>
@@ -184,7 +185,7 @@ function TrendingGrid({ kind, onPick }: { kind: number; onPick: (it: Item) => vo
       <SectionLabel>{`Trending ${name}`}</SectionLabel>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {trending.isLoading
-          ? Array.from({ length: 9 }, (_, i) => <View key={i} style={{ width: '31.2%', aspectRatio: 2 / 3, borderRadius: 10, backgroundColor: colors.card }} />)
+          ? <TilesSkeleton />
           : (trending.data ?? []).slice(0, 18).map((it) => (
               <PressScale key={it.id} onPress={() => onPick(it)} accessibilityRole="button" accessibilityLabel={it.title} style={{ width: '31.2%', gap: 5 }}>
                 <View style={{ aspectRatio: 2 / 3, borderRadius: 10, overflow: 'hidden' }}>
@@ -198,6 +199,21 @@ function TrendingGrid({ kind, onPick }: { kind: number; onPick: (it: Item) => vo
         <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center', paddingVertical: 20 }}>Nothing trending right now. Search above.</Text>
       ) : null}
       <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>Swipe left or right for other types</Text>
+    </View>
+  );
+}
+
+function TilesSkeleton() {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, width: '100%' }}>
+      {Array.from({ length: 9 }, (_, i) => (
+        <View key={i} style={{ width: '31.2%', gap: 6 }}>
+          <View style={{ aspectRatio: 2 / 3 }}>
+            <Bone h={0} r={10} style={{ flex: 1, height: undefined }} />
+          </View>
+          <Bone w="70%" h={10} />
+        </View>
+      ))}
     </View>
   );
 }

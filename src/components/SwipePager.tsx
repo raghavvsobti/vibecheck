@@ -5,9 +5,9 @@ import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-nativ
 /**
  * Pages you swipe through sideways, following the finger and snapping to each page,
  * the way Instagram's and Netflix's tabs move. Tapping a tab elsewhere moves it too.
- * Only the current page and its neighbours render, so long lists stay fast.
+ * Only the current page and its neighbours render, so long lists stay fast; the rest show `placeholder`.
  */
-export function SwipePager({ count, index, onIndexChange, renderPage }: { count: number; index: number; onIndexChange: (i: number) => void; renderPage: (i: number) => ReactNode }) {
+export function SwipePager({ count, index, onIndexChange, renderPage, placeholder = null }: { count: number; index: number; onIndexChange: (i: number) => void; renderPage: (i: number) => ReactNode; placeholder?: ReactNode }) {
   const ref = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -49,7 +49,7 @@ export function SwipePager({ count, index, onIndexChange, renderPage }: { count:
         >
           {Array.from({ length: count }, (_, i) => (
             <View key={i} style={{ width, alignSelf: 'flex-start' }}>
-              {Math.abs(i - index) <= 1 ? renderPage(i) : null}
+              {Math.abs(i - index) <= 1 ? renderPage(i) : placeholder}
             </View>
           ))}
         </ScrollView>

@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { FeedCard } from '@/components/FeedCard';
 import { Screen } from '@/components/Screen';
 import { Avatar, Chip, EmptyState, LargeTitle, PressScale } from '@/components/ui';
 import { useFeed } from '@/hooks/data';
+import { FeedSkeleton } from '@/components/Skeleton';
 import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
 import type { Category } from '@/lib/types';
@@ -68,7 +69,7 @@ export default function Feed() {
       </View>
 
       {isLoading ? (
-        <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />
+        <FeedSkeleton count={3} />
       ) : error ? (
         <EmptyState title="Could not load your feed" body="Pull down to try again." />
       ) : (
@@ -77,6 +78,11 @@ export default function Feed() {
             count={FILTERS.length}
             index={filter}
             onIndexChange={setFilter}
+            placeholder={
+              <View style={{ paddingHorizontal: 16 }}>
+                <FeedSkeleton />
+              </View>
+            }
             renderPage={(i) => {
               const shown = pageItems(i);
               return (

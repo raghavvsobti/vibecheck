@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
+import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { Avatar, EmptyState, LargeTitle, PressScale, Rise, SectionLabel, Separator } from '@/components/ui';
 import { useActivity, useDismissPrompt, useFriendActions, usePostCheckIn, useWatchPrompts } from '@/hooks/data';
@@ -33,7 +34,7 @@ export default function Activity() {
       refreshing={prompts.isRefetching || events.isRefetching}
     >
       <Rise><LargeTitle>Activity</LargeTitle></Rise>
-      {loading ? <ActivityIndicator color={colors.muted} style={{ marginTop: 30 }} /> : null}
+      {loading ? <RowsSkeleton count={4} round /> : null}
       {first ? (
         <Rise index={1}>
           <PromptCard key={first.id} prompt={first} />
