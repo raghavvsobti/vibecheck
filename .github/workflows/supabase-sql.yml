@@ -1,0 +1,55 @@
+name: Fix Supabase database
+
+# Runs SQL on your Supabase project through the Management API, using the SUPABASE_ACCESS_TOKEN and
+# SUPABASE_PROJECT_REF secrets. If the app's tables are missing it runs schema.sql first. It always
+# applies grants.sql (API access for new projects), then prints a short health check.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/grants.sql', '.github/workflows/supabase-sql.yml']
+
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secrets are there
+        run: |
+          [ -n "$TOKEN" ] && [ -n "$REF" ] || { echo "::error::Add SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF secrets"; exit 1; }
+
+      - name: Run SQL helper
+        run: |
+          cat > run.sh <<'SH'
+          # Usage: run.sh <file-or-sql> ; prints the JSON result, fails on an API error.
+          if [ -f "$1" ]; then q=$(cat "$1"); else q="$1"; fi
+          body=$(jq -n --arg q "$q" '{query: $q}')
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "HTTP $code"; head -c 1500 out.json; echo
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
+          SH
+          chmod +x run.sh
+
+      - name: Create tables if they are missing
+        run: |
+          ./run.sh "select to_regclass('public.profiles') is not null as has_profiles"
+          if grep -q '"has_profiles":false' out.json; then
+            echo "Tables missing. Running schema.sql"
+            ./run.sh supabase/schema.sql
+          else
+            echo "Tables already there."
+          fi
+
+      - name: Apply API grants
+        run: ./run.sh supabase/grants.sql
+
+      - name: Health check
+        run: |
+          ./run.sh "select count(*) filter (where table_name in ('profiles','friendships','items','checkins','recommendations','list_items','top_ten','watch_events','blocks')) as app_tables, bool_and(has_table_privilege('authenticated', 'public.'||table_name, 'select')) as app_can_read from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
+          ./run.sh "select to_regclass('public.blocks') is not null as has_blocks, (select count(*) from public.profiles) as profiles"
