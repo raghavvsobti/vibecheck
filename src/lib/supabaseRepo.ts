@@ -299,6 +299,16 @@ export const supabaseRepo: Repo = {
     const friendCount = (check(await sb().rpc('friend_count', { uid: id })) as number | null) ?? 0;
     return { profile, relation, checkinCount: count ?? 0, friendCount, canSee: relation === 'self' || relation === 'friend' || (profile.isPublic && relation !== 'blocked') };
   },
+  async history(userId, category) {
+    const me = await uid();
+    const id = userId === 'me' ? me : userId;
+    const cats = category === 'place' ? ['place', 'experience'] : [category];
+    // Row level security already hides check-ins this viewer may not see.
+    const rows = check(
+      await sb().from('checkins').select('*, profile:profiles(*), item:items!inner(*)').eq('user_id', id).in('item.category', cats).order('created_at', { ascending: false }).limit(300),
+    ) as any[];
+    return rows.map(toCheckIn);
+  },
   async topTen(userId, category) {
     const me = await uid();
     const id = userId === 'me' ? me : userId;

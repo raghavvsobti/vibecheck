@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
+import { HistoryList } from '@/components/HistoryList';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
 import { Avatar, EmptyState, PressScale, Rise, Segmented } from '@/components/ui';
@@ -137,6 +138,10 @@ export default function FriendProfile() {
                   <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{`Add to your Top 10 (${items.length}/10)`}</Text>
                 </PressScale>
               ) : null}
+            </Rise>
+
+            <Rise index={4}>
+              <HistoryList key={`${id}-${category}`} userId={id} category={category} isSelf={isSelf} />
             </Rise>
           </>
         )}

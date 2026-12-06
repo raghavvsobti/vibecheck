@@ -20,6 +20,8 @@ export const useLists = (kind: ListKind) => useQuery({ queryKey: ['lists', kind]
 export const useSavedIds = () => useQuery({ queryKey: ['saved'], queryFn: () => repo.savedIds() });
 export const useItemDetails = (id: string) => useQuery({ queryKey: ['item', id], queryFn: () => repo.itemDetails(id) });
 export const useProfileView = (id: string) => useQuery({ queryKey: ['profile', id], queryFn: () => repo.profileView(id) });
+export const useHistory = (id: string, c: Category, enabled = true) =>
+  useQuery({ queryKey: ['history', id, c], queryFn: () => repo.history(id, c), enabled });
 export const useTopTen = (id: string, c: Category) => useQuery({ queryKey: ['top10', id, c], queryFn: () => repo.topTen(id, c) });
 export const useTasteMatch = (id: string, c: Category, enabled: boolean) =>
   useQuery({ queryKey: ['taste', id, c], queryFn: () => repo.tasteMatch(id, c), enabled });
@@ -60,7 +62,7 @@ export function usePostCheckIn() {
   const inv = useInvalidate();
   return useMutation({
     mutationFn: (i: CheckInInput) => repo.postCheckIn(i),
-    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts']), 'item', 'profile'),
+    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts']), 'item', 'profile', 'history'),
   });
 }
 

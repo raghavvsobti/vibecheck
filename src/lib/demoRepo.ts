@@ -345,6 +345,18 @@ export const demoRepo: Repo = {
       canSee: relation === 'self' || relation === 'friend' || (profile.isPublic && relation !== 'blocked'),
     };
   },
+  async history(userId, category) {
+    const s = await S();
+    const id = userId === 'me' ? ME : userId;
+    if (s.blocked.includes(id)) return [];
+    const cats = category === 'place' ? ['place', 'experience'] : [category];
+    const rows = s.checkIns.filter((c) => c.userId === id);
+    await hydrate(s, rows.map((c) => c.itemId));
+    return rows
+      .map((c) => toCheckIn(s, c))
+      .filter((c) => cats.includes(c.item.category))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
   async topTen(userId, category) {
     const s = await S();
     if (s.blocked.includes(userId)) return [];

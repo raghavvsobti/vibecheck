@@ -51,6 +51,8 @@ export interface Repo {
   setDone(itemId: string, done: boolean): Promise<void>;
 
   profileView(userId: string): Promise<ProfileView>;
+  /** Every check-in someone made in one category, newest first. Same privacy as their profile. */
+  history(userId: string, category: Category): Promise<CheckIn[]>;
   topTen(userId: string, category: Category): Promise<Item[]>;
   setTopTen(category: Category, items: Item[]): Promise<void>;
   tasteMatch(userId: string, category: Category): Promise<number | null>;
