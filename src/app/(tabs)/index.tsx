@@ -1,10 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, router } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { FeedCard } from '@/components/FeedCard';
 import { Screen } from '@/components/Screen';
-import { Avatar, Chip, EmptyState, LargeTitle, PressScale, Rise } from '@/components/ui';
+import { Avatar, Chip, EmptyState, LargeTitle, PressScale } from '@/components/ui';
 import { useFeed } from '@/hooks/data';
+import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
 import type { Category } from '@/lib/types';
 import { useAuth } from '@/state/auth';
@@ -24,20 +26,28 @@ export default function Feed() {
   const { profile } = useAuth();
   const { data, isLoading, isRefetching, refetch, error } = useFeed();
   const [filter, setFilter] = useState(0);
-  const cats = FILTERS[filter][1];
-  const shown = (data ?? []).filter((c) => !cats || cats.includes(c.item.category));
+  const chipsRef = useRef<ScrollViewInstance>(null);
+  const chipX = useRef<number[]>([]);
+  // Keep the active chip in view when a swipe moves past the edge of the row.
+  useEffect(() => {
+    chipsRef.current?.scrollTo({ x: Math.max(0, (chipX.current[filter] ?? 0) - 40), animated: true });
+  }, [filter]);
+  const pageItems = (i: number) => {
+    const cats = FILTERS[i][1];
+    return (data ?? []).filter((c) => !cats || cats.includes(c.item.category));
+  };
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
 
   return (
     <Screen onRefresh={refetch} refreshing={isRefetching}>
-      <Rise style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View>
           <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 4 }}>{today}</Text>
           <LargeTitle>Feed</LargeTitle>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <PressScale onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 18, color: colors.text }}>⚙︎</Text>
+            <Ionicons name="settings-outline" size={20} color={colors.text} />
           </PressScale>
           <Link href="/friend/me" asChild>
             <PressScale accessibilityLabel="Your profile">
@@ -45,36 +55,50 @@ export default function Feed() {
             </PressScale>
           </Link>
         </View>
-      </Rise>
+      </View>
 
-      <Rise index={1}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      <View>
+        <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {FILTERS.map(([label], i) => (
-            <Chip key={label} label={label} active={i === filter} onPress={() => setFilter(i)} />
+            <View key={label} onLayout={(e) => (chipX.current[i] = e.nativeEvent.layout.x)}>
+              <Chip label={label} active={i === filter} onPress={() => setFilter(i)} />
+            </View>
           ))}
         </ScrollView>
-      </Rise>
+      </View>
 
       {isLoading ? (
         <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />
       ) : error ? (
         <EmptyState title="Could not load your feed" body="Pull down to try again." />
-      ) : shown.length === 0 ? (
-        <EmptyState
-          title={data?.length ? 'Nothing here yet' : 'Your feed is empty'}
-          body={data?.length ? 'No check-ins in this category.' : 'Add friends in Search, or post your first check-in.'}
-          action={
-            <PressScale onPress={() => router.push('/check-in')} style={{ minHeight: 44, paddingHorizontal: 20, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
-              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>Check in</Text>
-            </PressScale>
-          }
-        />
       ) : (
-        shown.map((c, i) => (
-          <Rise key={c.id} index={Math.min(i, 5) + 2}>
-            <FeedCard checkIn={c} mine={c.user.id === profile?.id} />
-          </Rise>
-        ))
+        <View style={{ marginHorizontal: -16 }}>
+          <SwipePager
+            count={FILTERS.length}
+            index={filter}
+            onIndexChange={setFilter}
+            renderPage={(i) => {
+              const shown = pageItems(i);
+              return (
+                <View style={{ gap: 16, paddingHorizontal: 16, minHeight: 480 }}>
+                  {shown.length === 0 ? (
+                    <EmptyState
+                      title={data?.length ? 'Nothing here yet' : 'Your feed is empty'}
+                      body={data?.length ? 'No check-ins in this category. Swipe for others.' : 'Add friends in Search, or post your first check-in.'}
+                      action={
+                        <PressScale onPress={() => router.push('/check-in')} style={{ minHeight: 44, paddingHorizontal: 20, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
+                          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>Check in</Text>
+                        </PressScale>
+                      }
+                    />
+                  ) : (
+                    shown.map((c) => <FeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} />)
+                  )}
+                </View>
+              );
+            }}
+          />
+        </View>
       )}
     </Screen>
   );

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { itemId, seedCheckIns, seedFriendIds, seedIncomingIds, seedItems, seedMatch, seedProfiles, seedTopTen } from '@/data/seed';
-import { emptyInfo, freeDetails, freeSearch, isFreeSource, type MediaRow } from '../../supabase/functions/_shared/freeMedia';
+import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, type MediaRow } from '../../supabase/functions/_shared/freeMedia';
 import { deviceRegion, slug } from './format';
 import type { Repo } from './repoTypes';
 import {
@@ -226,6 +226,16 @@ export const demoRepo: Repo = {
     return s.blocked.map((id) => profileOf(s, id));
   },
 
+  async trending(categories) {
+    const s = await S();
+    const lists = await Promise.all(categories.map((c) => freeTrending(c, { country: deviceRegion() }).catch(() => [] as MediaRow[])));
+    const rows: MediaRow[] = [];
+    for (let i = 0; i < 18; i++) for (const l of lists) if (l[i]) rows.push(l[i]);
+    const seen = new Set<string>();
+    const items = rows.filter((r) => !seen.has(`${r.source}:${r.external_id}`) && seen.add(`${r.source}:${r.external_id}`)).slice(0, 24).map((r) => rowToItem(s, r));
+    await save();
+    return items;
+  },
   async searchMedia(q, categories) {
     const s = await S();
     const needle = q.trim().toLowerCase();

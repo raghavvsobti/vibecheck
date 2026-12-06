@@ -189,6 +189,11 @@ export const supabaseRepo: Repo = {
   },
 
   searchMedia,
+  async trending(categories) {
+    const { data, error } = await sb().functions.invoke('media', { body: { action: 'trending', categories, country: deviceRegion() } });
+    if (error || !data?.items) return [];
+    return (data.items as any[]).map(toItem);
+  },
   async itemDetails(itemId) {
     const me = await uid();
     const row = check(await sb().from('items').select('*').eq('id', itemId).single());

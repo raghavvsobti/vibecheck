@@ -34,6 +34,8 @@ export interface Repo {
   unblock(userId: string): Promise<void>;
   blockedPeople(): Promise<Profile[]>;
 
+  /** What's popular right now for these categories (check-in picks). */
+  trending(categories: Category[]): Promise<Item[]>;
   searchMedia(q: string, categories?: Category[]): Promise<Item[]>;
   itemDetails(itemId: string): Promise<ItemDetails>;
 

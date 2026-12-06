@@ -55,3 +55,14 @@ for (const [cat, q, cc] of cases) {
   }
 }
 console.log(`\nDONE fails=${fails}`);
+
+// Trending
+const { freeTrending } = await import('../supabase/functions/_shared/freeMedia.ts');
+for (const cat of ['movie', 'tv', 'book', 'game', 'place'] as const) {
+  await new Promise((r) => setTimeout(r, 1500));
+  const rows = await freeTrending(cat, { country: 'IN' });
+  const withImg = rows.filter((r) => r.image_url).length;
+  console.log(`TREND ${cat}: ${rows.length} items, ${withImg} with images: ${rows.slice(0, 6).map((r) => r.title).join(' | ')}`);
+  if (rows[0]?.image_url) console.log(`TREND ${cat} image: ${await status(rows[0].image_url)}`);
+}
+

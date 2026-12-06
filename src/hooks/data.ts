@@ -24,6 +24,9 @@ export const useTopTen = (id: string, c: Category) => useQuery({ queryKey: ['top
 export const useTasteMatch = (id: string, c: Category, enabled: boolean) =>
   useQuery({ queryKey: ['taste', id, c], queryFn: () => repo.tasteMatch(id, c), enabled });
 
+export const useTrending = (categories: Category[]) =>
+  useQuery({ queryKey: ['trending', categories.join(',')], queryFn: () => repo.trending(categories), staleTime: 60 * 60 * 1000 });
+
 export function usePeopleSearch(q: string) {
   const d = useDebounced(q.trim());
   return useQuery({ queryKey: ['people', d], queryFn: () => repo.searchPeople(d), enabled: d.length >= 2 });

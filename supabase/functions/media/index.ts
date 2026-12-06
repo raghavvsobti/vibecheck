@@ -5,7 +5,7 @@
 // With no keys, free sources cover everything: Wikipedia (movies, places, games), TVmaze (TV), Open Library (books).
 // A key upgrades that category: TMDB adds trailers and where to watch, Google Places adds live place photos.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { emptyInfo, freeDetails, freeSearch, isFreeSource, stripHtml, type MediaInfo } from '../_shared/freeMedia.ts';
+import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, stripHtml, type MediaInfo } from '../_shared/freeMedia.ts';
 
 // deno-lint-ignore no-explicit-any
 type Admin = ReturnType<typeof createClient<any>>;
@@ -145,6 +145,11 @@ async function search(admin: Admin, q: string, categories: Category[] | undefine
       }
     }
   }
+  return persist(admin, rows);
+}
+
+/** Saves new items (never overwrites existing ones) and returns their rows in the given order. */
+async function persist(admin: Admin, rows: Row[]) {
   if (rows.length === 0) return [];
   // Insert new items only. Existing rows keep the trailer and other fields a details call filled in.
   const { error } = await admin.from('items').upsert(rows, { onConflict: 'source,external_id', ignoreDuplicates: true });
@@ -159,6 +164,36 @@ async function search(admin: Admin, q: string, categories: Category[] | undefine
   // Keep provider order: TMDB, books, games, places.
   const order = new Map(rows.map((r, i) => [`${r.source}:${r.external_id}`, i]));
   return out.sort((a, b) => (order.get(`${a.source}:${a.external_id}`) ?? 0) - (order.get(`${b.source}:${b.external_id}`) ?? 0));
+}
+
+
+async function trendingTmdb(kind: 'movie' | 'tv'): Promise<Row[]> {
+  const d = await getJson(`${TMDB}/trending/${kind}/week`, { headers: tmdbHeaders() });
+  return ((d.results ?? []) as any[]).slice(0, 18).map((r): Row => {
+    const date: string = r.release_date ?? r.first_air_date ?? '';
+    return {
+      category: kind,
+      source: 'tmdb',
+      external_id: `${kind}:${r.id}`,
+      title: r.title ?? r.name,
+      subtitle: date ? date.slice(0, 4) : null,
+      image_url: r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : null,
+      backdrop_url: r.backdrop_path ? `https://image.tmdb.org/t/p/w780${r.backdrop_path}` : null,
+    };
+  });
+}
+
+/** Trending items for the given categories: TMDB for movies and TV when its key is set, free sources otherwise. */
+async function trending(admin: Admin, categories: Category[], country: string) {
+  const jobs = categories.map((c) =>
+    (c === 'movie' || c === 'tv') && env('TMDB_READ_TOKEN') ? trendingTmdb(c) : (freeTrending(c, { country }) as Promise<Row[]>),
+  );
+  const settled = await Promise.allSettled(jobs);
+  const lists = settled.map((x) => (x.status === 'fulfilled' ? x.value : []));
+  // Interleave the categories so a mixed list (movies and TV) alternates.
+  const rows: Row[] = [];
+  for (let i = 0; i < 18; i++) for (const l of lists) if (l[i]) rows.push(Object.fromEntries(Object.entries(l[i]).filter(([, v]) => v != null)) as Row);
+  return persist(admin, rows.slice(0, 24));
 }
 
 async function details(admin: Admin, itemId: string, country: string) {
@@ -313,6 +348,11 @@ Deno.serve(async (req) => {
     const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'));
     const body = await req.json();
     if (limited(u.user.id, body.action === 'search' ? 40 : 60)) return json({ error: 'Too many requests. Wait a minute.' }, 429);
+    if (body.action === 'trending') {
+      const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
+      const cats = (Array.isArray(body.categories) ? body.categories : ['movie']).filter((c: string) => ['movie', 'tv', 'book', 'game', 'place', 'experience'].includes(c)).slice(0, 3);
+      return json({ items: await trending(admin, cats, country) });
+    }
     if (body.action === 'search') {
       const q = String(body.q ?? '').trim().slice(0, 100);
       if (q.length < 2) return json({ items: [] });

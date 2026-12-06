@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Poster } from '@/components/Poster';
 import { Avatar, PressScale, SectionLabel, Segmented, Separator, usePop } from '@/components/ui';
 import { useAuth } from '@/state/auth';
-import { useFriends, useMediaSearch, usePostCheckIn } from '@/hooks/data';
+import { useFriends, useMediaSearch, usePostCheckIn, useTrending } from '@/hooks/data';
+import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { categoryLabel, type Category, type Item } from '@/lib/types';
@@ -24,7 +25,7 @@ export default function CheckInSheet() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ itemId?: string; promptId?: string; to?: string }>();
-  const [kind, setKind] = useState(0);
+  const [kind, setKindRaw] = useState(0);
   const [item, setItem] = useState<Item | null>(null);
   const [q, setQ] = useState('');
   const [verdict, setVerdict] = useState<Verdict>('loved');
@@ -33,6 +34,11 @@ export default function CheckInSheet() {
   const [to, setTo] = useState<string[]>(params.to ? [params.to] : []);
   const [error, setError] = useState('');
   const results = useMediaSearch(item ? '' : q, KINDS[kind].categories);
+  const setKind = useCallback((i: number) => {
+    setKindRaw(i);
+    setQ('');
+  }, []);
+  const searching = q.trim().length >= 2;
   const friends = useFriends();
   const post = usePostCheckIn();
   const { profile } = useAuth();
@@ -43,7 +49,7 @@ export default function CheckInSheet() {
     repo.itemDetails(params.itemId).then((d) => {
       setItem(d.item);
       const i = KINDS.findIndex((k) => k.categories.includes(d.item.category));
-      if (i >= 0) setKind(i);
+      if (i >= 0) setKindRaw(i);
     }).catch(() => {});
   }, [params.itemId]);
 
@@ -67,7 +73,7 @@ export default function CheckInSheet() {
         </Pressable>
       </View>
 
-      {!item ? <Segmented options={KINDS.map((k) => k.label)} value={kind} onChange={(i) => { setKind(i); setQ(''); }} /> : null}
+      {!item ? <Segmented options={KINDS.map((k) => k.label)} value={kind} onChange={setKind} /> : null}
 
       {item ? (
         <Animated.View key={item.id} entering={FadeIn.duration(250)}>
@@ -84,7 +90,7 @@ export default function CheckInSheet() {
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 44 }}>
             <Ionicons name="search" size={17} color={colors.muted} />
-            <TextInput value={q} onChangeText={setQ} placeholder={KINDS[kind].hint} placeholderTextColor={colors.muted} autoFocus autoCorrect={false} style={{ flex: 1, fontSize: 17, color: colors.text }} />
+            <TextInput value={q} onChangeText={setQ} placeholder={KINDS[kind].hint} placeholderTextColor={colors.muted} autoCorrect={false} style={{ flex: 1, fontSize: 17, color: colors.text }} />
             {results.isFetching ? <ActivityIndicator size="small" color={colors.muted} /> : null}
           </View>
           {(results.data ?? []).length > 0 ? (
@@ -99,8 +105,14 @@ export default function CheckInSheet() {
                 </PressScale>
               ))}
             </View>
-          ) : q.trim().length >= 2 && !results.isFetching ? (
+          ) : searching && !results.isFetching ? (
             <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center' }}>No matches.</Text>
+          ) : null}
+
+          {!searching ? (
+            <View style={{ marginHorizontal: -16 }}>
+              <SwipePager count={KINDS.length} index={kind} onIndexChange={setKind} renderPage={(i) => <TrendingGrid kind={i} onPick={setItem} />} />
+            </View>
           ) : null}
         </View>
       )}
@@ -160,5 +172,32 @@ function VerdictButton({ v, selected, onPress }: { v: Verdict; selected: boolean
         <Text style={{ fontSize: 17, fontWeight: '600', color: selected ? '#FFFFFF' : colors.text }}>{verdictLabel[v]}</Text>
       </PressScale>
     </Animated.View>
+  );
+}
+
+function TrendingGrid({ kind, onPick }: { kind: number; onPick: (it: Item) => void }) {
+  const { colors } = useTheme();
+  const trending = useTrending(KINDS[kind].categories);
+  const name = ['movies and TV', 'books', 'games', 'places'][kind];
+  return (
+    <View style={{ gap: 10, paddingHorizontal: 16, minHeight: 520 }}>
+      <SectionLabel>{`Trending ${name}`}</SectionLabel>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {trending.isLoading
+          ? Array.from({ length: 9 }, (_, i) => <View key={i} style={{ width: '31.2%', aspectRatio: 2 / 3, borderRadius: 10, backgroundColor: colors.card }} />)
+          : (trending.data ?? []).slice(0, 18).map((it) => (
+              <PressScale key={it.id} onPress={() => onPick(it)} accessibilityRole="button" accessibilityLabel={it.title} style={{ width: '31.2%', gap: 5 }}>
+                <View style={{ aspectRatio: 2 / 3, borderRadius: 10, overflow: 'hidden' }}>
+                  <Poster item={it} width="100%" height="100%" radius={10} />
+                </View>
+                <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>{it.title}</Text>
+              </PressScale>
+            ))}
+      </View>
+      {!trending.isLoading && (trending.data ?? []).length === 0 ? (
+        <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center', paddingVertical: 20 }}>Nothing trending right now. Search above.</Text>
+      ) : null}
+      <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>Swipe left or right for other types</Text>
+    </View>
   );
 }

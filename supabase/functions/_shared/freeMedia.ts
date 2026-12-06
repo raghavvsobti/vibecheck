@@ -299,6 +299,118 @@ async function wikiDetails(title: string, category?: MediaCategory): Promise<Med
   };
 }
 
+// Trending ---------------------------------------------------------------------
+
+// Hand-picked fallbacks. Used for places (no free source ranks them) and to fill thin days for the others.
+const POPULAR: Record<'movie' | 'game' | 'place', string[]> = {
+  movie: ['Dune: Part Two', 'Oppenheimer (film)', '12th Fail', 'Laapataa Ladies', 'RRR (film)', '3 Idiots', 'Interstellar (film)', 'Parasite (2019 film)', 'Everything Everywhere All at Once', 'Jawan (film)', 'Spider-Man: Across the Spider-Verse', 'Dangal (film)'],
+  game: ['Elden Ring', 'Minecraft', "Baldur's Gate 3", 'The Legend of Zelda: Tears of the Kingdom', 'Black Myth: Wukong', 'Clair Obscur: Expedition 33', 'Hades II', 'Valorant', 'Fortnite', 'Red Dead Redemption 2', 'Ghost of Tsushima', 'Stardew Valley'],
+  place: ['Taj Mahal', 'Hawa Mahal', 'Golden Temple', 'Varanasi', 'Kerala backwaters', 'Ladakh', 'Hampi', 'Kyoto', 'Santorini', 'Machu Picchu', 'Petra', 'Bali', 'Burj Khalifa', 'Eiffel Tower', 'Swiss Alps', 'Angkor Wat'],
+};
+
+const TREND_MATCH: Record<'movie' | 'tv' | 'game', RegExp> = {
+  movie: /\bfilm\b/i,
+  tv: /\b(television|tv|web) series\b|\bsitcom\b|\breality (show|series)\b/i,
+  game: /video game/i,
+};
+
+/** Wikipedia's most-read articles for the last two days, filtered to one kind. A real "what people care about now". */
+async function wikiMostRead(kind: 'movie' | 'tv' | 'game'): Promise<MediaRow[]> {
+  const days = [1, 2].map((n) => new Date(Date.now() - n * 86400000));
+  const feeds = await Promise.allSettled(
+    days.map((d) =>
+      get(`https://en.wikipedia.org/api/rest_v1/feed/featured/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}`, WIKI_HEADERS),
+    ),
+  );
+  const seen = new Set<string>();
+  const out: MediaRow[] = [];
+  for (const f of feeds) {
+    if (f.status !== 'fulfilled') continue;
+    for (const a of (f.value.mostread?.articles ?? []) as any[]) {
+      const title: string = a.titles?.normalized ?? a.title;
+      if (!title || seen.has(title) || !TREND_MATCH[kind].test(a.description ?? '')) continue;
+      if (kind === 'movie' && NOT_A_FILM.test(a.description ?? '')) continue;
+      seen.add(title);
+      out.push({ category: kind, source: 'wikipedia', external_id: title, title: title.replace(/ \((\d{4} )?(film|TV series|video game)\)$/i, ''), subtitle: a.description ?? null, image_url: https(a.thumbnail?.source)?.replace(/\/\d+px-/, '/500px-') ?? null, backdrop_url: null });
+    }
+  }
+  return out;
+}
+
+/** Looks up a fixed list of Wikipedia titles in one call, keeping the list's order. */
+async function wikiTitles(titles: string[], category: MediaCategory): Promise<MediaRow[]> {
+  const d = await get(
+    `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&titles=${enc(titles.join('|'))}&prop=${enc('pageimages|description')}&piprop=thumbnail&pithumbsize=600&pilicense=any`,
+    WIKI_HEADERS,
+  );
+  const pages: any[] = d.query?.pages ?? [];
+  const redirects: Record<string, string> = Object.fromEntries(((d.query?.redirects ?? []) as any[]).map((r) => [r.from, r.to]));
+  const normalized: Record<string, string> = Object.fromEntries(((d.query?.normalized ?? []) as any[]).map((r) => [r.from, r.to]));
+  const byTitle = new Map(pages.filter((p) => !p.missing).map((p) => [p.title, p]));
+  return titles
+    .map((t) => byTitle.get(redirects[normalized[t] ?? t] ?? normalized[t] ?? t))
+    .filter(Boolean)
+    .map((p: any) => ({ category, source: 'wikipedia', external_id: p.title, title: p.title.replace(/ \((\d{4} )?(film|video game)\)$/i, ''), subtitle: p.description ?? null, image_url: https(p.thumbnail?.source) ?? null, backdrop_url: null }));
+}
+
+/** TV shows streaming today, from TVmaze's web-channel schedule, most-followed first. */
+async function tvmazeToday(country: string): Promise<MediaRow[]> {
+  const day = new Date().toISOString().slice(0, 10);
+  const lists = await Promise.allSettled([get(`https://api.tvmaze.com/schedule/web?date=${day}&country=${country}`), get(`https://api.tvmaze.com/schedule/web?date=${day}`)]);
+  const shows = new Map<number, any>();
+  for (const l of lists) if (l.status === 'fulfilled') for (const ep of l.value as any[]) if (ep._embedded?.show) shows.set(ep._embedded.show.id, ep._embedded.show);
+  return [...shows.values()]
+    .filter((s) => s.image)
+    .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))
+    .slice(0, 18)
+    .map((s) => ({ category: 'tv', source: 'tvmaze', external_id: String(s.id), title: s.name, subtitle: join([year(s.premiered), s.webChannel?.name ?? s.network?.name]), image_url: https(s.image?.original ?? s.image?.medium) ?? null, backdrop_url: null }));
+}
+
+async function openLibraryTrending(): Promise<MediaRow[]> {
+  const toRow = (b: any): MediaRow => ({ category: 'book', source: 'openlibrary', external_id: String(b.key).replace('/works/', ''), title: b.title, subtitle: join([(b.author_name ?? []).slice(0, 2).join(', '), b.first_publish_year ? String(b.first_publish_year) : undefined]), image_url: `https://covers.openlibrary.org/b/id/${b.cover_i}-L.jpg`, backdrop_url: null });
+  const headers = { 'User-Agent': APP_USER_AGENT };
+  // The weekly trending list is the real signal, but it is slow. Search sorted by trending is the fast fallback.
+  try {
+    const d = await get('https://openlibrary.org/trending/weekly.json?limit=12', headers, 15000);
+    const rows = ((d.works ?? []) as any[]).filter((b) => b.cover_i).map(toRow);
+    if (rows.length) return rows;
+  } catch (e) {
+    console.log(`openlibrary trending: ${e}`);
+  }
+  const d = await get('https://openlibrary.org/search.json?q=language:eng&sort=trending&limit=24&fields=key,title,author_name,first_publish_year,cover_i', headers, 15000);
+  return ((d.docs ?? []) as any[]).filter((b) => b.cover_i).slice(0, 18).map(toRow);
+}
+
+/** Trending picks for one category, from free sources only. Always returns something for places. */
+export async function freeTrending(category: MediaCategory, opts: FreeOptions = {}): Promise<MediaRow[]> {
+  const fill = async (rows: MediaRow[], kind: 'movie' | 'game' | 'place') => {
+    if (rows.length >= 9) return rows;
+    const extra = await wikiTitles(POPULAR[kind], kind).catch(() => [] as MediaRow[]);
+    const have = new Set(rows.map((r) => r.external_id));
+    return [...rows, ...extra.filter((r) => !have.has(r.external_id))];
+  };
+  switch (category) {
+    case 'movie':
+      return fill(await wikiMostRead('movie').catch(() => []), 'movie');
+    case 'tv': {
+      const [hot, today] = await Promise.all([wikiMostRead('tv').catch(() => []), tvmazeToday((opts.country ?? 'US').toUpperCase()).catch(() => [])]);
+      return [...hot, ...today].slice(0, 18);
+    }
+    case 'book':
+      return openLibraryTrending().catch((e) => {
+        console.log(`openlibrary: ${e}`);
+        return [];
+      });
+    case 'game':
+      return fill(await wikiMostRead('game').catch(() => []), 'game');
+    case 'place':
+    case 'experience':
+      return fill([], 'place');
+    default:
+      return [];
+  }
+}
+
 // Public API -----------------------------------------------------------------
 
 /** Searches the free sources for the given categories. One failing source never breaks the rest. */

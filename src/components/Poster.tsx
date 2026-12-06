@@ -16,7 +16,7 @@ export function NetImage({ uri, style, fallback = '#2A2A2A', ...rest }: { uri?: 
 }
 
 /** Real artwork when the item has it, a coloured block with the title otherwise. */
-export function Poster({ item, width, height, radius = 8, backdrop = false }: { item: Item; width?: number | `${number}%`; height: number; radius?: number; backdrop?: boolean }) {
+export function Poster({ item, width, height, radius = 8, backdrop = false }: { item: Item; width?: number | `${number}%`; height: number | `${number}%`; radius?: number; backdrop?: boolean }) {
   const uri = backdrop ? (item.backdropUrl ?? item.imageUrl) : item.imageUrl;
   const [failed, setFailed] = useState(false);
   const bg = posterColor(item.id);
@@ -32,7 +32,7 @@ export function Poster({ item, width, height, radius = 8, backdrop = false }: { 
           accessibilityLabel={item.title}
           onError={() => setFailed(true)}
         />
-      ) : height >= 100 ? (
+      ) : typeof height === 'string' || height >= 100 ? (
         <Text numberOfLines={3} style={{ fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.92)', padding: 10 }}>
           {item.title}
         </Text>
