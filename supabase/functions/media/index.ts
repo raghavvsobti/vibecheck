@@ -1,3 +1,4 @@
+// Media search, details, trending and genres for Nextflix.
 /// <reference lib="deno.ns" />
 // Edge Function: search and details for movies, TV, books, games and places.
 // Deploy: supabase functions deploy media
