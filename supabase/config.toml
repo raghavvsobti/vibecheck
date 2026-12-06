@@ -1,0 +1,5 @@
+# Minimal Supabase CLI config so `supabase functions deploy` knows this folder.
+project_id = "nextflix"
+
+[functions.media]
+verify_jwt = true

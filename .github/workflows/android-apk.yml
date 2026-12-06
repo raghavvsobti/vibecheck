@@ -5,7 +5,7 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'supabase/migrations/**', 'supabase/*.sql', 'supabase/functions/media/**', 'scripts/**', '.github/workflows/media-check.yml']
+    paths-ignore: ['**.md', 'supabase/migrations/**', 'supabase/*.sql', 'supabase/functions/media/**', 'scripts/**', '.github/workflows/media-check.yml', '.github/workflows/supabase-deploy.yml']
   workflow_dispatch:
 
 permissions:
