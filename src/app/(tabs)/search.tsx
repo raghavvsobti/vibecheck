@@ -21,8 +21,10 @@ const SCOPES: [string, Category[] | 'people' | null][] = [
   ['Movies & TV', ['movie', 'tv']],
   ['Books', ['book']],
   ['Places', ['place']],
+  ['Countries', ['country']],
   ['Food', ['food']],
   ['Activities', ['experience']],
+  ['Adventure', ['adventure']],
   ['Games', ['game']],
 ];
 
@@ -173,7 +175,7 @@ export default function Search() {
       {searching && !loading && peopleRows.length === 0 && mediaRows.length === 0 ? (
         <EmptyState title={`No results for "${q.trim()}"`} body="Check the spelling or try another scope." />
       ) : null}
-      {searching && !loading && Array.isArray(s) && s.length === 1 && (s[0] === 'food' || s[0] === 'experience') ? (
+      {searching && !loading && Array.isArray(s) && s.length === 1 && (s[0] === 'food' || s[0] === 'experience' || s[0] === 'adventure') ? (
         <AddCustom q={q} category={s[0]} near={near?.label} onAdded={(it) => router.push(`/item/${it.id}`)} />
       ) : null}
     </Screen>

@@ -59,7 +59,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Items: one row per movie, show, book, game or place, cached from its source API.
-create type item_category as enum ('movie', 'tv', 'book', 'game', 'place', 'experience', 'food');
+create type item_category as enum ('movie', 'tv', 'book', 'game', 'place', 'experience', 'food', 'country', 'adventure');
 create table public.items (
   id uuid primary key default gen_random_uuid(),
   category item_category not null,
@@ -476,6 +476,17 @@ $$;
 
 revoke all on function public.can_see_profile(uuid), public.profile_highlights(uuid), public.friends_of(uuid) from public, anon;
 grant execute on function public.can_see_profile(uuid), public.profile_highlights(uuid), public.friends_of(uuid) to authenticated;
+
+-- Titles someone already saved whose names look like the query ("intersteller" finds "Interstellar").
+create or replace function public.search_items(q text, cats public.item_category[] default null, lim int default 20)
+returns setof public.items language sql stable set search_path = public, extensions as $$
+  select * from items
+  where (cats is null or category = any (cats))
+    and (title ilike '%' || q || '%' or word_similarity(lower(q), lower(title)) > 0.4)
+  order by (lower(title) = lower(q)) desc, word_similarity(lower(q), lower(title)) desc, similarity(lower(q), lower(title)) desc
+  limit least(greatest(lim, 1), 50);
+$$;
+grant execute on function public.search_items(text, public.item_category[], int) to authenticated, service_role;
 
 -- Data API access. Supabase projects created after 30 May 2026 no longer grant new tables to the API roles
 -- automatically, so the app gets "permission denied" without these. Row level security above still decides

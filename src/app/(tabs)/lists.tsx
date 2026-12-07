@@ -17,7 +17,7 @@ const FIND: Record<ListKind, { cats: Category[]; hint: string }> = {
   watch: { cats: ['movie', 'tv'], hint: 'Add a movie or show' },
   read: { cats: ['book'], hint: 'Add a book' },
   play: { cats: ['game'], hint: 'Add a game' },
-  visit: { cats: ['place', 'food', 'experience'], hint: 'Add a place, restaurant or activity' },
+  visit: { cats: ['place', 'country', 'food', 'experience', 'adventure'], hint: 'Add a place, country, restaurant or adventure' },
 };
 
 export default function Lists() {

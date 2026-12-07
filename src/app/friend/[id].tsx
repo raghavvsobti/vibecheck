@@ -8,9 +8,10 @@ import { HistoryList } from '@/components/HistoryList';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
 import { Avatar, Chip, EmptyState, PressScale } from '@/components/ui';
-import { useBlockActions, useFriendActions, useFriendBirthdays, useHighlights, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
+import { useBlockActions, useFriendActions, useFriendBirthdays, useHighlights, useHistory, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
 import { birthdayLabel, upcoming } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
+import { COUNTRIES, flagEmoji } from '../../../supabase/functions/_shared/countries';
 import { partyKinds, topCategories, type Item, type Profile, type Relation } from '@/lib/types';
 import { useTheme } from '@/theme';
 import { layout } from '@/theme/motion';
@@ -295,8 +296,12 @@ function Stat({ value, label, divider, highlight, onPress }: { value: string; la
 function HighlightsCard({ userId, first }: { userId: string; first: string }) {
   const { colors } = useTheme();
   const { data } = useHighlights(userId);
+  const countries = useHistory(userId, 'country');
+  const adventures = useHistory(userId, 'adventure');
   const plans = partyKinds.filter((k) => (data?.plans[k.kind] ?? 0) > 0);
-  if (!data || (!data.dearest && plans.length === 0)) return null;
+  const flags = [...new Map((countries.data ?? []).map((c) => [c.item.title, COUNTRIES.find((x) => x.name === c.item.title)?.code])).values()];
+  const advCount = new Set((adventures.data ?? []).map((c) => c.item.title)).size;
+  if (!data || (!data.dearest && plans.length === 0 && flags.length === 0 && advCount === 0)) return null;
   const total = plans.reduce((n, k) => n + (data.plans[k.kind] ?? 0), 0);
   return (
     <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 12 }}>
@@ -315,6 +320,24 @@ function HighlightsCard({ userId, first }: { userId: string; first: string }) {
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </PressScale>
+      ) : null}
+      {flags.length || advCount ? (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {flags.length ? (
+            <View style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.fill, gap: 4 }}>
+              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{flags.length}</Text>
+              <Text style={{ fontSize: 12, color: colors.muted }}>{flags.length === 1 ? 'country visited' : 'countries visited'}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 18 }}>{flags.filter(Boolean).slice(0, 8).map((c) => flagEmoji(c!)).join(' ')}</Text>
+            </View>
+          ) : null}
+          {advCount ? (
+            <View style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.fill, gap: 4 }}>
+              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{advCount}</Text>
+              <Text style={{ fontSize: 12, color: colors.muted }}>{advCount === 1 ? 'adventure done' : 'adventures done'}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 13, color: colors.text2 }}>{[...new Set((adventures.data ?? []).map((c) => c.item.title))].slice(0, 3).join(', ')}</Text>
+            </View>
+          ) : null}
+        </View>
       ) : null}
       {plans.length ? (
         <View style={{ gap: 8 }}>

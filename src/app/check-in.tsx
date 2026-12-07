@@ -21,13 +21,34 @@ import { categoryLabel, type Category, type Item } from '@/lib/types';
 import { useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
 const KINDS: { label: string; categories: Category[]; hint: string }[] = [
-  { label: 'Watched', categories: ['movie', 'tv'], hint: 'Search a movie or show' },
-  { label: 'Read', categories: ['book'], hint: 'Search a book' },
-  { label: 'Played', categories: ['game'], hint: 'Search a game' },
-  { label: 'Visited', categories: ['place'], hint: 'Search a place, city or country' },
-  { label: 'Ate', categories: ['food'], hint: 'Restaurant, cafe or dish, like biryani' },
-  { label: 'Did', categories: ['experience'], hint: 'Escape room, water park, safari' },
+  { label: 'Movies & TV', categories: ['movie', 'tv'], hint: 'Search a movie or show' },
+  { label: 'Books', categories: ['book'], hint: 'Search a book' },
+  { label: 'Games', categories: ['game'], hint: 'Search a game' },
+  { label: 'Places', categories: ['place'], hint: 'Search a city, landmark or place' },
+  { label: 'Countries', categories: ['country'], hint: 'Search a country, like Thailand or UAE' },
+  { label: 'Food', categories: ['food'], hint: 'Restaurant, cafe or dish, like biryani' },
+  { label: 'Activities', categories: ['experience'], hint: 'Escape room, water park, bowling' },
+  { label: 'Adventure', categories: ['adventure'], hint: 'Skydiving, rafting, bungee, trek' },
 ];
+
+/** One-tap searches for Food and Activities: [label, icon, what to search]. */
+const QUICK: Record<'food' | 'fun', [string, keyof typeof Ionicons.glyphMap, string][]> = {
+  food: [
+    ['Restaurants', 'restaurant-outline', 'restaurant'],
+    ['Cafes', 'cafe-outline', 'cafe'],
+    ['Bakeries', 'pizza-outline', 'bakery'],
+    ['Desserts', 'ice-cream-outline', 'ice cream'],
+    ['Bars', 'wine-outline', 'bar'],
+  ],
+  fun: [
+    ['Escape rooms', 'key-outline', 'escape room'],
+    ['Water parks', 'water-outline', 'water park'],
+    ['Theme parks', 'happy-outline', 'theme park'],
+    ['Bowling', 'bowling-ball-outline', 'bowling'],
+    ['Arcades', 'game-controller-outline', 'arcade'],
+    ['Zoos', 'paw-outline', 'zoo'],
+  ],
+};
 
 export default function CheckInSheet() {
   const { colors } = useTheme();
@@ -135,6 +156,16 @@ export default function CheckInSheet() {
         </ScrollView>
       ) : null}
       {!item && !editing && local ? <NearBar /> : null}
+      {!item && !editing && local ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {QUICK[KINDS[kind].categories[0] === 'food' ? 'food' : 'fun'].map(([label, icon, query]) => (
+            <PressScale key={label} haptic={false} onPress={() => setQ(query)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: q === query ? colors.text : colors.card }}>
+              <Ionicons name={icon} size={15} color={q === query ? colors.bg : colors.text2} />
+              <Text style={{ fontSize: 14, fontWeight: '600', color: q === query ? colors.bg : colors.text }}>{label}</Text>
+            </PressScale>
+          ))}
+        </ScrollView>
+      ) : null}
 
       {item ? (
         <Animated.View key={item.id} entering={FadeIn.duration(250)}>
@@ -169,7 +200,7 @@ export default function CheckInSheet() {
           ) : searching && !results.isFetching && !local ? (
             <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center' }}>No matches.</Text>
           ) : null}
-          {searching && !results.isFetching && local ? <AddCustom q={q} category={KINDS[kind].categories[0]} near={near?.label} onAdded={setItem} /> : null}
+          {searching && !results.isFetching && (local || KINDS[kind].categories[0] === 'adventure') ? <AddCustom q={q} category={KINDS[kind].categories[0]} near={near?.label} onAdded={setItem} /> : null}
 
           {!searching ? (
             <View style={{ marginHorizontal: -16 }}>
@@ -278,7 +309,7 @@ function VerdictButton({ v, selected, onPress }: { v: Verdict; selected: boolean
 function TrendingGrid({ kind, onPick }: { kind: number; onPick: (it: Item) => void }) {
   const { colors } = useTheme();
   const trending = useTrending(KINDS[kind].categories);
-  const name = ['movies and TV', 'books', 'games', 'places', 'food near you', 'things to do near you'][kind];
+  const name = ['movies and TV', 'books', 'games', 'places', 'countries', 'food near you', 'things to do near you', 'adventures'][kind];
   const local = KINDS[kind].categories.some((c) => c === 'food' || c === 'experience');
   const near = useNear();
   if (local) {
@@ -294,9 +325,7 @@ function TrendingGrid({ kind, onPick }: { kind: number; onPick: (it: Item) => vo
           <View style={{ backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' }}>
             {(trending.data ?? []).slice(0, 20).map((it, i) => (
               <PressScale key={it.id} onPress={() => onPick(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingHorizontal: 14, borderTopWidth: i ? 0.5 : 0, borderTopColor: colors.sep }}>
-                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name={it.category === 'food' ? 'restaurant-outline' : 'sparkles-outline'} size={18} color={colors.text2} />
-                </View>
+                <Poster item={it} width={48} height={48} radius={12} />
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{it.title}</Text>
                   {it.subtitle ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{it.subtitle}</Text> : null}

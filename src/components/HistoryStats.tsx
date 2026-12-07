@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { PressScale } from './ui';
 import { useChartMode } from '@/state/prefs';
+import { COUNTRIES, flagEmoji } from '../../supabase/functions/_shared/countries';
 import { doneAt, howLabel, type Category, type CheckIn, type Verdict } from '@/lib/types';
 import { useTheme, verdictLabel } from '@/theme';
 
@@ -15,6 +16,8 @@ const NOUN: Record<Category, [string, string]> = {
   place: ['place visited', 'places visited'],
   experience: ['activity done', 'activities done'],
   food: ['place eaten at', 'places eaten at'],
+  country: ['country visited', 'countries visited'],
+  adventure: ['adventure done', 'adventures done'],
 };
 
 function top(values: (string | undefined)[]): [string, number] | undefined {
@@ -93,6 +96,9 @@ export function HistoryStats({ rows, category }: { rows: CheckIn[]; category: Ca
         </>
       )}
 
+      {category === 'country' ? <CountryWall rows={rows} /> : null}
+      {category === 'adventure' ? <AdventureWall rows={rows} /> : null}
+
       {facts.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {facts.map(([big, small]) => (
@@ -128,6 +134,47 @@ function Donut({ parts, total, track, label, sub, textColor, subColor, size = 11
         <Text style={{ fontSize: 22, fontWeight: '800', color: textColor }}>{label}</Text>
         <Text style={{ fontSize: 12, color: subColor }}>{sub}</Text>
       </View>
+    </View>
+  );
+}
+
+/** Flags of every country visited, loved ones ringed, with a count per continent. */
+function CountryWall({ rows }: { rows: CheckIn[] }) {
+  const { colors } = useTheme();
+  const seen = new Map<string, CheckIn>();
+  for (const c of rows) if (!seen.has(c.item.title)) seen.set(c.item.title, c);
+  const list = [...seen.values()].map((c) => ({ c, code: COUNTRIES.find((x) => x.name === c.item.title)?.code, continent: c.item.genres?.[0] }));
+  const continents = new Map<string, number>();
+  for (const x of list) if (x.continent) continents.set(x.continent, (continents.get(x.continent) ?? 0) + 1);
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {list.map(({ c, code }) => (
+          <View key={c.item.id} accessibilityLabel={`${c.item.title}, ${verdictLabel[c.verdict]}`} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, borderWidth: c.verdict === 'loved' ? 2 : 0, borderColor: colors.verdictSolid.loved }}>
+            <Text style={{ fontSize: 24 }}>{code ? flagEmoji(code) : '🏳️'}</Text>
+          </View>
+        ))}
+      </View>
+      {continents.size ? (
+        <Text style={{ fontSize: 13, color: colors.muted }}>{`${continents.size} of 6 continents · ${[...continents.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** A badge for each adventure done, newest first. */
+function AdventureWall({ rows }: { rows: CheckIn[] }) {
+  const { colors } = useTheme();
+  const seen = new Set<string>();
+  const list = rows.filter((c) => !seen.has(c.item.title) && !!seen.add(c.item.title));
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {list.map((c) => (
+        <View key={c.item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14, backgroundColor: colors.fill, borderWidth: c.verdict === 'loved' ? 1 : 0, borderColor: colors.verdictSolid.loved }}>
+          <Ionicons name={/Air/.test(c.item.subtitle ?? '') ? 'airplane' : /Water/.test(c.item.subtitle ?? '') ? 'water' : /Snow/.test(c.item.subtitle ?? '') ? 'snow' : 'trail-sign'} size={14} color={colors.text} />
+          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{c.item.title}</Text>
+        </View>
+      ))}
     </View>
   );
 }

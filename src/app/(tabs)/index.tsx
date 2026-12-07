@@ -23,8 +23,10 @@ const FILTERS: [string, Category[] | null][] = [
   ['TV', ['tv']],
   ['Books', ['book']],
   ['Places', ['place']],
+  ['Countries', ['country']],
   ['Food', ['food']],
   ['Activities', ['experience']],
+  ['Adventure', ['adventure']],
   ['Games', ['game']],
 ];
 

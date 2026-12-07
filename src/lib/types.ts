@@ -6,8 +6,8 @@ export type ItemInfo = MediaInfo;
 
 export type { Verdict };
 
-/** experience = activities: escape rooms, water parks, safaris. food = restaurants and cafes. */
-export type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food';
+/** experience = activities (escape rooms, water parks). food = restaurants. adventure = skydiving, rafting. country = one per country. */
+export type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food' | 'country' | 'adventure';
 export type ListKind = 'watch' | 'read' | 'play' | 'visit';
 
 export const categoryLabel: Record<Category, string> = {
@@ -18,6 +18,8 @@ export const categoryLabel: Record<Category, string> = {
   place: 'Place',
   experience: 'Activity',
   food: 'Food',
+  country: 'Country',
+  adventure: 'Adventure',
 };
 
 export const listKindFor: Record<Category, ListKind> = {
@@ -28,6 +30,8 @@ export const listKindFor: Record<Category, ListKind> = {
   place: 'visit',
   experience: 'visit',
   food: 'visit',
+  country: 'visit',
+  adventure: 'visit',
 };
 
 export const listKinds: { kind: ListKind; label: string }[] = [
@@ -45,6 +49,8 @@ export const saveLabel: Record<Category, string> = {
   place: 'Add to Visit List',
   experience: 'Add to Visit List',
   food: 'Add to Visit List',
+  country: 'Add to Visit List',
+  adventure: 'Add to Bucket List',
 };
 
 export const verbFor: Record<Category, string> = {
@@ -55,6 +61,8 @@ export const verbFor: Record<Category, string> = {
   place: 'just visited',
   experience: 'just did',
   food: 'just ate at',
+  country: 'just visited',
+  adventure: 'just did',
 };
 
 /** Categories that get a Top 10 shelf, in display order. */
@@ -63,8 +71,10 @@ export const topCategories: { category: Category; label: string }[] = [
   { category: 'tv', label: 'TV' },
   { category: 'book', label: 'Books' },
   { category: 'place', label: 'Places' },
+  { category: 'country', label: 'Countries' },
   { category: 'food', label: 'Food' },
   { category: 'experience', label: 'Activities' },
+  { category: 'adventure', label: 'Adventure' },
   { category: 'game', label: 'Games' },
 ];
 

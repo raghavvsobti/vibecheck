@@ -6,13 +6,14 @@
 // With no keys, free sources cover everything: Wikipedia (movies, places, games), TVmaze (TV), Open Library (books).
 // A key upgrades that category: TMDB adds trailers and where to watch, Google Places adds live place photos.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { goodEnough, matchScore, spellSuggest } from '../_shared/smartSearch.ts';
 import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, normGenres, stripHtml, type MediaInfo } from '../_shared/freeMedia.ts';
 
 // deno-lint-ignore no-explicit-any
 type Admin = ReturnType<typeof createClient<any>>;
-type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food';
+type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food' | 'country' | 'adventure';
 type Near = { lat: number; lon: number };
-const CATS: Category[] = ['movie', 'tv', 'book', 'game', 'place', 'experience', 'food'];
+const CATS: Category[] = ['movie', 'tv', 'book', 'game', 'place', 'experience', 'food', 'country', 'adventure'];
 
 /** A lat/lon from the request, or undefined when it is missing or out of range. */
 function nearOf(v: any): Near | undefined {
@@ -127,13 +128,40 @@ async function searchGames(q: string): Promise<Row[]> {
 
 // Handlers ------------------------------------------------------------------
 
+/**
+ * Search that forgives typos: rank by closeness to what was typed, retry with Wikipedia's spelling suggestion when
+ * nothing is close, and add titles other people already saved whose names are similar (trigram match in the database).
+ */
 async function search(admin: Admin, q: string, categories: Category[] | undefined, country: string, near?: Near) {
+  // The spelling check runs alongside the first search, so it adds little wait.
+  const [first, fix] = await Promise.all([collect(q, categories, country, near), spellSuggest(q)]);
+  let rows = first;
+  // Search again with the fixed spelling unless the first results already hold a close match for it.
+  if (fix && !goodEnough(first, fix, (r) => r.title)) {
+    const more = await collect(fix, categories, country, near);
+    const seen = new Set(more.map((r) => `${r.source}:${r.external_id}`));
+    rows = [...more, ...first.filter((r) => !seen.has(`${r.source}:${r.external_id}`))];
+  }
+  const items = await persist(admin, rows);
+  const { data: cached } = await admin.rpc('search_items', { q: fix ?? q, cats: categories?.length ? categories : null, lim: 12 });
+  const have = new Set(items.map((i: any) => i.id));
+  const all = [...items, ...((cached ?? []) as any[]).filter((i) => !have.has(i.id))];
+  const exact = all.some((it: any) => matchScore(it.title, q) >= 0.95);
+  return all
+    .map((it: any, i) => ({ it, i, s: Math.max(matchScore(it.title, q), fix ? matchScore(it.title, fix) + (exact ? -0.1 : 0.05) : 0) }))
+    .filter((x) => x.s >= 0.3 || x.i < 8)
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .slice(0, 30)
+    .map((x) => x.it);
+}
+
+async function collect(q: string, categories: Category[] | undefined, country: string, near?: Near): Promise<Row[]> {
   const paidPlaces = !!env('GOOGLE_PLACES_KEY');
   // "All" skips Google Places, which bills each call. Free Wikipedia places are fine in "All".
-  const want: Category[] = categories?.length ? categories : ['movie', 'tv', 'book', 'game', ...(paidPlaces ? [] : (['place'] as Category[]))];
+  const want: Category[] = categories?.length ? categories : ['movie', 'tv', 'book', 'game', 'country', 'adventure', ...(paidPlaces ? [] : (['place'] as Category[]))];
   const wantsPlace = want.includes('place');
   // Restaurants and activities come from OpenStreetMap, which is free.
-  const free: Category[] = want.filter((c) => c === 'food' || c === 'experience');
+  const free: Category[] = want.filter((c) => c === 'food' || c === 'experience' || c === 'country' || c === 'adventure');
   const jobs: Promise<Row[]>[] = [];
   if (env('TMDB_READ_TOKEN') && (want.includes('movie') || want.includes('tv'))) jobs.push(searchTmdb(q, want));
   else free.push(...want.filter((c) => c === 'movie' || c === 'tv'));
@@ -166,7 +194,7 @@ async function search(admin: Admin, q: string, categories: Category[] | undefine
       }
     }
   }
-  return persist(admin, rows);
+  return rows;
 }
 
 /** Saves new items (never overwrites existing ones) and returns their rows in the given order. */

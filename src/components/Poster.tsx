@@ -24,6 +24,8 @@ const ICON: Record<Item['category'], keyof typeof Ionicons.glyphMap> = {
   place: 'location-outline',
   experience: 'sparkles-outline',
   food: 'restaurant-outline',
+  country: 'flag-outline',
+  adventure: 'rocket-outline',
 };
 
 /** Real artwork when the item has it, a coloured block with an icon and the title otherwise. */
