@@ -91,6 +91,7 @@ export default function ItemDetail() {
               <IconAction icon={on ? 'checkmark' : 'add'} label="My List" active={on} onPress={() => toggle.mutate({ item, saved: on })} />
               <IconAction icon={data.myVerdict ? 'star' : 'star-outline'} label={data.myVerdict ? verdictLabel[data.myVerdict] : 'Rate'} active={!!data.myVerdict} onPress={checkIn} />
               <IconAction icon="paper-plane-outline" label="Send" onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })} />
+              {item.category === 'movie' || item.category === 'tv' ? <IconAction icon="people-outline" label="Party" onPress={() => router.push({ pathname: '/party/new', params: { itemId: item.id } })} /> : null}
               {isPlace && trailer ? <IconAction icon="map-outline" label="Map" onPress={() => Linking.openURL(mapUrl)} /> : null}
             </View>
           </Animated.View>

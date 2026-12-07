@@ -50,7 +50,12 @@ export default function Feed() {
       title="Feed"
       onRefresh={refetch}
       refreshing={isRefetching}
-      headerRight={<HeaderButton icon={compact ? 'albums-outline' : 'list-outline'} label={compact ? 'Show big cards' : 'Show compact list'} onPress={() => setLayout(compact ? 'expanded' : 'compact')} />}
+      headerRight={
+        <>
+          <HeaderButton icon="paper-plane-outline" label="Send a pick to friends" onPress={() => router.push('/send')} />
+          <HeaderButton icon={compact ? 'albums-outline' : 'list-outline'} label={compact ? 'Show big cards' : 'Show compact list'} onPress={() => setLayout(compact ? 'expanded' : 'compact')} />
+        </>
+      }
     >
       <View>
         <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

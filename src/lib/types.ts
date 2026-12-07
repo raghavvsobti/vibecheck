@@ -204,3 +204,18 @@ export type WatchEventInput = { title: string; finishedAt: Date; provider: strin
 
 /** Leave bio undefined to keep the saved one. */
 export type ProfileInput = { handle: string; displayName: string; city?: string; isPublic: boolean; bio?: string };
+
+export type PartyStatus = 'invited' | 'going' | 'declined';
+export type Party = {
+  id: string;
+  host: Profile;
+  item?: Item;
+  title: string;
+  place?: string;
+  startsAt: string;
+  note?: string;
+  guests: { profile: Profile; status: PartyStatus }[];
+  /** Your part: host, or your answer as a guest. */
+  me: 'host' | PartyStatus;
+};
+export type PartyInput = { item?: Item; title: string; place?: string; startsAt: string; note?: string; guestIds: string[] };

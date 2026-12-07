@@ -10,6 +10,7 @@ import {
   type Category,
   type CheckIn,
   type CheckInInput,
+  type Party,
   type Item,
   type ListKind,
   type Person,
@@ -208,7 +209,7 @@ export const supabaseRepo: Repo = {
       const type = file.mimeType && file.mimeType.startsWith('image/') ? file.mimeType : 'image/jpeg';
       // A new name each time, so phones never show a cached old photo.
       const path = `${me}/avatar-${Date.now()}.${type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg'}`;
-      const up = await sb().storage.from('avatars').upload(path, bytes, { contentType: type, upsert: true });
+      const up = await sb().storage.from('avatars').upload(path, bytes, { contentType: type });
       if (up.error) throw new Error(`Upload failed: ${up.error.message}`);
       url = sb().storage.from('avatars').getPublicUrl(path).data.publicUrl;
     }
@@ -356,6 +357,48 @@ export const supabaseRepo: Repo = {
     const out = await attachWith(rows.map(toCheckIn), rows);
     await fillGenres(out.map((c) => c.item), true);
     return out;
+  },
+  async parties() {
+    const me = await uid();
+    const since = new Date(Date.now() - 6 * 3600000).toISOString();
+    // Row security returns only parties you host or were invited to.
+    const rows = check(await sb().from('parties').select('*, item:items(*), guests:party_guests(user_id,status)').gte('starts_at', since).order('starts_at').limit(50)) as any[];
+    const people = await profilesByIds([...new Set(rows.flatMap((r) => [r.host, ...(r.guests ?? []).map((g: any) => g.user_id)]))]);
+    return rows
+      .filter((r) => people.get(r.host))
+      .map((r) => {
+        const mine = (r.guests ?? []).find((g: any) => g.user_id === me);
+        return {
+          id: r.id,
+          host: people.get(r.host)!,
+          item: r.item ? toItem(r.item) : undefined,
+          title: r.title,
+          place: r.place ?? undefined,
+          startsAt: r.starts_at,
+          note: r.note ?? undefined,
+          guests: (r.guests ?? []).filter((g: any) => people.get(g.user_id)).map((g: any) => ({ profile: people.get(g.user_id)!, status: g.status })),
+          me: r.host === me ? 'host' : (mine?.status ?? 'invited'),
+        } as Party;
+      });
+  },
+  async createParty(input) {
+    const me = await uid();
+    const row = check(
+      await sb()
+        .from('parties')
+        .insert({ host: me, item_id: input.item?.id ?? null, title: input.title, place: input.place?.trim() || null, starts_at: input.startsAt, note: input.note?.trim() || null })
+        .select('id')
+        .single(),
+    ) as any;
+    if (input.guestIds.length) check(await sb().from('party_guests').insert(input.guestIds.map((id) => ({ party_id: row.id, user_id: id }))));
+  },
+  async answerParty(id, status) {
+    const me = await uid();
+    check(await sb().from('party_guests').update({ status, responded_at: new Date().toISOString() }).eq('party_id', id).eq('user_id', me));
+  },
+  async cancelParty(id) {
+    const me = await uid();
+    check(await sb().from('parties').delete().eq('id', id).eq('host', me));
   },
   async getCheckIn(id) {
     const me = await uid();

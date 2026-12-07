@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { repo } from '@/lib/repo';
-import type { Category, CheckInInput, Item, ListKind, WatchEventInput } from '@/lib/types';
+import type { Category, CheckInInput, Item, ListKind, PartyInput, WatchEventInput } from '@/lib/types';
 
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -21,7 +21,7 @@ export const useWatchPrompts = () => useQuery({ queryKey: ['prompts'], queryFn: 
 export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => repo.friends() });
 export const useLists = (kind: ListKind) => useQuery({ queryKey: ['lists', kind], queryFn: () => repo.lists(kind) });
 export const useSavedIds = () => useQuery({ queryKey: ['saved'], queryFn: () => repo.savedIds() });
-export const useItemDetails = (id: string) => useQuery({ queryKey: ['item', id], queryFn: () => repo.itemDetails(id) });
+export const useItemDetails = (id: string) => useQuery({ queryKey: ['item', id], queryFn: () => repo.itemDetails(id), enabled: !!id });
 export const useProfileView = (id: string) => useQuery({ queryKey: ['profile', id], queryFn: () => repo.profileView(id) });
 export const useHistory = (id: string, c: Category, enabled = true) =>
   useQuery({ queryKey: ['history', id, c], queryFn: () => repo.history(id, c), enabled });
@@ -80,6 +80,18 @@ export function useUpdateCheckIn() {
 export function useDeleteCheckIn() {
   const inv = useInvalidate();
   return useMutation({ mutationFn: (id: string) => repo.deleteCheckIn(id), onSuccess: () => inv('feed', 'activity', 'item', 'profile', 'history', 'picks') });
+}
+
+export const useParties = () => useQuery({ queryKey: ['parties'], queryFn: () => repo.parties() });
+
+export function usePartyActions() {
+  const inv = useInvalidate();
+  const done = { onSuccess: () => inv('parties') };
+  return {
+    create: useMutation({ mutationFn: (i: PartyInput) => repo.createParty(i), ...done }),
+    answer: useMutation({ mutationFn: (a: { id: string; status: 'going' | 'declined' }) => repo.answerParty(a.id, a.status), ...done }),
+    cancel: useMutation({ mutationFn: (id: string) => repo.cancelParty(id), ...done }),
+  };
 }
 
 export function useDismissPrompt() {

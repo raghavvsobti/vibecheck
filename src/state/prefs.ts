@@ -18,3 +18,21 @@ export function useFeedLayout(): [FeedLayout, (l: FeedLayout) => void] {
   };
   return [data ?? 'expanded', set];
 }
+
+export type ChartMode = 'bar' | 'pie';
+const CHART_KEY = 'nextflix-chart-mode';
+
+/** Bar or pie for profile stats. Saved on the phone. */
+export function useChartMode(): [ChartMode, (m: ChartMode) => void] {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['pref', CHART_KEY],
+    queryFn: async () => ((await AsyncStorage.getItem(CHART_KEY)) === 'pie' ? 'pie' : 'bar') as ChartMode,
+    staleTime: Infinity,
+  });
+  const set = (m: ChartMode) => {
+    qc.setQueryData(['pref', CHART_KEY], m);
+    AsyncStorage.setItem(CHART_KEY, m).catch(() => {});
+  };
+  return [data ?? 'bar', set];
+}

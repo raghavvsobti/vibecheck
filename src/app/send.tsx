@@ -9,7 +9,8 @@ import { Poster } from '@/components/Poster';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';
 import { useFriends, useItemDetails, useRecommend } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
-import { categoryLabel, type Profile } from '@/lib/types';
+import { categoryLabel, type Item, type Profile } from '@/lib/types';
+import { TitlePicker } from '@/components/TitlePicker';
 import { useTheme } from '@/theme';
 import { DUR, ease, fade } from '@/theme/motion';
 
@@ -17,7 +18,10 @@ import { DUR, ease, fade } from '@/theme/motion';
 export default function Send() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { itemId } = useLocalSearchParams<{ itemId: string }>();
+  const params = useLocalSearchParams<{ itemId?: string }>();
+  // Opened without a title: pick one first, from what you watched and read.
+  const [chosen, setChosen] = useState<Item | null>(null);
+  const itemId = params.itemId ?? chosen?.id ?? '';
   const details = useItemDetails(itemId);
   const friends = useFriends();
   const send = useRecommend();
@@ -26,7 +30,7 @@ export default function Send() {
   const [note, setNote] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const item = details.data?.item;
+  const item = details.data?.item ?? chosen ?? undefined;
 
   const shown = useMemo(() => {
     const all = friends.data ?? [];
@@ -67,6 +71,22 @@ export default function Send() {
     );
   }
 
+  if (!params.itemId && !chosen) {
+    return (
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 30, gap: 14 }}>
+        <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ minHeight: 44, minWidth: 60, justifyContent: 'center' }}>
+            <Text style={{ fontSize: 17, color: colors.link }}>Cancel</Text>
+          </Pressable>
+          <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>What to send?</Text>
+          <View style={{ minWidth: 60 }} />
+        </View>
+        <TitlePicker onPick={setChosen} />
+      </ScrollView>
+    );
+  }
+
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 14 }}>
@@ -85,6 +105,11 @@ export default function Send() {
               <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{item.title}</Text>
               <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{[categoryLabel[item.category], item.subtitle].filter(Boolean).join(' · ')}</Text>
             </View>
+            {chosen ? (
+              <PressScale onPress={() => setChosen(null)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 }}>
+                <Text style={{ fontSize: 15, color: colors.link }}>Change</Text>
+              </PressScale>
+            ) : null}
           </View>
         ) : (
           <ActivityIndicator color={colors.muted} />

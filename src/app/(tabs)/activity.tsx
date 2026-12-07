@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { BirthdaysSection } from '@/components/Birthdays';
+import { PartiesSection } from '@/components/Parties';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
@@ -37,6 +38,7 @@ export default function Activity() {
       refreshing={prompts.isRefetching || events.isRefetching}
     >
       <BirthdaysSection />
+      <PartiesSection />
       {loading ? <RowsSkeleton count={4} round /> : null}
       {first ? (
         <View>
@@ -168,21 +170,18 @@ function EventRow({ event }: { event: ActivityEvent }) {
     }
   }
 
-  const body = (
+  const profileHref = `/friend/${who.id}`;
+  // The photo always opens their profile. The text opens the title, or the profile for friend requests.
+  return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingHorizontal: 16 }}>
-      <Avatar initials={initials(who.displayName)} color={avatarColor(who.id)} uri={who.avatarUrl} size={40} />
-      <View style={{ flex: 1 }}>
+      <PressScale haptic={false} onPress={() => router.push(profileHref as never)} accessibilityRole="button" accessibilityLabel={`${who.displayName}, open profile`}>
+        <Avatar initials={initials(who.displayName)} color={avatarColor(who.id)} uri={who.avatarUrl} size={40} />
+      </PressScale>
+      <PressScale haptic={false} style={{ flex: 1 }} onPress={() => router.push((href ?? profileHref) as never)} accessibilityRole="button">
         <Text style={{ fontSize: 15, lineHeight: 20, color: colors.text }}>{title}</Text>
         <Text numberOfLines={2} style={{ fontSize: 13, color: subColor ?? colors.muted, fontWeight: subColor ? '600' : '400' }}>{sub}</Text>
-      </View>
+      </PressScale>
       {action}
     </View>
-  );
-  return href && !action ? (
-    <Link href={href as never} asChild>
-      <PressScale haptic={false}>{body}</PressScale>
-    </Link>
-  ) : (
-    body
   );
 }

@@ -63,6 +63,11 @@ export default function Search() {
           returnKeyType="search"
         />
         {loading ? <ActivityIndicator size="small" color={colors.muted} /> : null}
+        {q ? (
+          <PressScale onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel="Clear search" style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginRight: -6 }}>
+            <Ionicons name="close-circle" size={20} color={colors.muted} />
+          </PressScale>
+        ) : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 12, paddingHorizontal: 14, minHeight: 52 }}>
         <Ionicons name="people" size={20} color={picks ? colors.accent : colors.muted} />

@@ -11,6 +11,7 @@ import {
   type CheckIn,
   type BookFormat,
   type Birthday,
+  type PartyStatus,
   type Item,
   type ItemInfo,
   type ListKind,
@@ -42,6 +43,7 @@ type State = {
   topTen: Record<string, Partial<Record<Category, string[]>>>;
   prompts: { id: string; itemId: string; provider: string; finishedAt: string; dismissed?: boolean }[];
   birthday?: Birthday | null;
+  parties?: { id: string; hostId: string; itemId?: string; title: string; place?: string; startsAt: string; note?: string; guests: { id: string; status: PartyStatus }[] }[];
   recs: { id: string; fromId: string; toId: string; itemId: string; message?: string; createdAt: string }[];
 };
 
@@ -356,6 +358,48 @@ export const demoRepo: Repo = {
     });
     for (const to of input.recommendTo) s.recs.push({ id: `r-${Date.now()}-${to}`, fromId: ME, toId: to, itemId: input.item.id, message: input.note, createdAt });
     if (input.promptId) s.prompts = s.prompts.filter((p) => p.id !== input.promptId);
+    await save();
+  },
+  async parties() {
+    const s = await S();
+    // Demo: one invite from a friend so the flow is visible.
+    if (!s.parties) {
+      const host = s.friendIds[0];
+      const at = new Date(Date.now() + 2 * 86400000);
+      at.setHours(20, 0, 0, 0);
+      s.parties = host ? [{ id: 'p-demo', hostId: host, itemId: s.checkIns[0]?.itemId, title: 'Movie night', place: 'PVR Phoenix, Lower Parel', startsAt: at.toISOString(), note: 'Popcorn on me', guests: [{ id: ME, status: 'invited' }] }] : [];
+      await save();
+    }
+    const since = Date.now() - 6 * 3600000;
+    const list = s.parties.filter((p) => new Date(p.startsAt).getTime() >= since).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    await hydrate(s, list.flatMap((p) => (p.itemId ? [p.itemId] : [])));
+    return list.map((p) => ({
+      id: p.id,
+      host: p.hostId === ME ? s.me! : profileOf(s, p.hostId),
+      item: p.itemId ? itemOf(s, p.itemId) : undefined,
+      title: p.title,
+      place: p.place,
+      startsAt: p.startsAt,
+      note: p.note,
+      guests: p.guests.map((g) => ({ profile: g.id === ME ? s.me! : profileOf(s, g.id), status: g.status })),
+      me: p.hostId === ME ? ('host' as const) : (p.guests.find((g) => g.id === ME)?.status ?? 'invited'),
+    }));
+  },
+  async createParty(input) {
+    const s = await S();
+    if (input.item) keep(s, input.item);
+    s.parties = [...(s.parties ?? []), { id: `p-${Date.now()}`, hostId: ME, itemId: input.item?.id, title: input.title, place: input.place, startsAt: input.startsAt, note: input.note, guests: input.guestIds.map((id) => ({ id, status: 'invited' as const })) }];
+    await save();
+  },
+  async answerParty(id, status) {
+    const s = await S();
+    const g = s.parties?.find((p) => p.id === id)?.guests.find((x) => x.id === ME);
+    if (g) g.status = status;
+    await save();
+  },
+  async cancelParty(id) {
+    const s = await S();
+    s.parties = (s.parties ?? []).filter((p) => !(p.id === id && p.hostId === ME));
     await save();
   },
   async getCheckIn(id) {

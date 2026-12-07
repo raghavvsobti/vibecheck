@@ -10,6 +10,8 @@ import type {
   Person,
   Profile,
   ProfileInput,
+  Party,
+  PartyInput,
   Birthday,
   FriendBirthday,
   ProfileView,
@@ -54,6 +56,11 @@ export interface Repo {
   getCheckIn(id: string): Promise<CheckIn | null>;
   updateCheckIn(id: string, input: CheckInInput): Promise<void>;
   deleteCheckIn(id: string): Promise<void>;
+  /** Parties you host or were invited to, from a few hours ago onward, soonest first. */
+  parties(): Promise<Party[]>;
+  createParty(input: PartyInput): Promise<void>;
+  answerParty(id: string, status: 'going' | 'declined'): Promise<void>;
+  cancelParty(id: string): Promise<void>;
   postCheckIn(input: CheckInInput): Promise<void>;
   /** Opens your own uploaded book file in the share sheet (open it in a reader, save it, send it). */
   shareMyFile(filePath: string, name: string): Promise<void>;
