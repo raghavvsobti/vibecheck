@@ -354,6 +354,9 @@ alter table public.checkins add column if not exists done_on date;
 alter table public.checkins add column if not exists with_ids uuid[] not null default '{}';
 alter table public.checkins add column if not exists with_text text;
 
+drop policy if exists "avatars readable" on storage.objects;
+create policy "avatars readable" on storage.objects for select to anon, authenticated using (bucket_id = 'avatars');
+
 -- Data API access. Supabase projects created after 30 May 2026 no longer grant new tables to the API roles
 -- automatically, so the app gets "permission denied" without these. Row level security above still decides
 -- which rows each person can see or change.
