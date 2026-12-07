@@ -514,7 +514,9 @@ export async function freeTrending(category: MediaCategory, opts: FreeOptions = 
 
 const OSM_HEADERS = { 'User-Agent': APP_USER_AGENT };
 const PHOTON = 'https://photon.komoot.io/api/';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+// The main Overpass server is often busy, so try a few public mirrors in turn.
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const NOMINATIM = 'https://nominatim.openstreetmap.org/lookup';
 
 /** OSM tag → what people call it. Food is the "food" category, the rest are activities. */
 const FOOD_KINDS: Record<string, string> = {
@@ -588,8 +590,10 @@ function kindOf(tags: Record<string, string>, c: MediaCategory): string | undefi
 /** Photon by name, limited to the kinds of this category, nearest first when we know where you are. */
 async function photonSearch(q: string, c: MediaCategory, near?: Near): Promise<MediaRow[]> {
   const tags = Object.keys(kindsFor(c)).map((k) => `&osm_tag=${enc(k.replace('=', ':'))}`).join('');
-  const bias = near ? `&lat=${near.lat}&lon=${near.lon}&location_bias_scale=0.3` : '';
-  const j = await get(`${PHOTON}?q=${enc(q)}&limit=15&lang=en${tags}${bias}`, OSM_HEADERS);
+  const base = `${PHOTON}?q=${enc(q)}&limit=15&lang=en${tags}`;
+  // Look within about 60 km of you first. A name from elsewhere ("Escape the Room Dubai") still works worldwide.
+  let j = near ? await get(`${base}&lat=${near.lat}&lon=${near.lon}&bbox=${near.lon - 0.6},${near.lat - 0.6},${near.lon + 0.6},${near.lat + 0.6}`, OSM_HEADERS).catch(() => null) : null;
+  if (!j?.features?.length) j = await get(`${base}${near ? `&lat=${near.lat}&lon=${near.lon}` : ''}`, OSM_HEADERS);
   return (j?.features ?? [])
     .map((f: any) => {
       const p = f.properties ?? {};
@@ -603,16 +607,22 @@ async function photonSearch(q: string, c: MediaCategory, near?: Near): Promise<M
     .filter(Boolean) as MediaRow[];
 }
 
-async function overpass(query: string): Promise<any[]> {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 20000);
-  try {
-    const r = await fetch(OVERPASS, { method: 'POST', headers: { ...OSM_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `data=${enc(query)}`, signal: ctl.signal });
-    if (!r.ok) throw new Error(`overpass ${r.status}`);
-    return (await r.json())?.elements ?? [];
-  } finally {
-    clearTimeout(timer);
+async function overpass(query: string, timeoutMs = 9000): Promise<any[]> {
+  let last: unknown;
+  for (const url of OVERPASS) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { ...OSM_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `data=${enc(query)}`, signal: ctl.signal });
+      if (!r.ok) throw new Error(`overpass ${r.status}`);
+      return (await r.json())?.elements ?? [];
+    } catch (e) {
+      last = e;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw last instanceof Error ? last : new Error('overpass unavailable');
 }
 
 const osmRow = (e: any, c: MediaCategory): MediaRow | null => {
@@ -673,8 +683,30 @@ async function osmNearby(c: MediaCategory, near?: Near): Promise<MediaRow[]> {
 }
 
 async function osmDetails(id: string, c?: MediaCategory): Promise<MediaInfo> {
-  const type = { N: 'node', W: 'way', R: 'relation' }[id.charAt(0)] ?? 'node';
-  const [e] = await overpass(`[out:json][timeout:15];${type}(${id.slice(1)});out tags center;`);
+  // Nominatim looks up one place by id with all its tags. Overpass is the backup.
+  let e: any = null;
+  const n = await get(`${NOMINATIM}?osm_ids=${enc(id)}&format=json&extratags=1&addressdetails=1&namedetails=1`, OSM_HEADERS, 8000).catch(() => null);
+  if (Array.isArray(n) && n[0]) {
+    const r = n[0];
+    const a = r.address ?? {};
+    e = {
+      lat: Number(r.lat),
+      lon: Number(r.lon),
+      tags: {
+        ...(r.extratags ?? {}),
+        name: r.namedetails?.['name:en'] || r.name,
+        [r.class]: r.type,
+        'addr:housenumber': a.house_number,
+        'addr:street': a.road,
+        'addr:suburb': a.suburb || a.neighbourhood,
+        'addr:city': a.city || a.town || a.village || a.state_district,
+        'addr:postcode': a.postcode,
+      },
+    };
+  } else {
+    const type = { N: 'node', W: 'way', R: 'relation' }[id.charAt(0)] ?? 'node';
+    [e] = await overpass(`[out:json][timeout:15];${type}(${id.slice(1)});out tags center;`).catch(() => [null]);
+  }
   const info = emptyInfo();
   if (!e) return info;
   const t: Record<string, string> = e.tags ?? {};
