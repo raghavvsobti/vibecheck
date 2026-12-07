@@ -1,13 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import * as Sharing from 'expo-sharing';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Linking, Platform, Share, Text, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 import { ActionSheet } from './ActionSheet';
 import { Poster } from './Poster';
 import { Avatar, PressScale, SectionLabel } from './ui';
 import { useParties, usePartyActions } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
-import type { Party } from '@/lib/types';
+import { partyKindLabel, partyKinds, type Party } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 const first = (name: string) => name.split(' ')[0];
@@ -31,7 +33,7 @@ export function PartiesSection() {
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <SectionLabel>Watch parties</SectionLabel>
+        <SectionLabel>Plans</SectionLabel>
         <PressScale onPress={() => router.push('/party/new')} accessibilityRole="button" style={{ minHeight: 32, paddingHorizontal: 12, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.fill, marginBottom: 6 }}>
           <Ionicons name="add" size={16} color={colors.text} />
           <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>Plan one</Text>
@@ -40,7 +42,7 @@ export function PartiesSection() {
       {list.length === 0 ? (
         <PressScale onPress={() => router.push('/party/new')} accessibilityRole="button" style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Ionicons name="people-outline" size={24} color={colors.muted} />
-          <Text style={{ flex: 1, fontSize: 15, color: colors.text2 }}>Pick a title, a time and a place. Friends say going or not.</Text>
+          <Text style={{ flex: 1, fontSize: 15, color: colors.text2 }}>Watch party, dinner, outing or activity. Pick a time and place, and friends say going or not.</Text>
         </PressScale>
       ) : (
         <View style={{ gap: 10 }}>
@@ -55,13 +57,35 @@ function PartyCard({ party: p }: { party: Party }) {
   const { colors } = useTheme();
   const { answer, cancel } = usePartyActions();
   const [menu, setMenu] = useState(false);
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
+  const kind = partyKinds.find((k) => k.kind === p.kind) ?? partyKinds[0];
+
+  const text = [
+    `${kind.label}: ${p.title}`,
+    `When: ${partyWhen(p.startsAt)}`,
+    p.place ? `Where: ${p.place}` : '',
+    p.note ? `Note: ${p.note}` : '',
+    `Hosted by ${p.host.displayName}. Say going or not in Nextflix, under Activity.`,
+  ].filter(Boolean).join('\n');
+
+  // A picture of this card, ready for WhatsApp or any chat.
+  const shareCard = async () => {
+    try {
+      if (Platform.OS === 'web' || !(await Sharing.isAvailableAsync())) throw new Error('no image share');
+      const uri = await captureRef(cardRef, { format: 'png', quality: 0.95, result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: p.title, UTI: 'public.png' });
+    } catch {
+      await Share.share({ message: text }).catch(() => {});
+    }
+  };
+  const shareText = () => Share.share({ message: text }).catch(() => {});
   const going = p.guests.filter((g) => g.status === 'going');
   const waiting = p.guests.filter((g) => g.status === 'invited');
   const who = p.me === 'host' ? 'You' : first(p.host.displayName);
   const counts = [`${going.length + 1} going`, waiting.length ? `${waiting.length} not answered` : '', p.guests.some((g) => g.status === 'declined') ? `${p.guests.filter((g) => g.status === 'declined').length} can't` : ''].filter(Boolean).join(' · ');
 
   return (
-    <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 12, borderWidth: p.me === 'invited' ? 1 : 0, borderColor: colors.accent }}>
+    <View ref={cardRef} collapsable={false} style={{ backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 12, borderWidth: p.me === 'invited' ? 1 : 0, borderColor: colors.accent }}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {p.item ? (
           <PressScale haptic={false} onPress={() => router.push(`/item/${p.item!.id}`)} accessibilityLabel={`Open ${p.item.title}`}>
@@ -69,11 +93,14 @@ function PartyCard({ party: p }: { party: Party }) {
           </PressScale>
         ) : (
           <View style={{ width: 56, height: 80, borderRadius: 8, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="film-outline" size={24} color={colors.muted} />
+            <Ionicons name={kind.icon as keyof typeof Ionicons.glyphMap} size={24} color={colors.muted} />
           </View>
         )}
         <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: p.me === 'invited' ? colors.link : colors.muted }}>{p.me === 'invited' ? `${who} invited you` : p.me === 'host' ? 'You are hosting' : `Hosted by ${who}`}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Ionicons name={kind.icon as keyof typeof Ionicons.glyphMap} size={13} color={p.me === 'invited' ? colors.link : colors.muted} />
+            <Text style={{ fontSize: 13, fontWeight: '700', color: p.me === 'invited' ? colors.link : colors.muted }}>{`${partyKindLabel(p.kind)} · ${p.me === 'invited' ? `${who} invited you` : p.me === 'host' ? 'You are hosting' : `Hosted by ${who}`}`}</Text>
+          </View>
           <Text numberOfLines={2} style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{p.title}</Text>
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text2 }}>{partyWhen(p.startsAt)}</Text>
           {p.place ? (
@@ -89,11 +116,9 @@ function PartyCard({ party: p }: { party: Party }) {
             </PressScale>
           ) : null}
         </View>
-        {p.me === 'host' ? (
-          <PressScale onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Party options" style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.muted} />
-          </PressScale>
-        ) : null}
+        <PressScale onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Plan options and share" style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="ellipsis-horizontal" size={20} color={colors.muted} />
+        </PressScale>
       </View>
 
       {p.note ? <Text style={{ fontSize: 14, color: colors.text2 }}>{`"${p.note}"`}</Text> : null}
@@ -135,13 +160,15 @@ function PartyCard({ party: p }: { party: Party }) {
         visible={menu}
         onClose={() => setMenu(false)}
         options={[
-          {
-            label: 'Cancel party',
-            icon: 'close-circle-outline',
+          { label: 'Share invite card', icon: 'image-outline', onPress: shareCard },
+          { label: 'Share as text', icon: 'logo-whatsapp', onPress: shareText },
+          ...(p.me !== 'host' ? [] : [{
+            label: 'Cancel plan',
+            icon: 'close-circle-outline' as const,
             destructive: true,
-            confirm: { title: 'Cancel this party?', message: 'Everyone invited loses it from their list.', action: 'Cancel party' },
+            confirm: { title: 'Cancel this plan?', message: 'Everyone invited loses it from their list.', action: 'Cancel plan' },
             onPress: () => cancel.mutate(p.id),
-          },
+          }]),
         ]}
       />
     </View>

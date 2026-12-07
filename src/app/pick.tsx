@@ -18,7 +18,7 @@ export default function Pick() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const cats: Category[] = category === 'place' ? ['place', 'experience'] : [category];
+  const cats: Category[] = [category];
   const results = useMediaSearch(q, cats);
   const setTop = useSetTopTen();
 

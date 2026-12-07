@@ -10,7 +10,15 @@ import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, normGen
 
 // deno-lint-ignore no-explicit-any
 type Admin = ReturnType<typeof createClient<any>>;
-type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience';
+type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food';
+type Near = { lat: number; lon: number };
+const CATS: Category[] = ['movie', 'tv', 'book', 'game', 'place', 'experience', 'food'];
+
+/** A lat/lon from the request, or undefined when it is missing or out of range. */
+function nearOf(v: any): Near | undefined {
+  const lat = Number(v?.lat), lon = Number(v?.lon);
+  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : undefined;
+}
 type Row = {
   category: Category;
   source: string;
@@ -119,13 +127,14 @@ async function searchGames(q: string): Promise<Row[]> {
 
 // Handlers ------------------------------------------------------------------
 
-async function search(admin: Admin, q: string, categories: Category[] | undefined, country: string) {
+async function search(admin: Admin, q: string, categories: Category[] | undefined, country: string, near?: Near) {
   const paidPlaces = !!env('GOOGLE_PLACES_KEY');
   // "All" skips Google Places, which bills each call. Free Wikipedia places are fine in "All".
   const want: Category[] = categories?.length ? categories : ['movie', 'tv', 'book', 'game', ...(paidPlaces ? [] : (['place'] as Category[]))];
-  const wantsPlace = want.includes('place') || want.includes('experience');
+  const wantsPlace = want.includes('place');
+  // Restaurants and activities come from OpenStreetMap, which is free.
+  const free: Category[] = want.filter((c) => c === 'food' || c === 'experience');
   const jobs: Promise<Row[]>[] = [];
-  const free: Category[] = [];
   if (env('TMDB_READ_TOKEN') && (want.includes('movie') || want.includes('tv'))) jobs.push(searchTmdb(q, want));
   else free.push(...want.filter((c) => c === 'movie' || c === 'tv'));
   if (want.includes('book')) free.push('book');
@@ -137,7 +146,7 @@ async function search(admin: Admin, q: string, categories: Category[] | undefine
     if (paidPlaces && q.length >= 3) jobs.push(searchPlaces(q));
     else if (!paidPlaces) free.push('place');
   }
-  if (free.length) jobs.push(freeSearch(q, free, { country, booksKey: env('GOOGLE_BOOKS_KEY') || undefined }) as Promise<Row[]>);
+  if (free.length) jobs.push(freeSearch(q, free, { country, near, booksKey: env('GOOGLE_BOOKS_KEY') || undefined }) as Promise<Row[]>);
 
   // One failing provider must not break the rest.
   const settled = await Promise.allSettled(jobs);
@@ -206,9 +215,9 @@ async function trendingTmdb(kind: 'movie' | 'tv'): Promise<Row[]> {
 }
 
 /** Trending items for the given categories: TMDB for movies and TV when its key is set, free sources otherwise. */
-async function trending(admin: Admin, categories: Category[], country: string) {
+async function trending(admin: Admin, categories: Category[], country: string, near?: Near) {
   const jobs = categories.map((c) =>
-    (c === 'movie' || c === 'tv') && env('TMDB_READ_TOKEN') ? trendingTmdb(c) : (freeTrending(c, { country }) as Promise<Row[]>),
+    (c === 'movie' || c === 'tv') && env('TMDB_READ_TOKEN') ? trendingTmdb(c) : (freeTrending(c, { country, near }) as Promise<Row[]>),
   );
   const settled = await Promise.allSettled(jobs);
   const lists = settled.map((x) => (x.status === 'fulfilled' ? x.value : []));
@@ -388,14 +397,27 @@ Deno.serve(async (req) => {
     }
     if (body.action === 'trending') {
       const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
-      const cats = (Array.isArray(body.categories) ? body.categories : ['movie']).filter((c: string) => ['movie', 'tv', 'book', 'game', 'place', 'experience'].includes(c)).slice(0, 3);
-      return json({ items: await trending(admin, cats, country) });
+      const cats = (Array.isArray(body.categories) ? body.categories : ['movie']).filter((c: Category) => CATS.includes(c)).slice(0, 3);
+      return json({ items: await trending(admin, cats, country, nearOf(body.near)) });
     }
     if (body.action === 'search') {
       const q = String(body.q ?? '').trim().slice(0, 100);
       if (q.length < 2) return json({ items: [] });
       const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
-      return json({ items: await search(admin, q, body.categories, country) });
+      const cats = Array.isArray(body.categories) ? body.categories.filter((c: Category) => CATS.includes(c)) : undefined;
+      return json({ items: await search(admin, q, cats, country, nearOf(body.near)) });
+    }
+    if (body.action === 'custom') {
+      // Something no source has, like "Desert safari with Arabian Adventures". Saved as your own entry.
+      const cat = CATS.includes(body.category) ? (body.category as Category) : 'experience';
+      const title = String(body.title ?? '').trim().slice(0, 120);
+      if (title.length < 2) return json({ error: 'Give it a name' }, 400);
+      const where = String(body.where ?? '').trim().slice(0, 80);
+      const kind = String(body.kind ?? '').trim().slice(0, 24);
+      const [item] = await persist(admin, [
+        { category: cat, source: 'custom', external_id: `${u.user.id}:${crypto.randomUUID()}`, title, subtitle: [kind, where].filter(Boolean).join(' · ') || null, genres: kind ? [kind] : [] } as Row,
+      ]);
+      return json({ item });
     }
     if (body.action === 'details') {
       const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';

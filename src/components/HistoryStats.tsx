@@ -13,7 +13,8 @@ const NOUN: Record<Category, [string, string]> = {
   book: ['book read', 'books read'],
   game: ['game played', 'games played'],
   place: ['place visited', 'places visited'],
-  experience: ['place visited', 'places visited'],
+  experience: ['activity done', 'activities done'],
+  food: ['place eaten at', 'places eaten at'],
 };
 
 function top(values: (string | undefined)[]): [string, number] | undefined {

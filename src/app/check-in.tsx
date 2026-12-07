@@ -6,11 +6,13 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckInDetails, type Details } from '@/components/CheckInDetails';
 import { Poster } from '@/components/Poster';
-import { Avatar, PressScale, SectionLabel, Segmented, Separator, usePop } from '@/components/ui';
+import { Avatar, Chip, PressScale, SectionLabel, Separator, usePop } from '@/components/ui';
 import { useAuth } from '@/state/auth';
-import { useDeleteCheckIn, useFriends, useMediaSearch, usePostCheckIn, useTrending, useUpdateCheckIn } from '@/hooks/data';
+import { useDeleteCheckIn, useFriends, useNear, useMediaSearch, usePostCheckIn, useTrending, useUpdateCheckIn } from '@/hooks/data';
 import { ActionSheet } from '@/components/ActionSheet';
 import { WhenWith, type WhenWithValue } from '@/components/WhenWith';
+import { AddCustom } from '@/components/AddCustom';
+import { NearBar } from '@/components/NearBar';
 import { Bone } from '@/components/Skeleton';
 import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
@@ -22,7 +24,9 @@ const KINDS: { label: string; categories: Category[]; hint: string }[] = [
   { label: 'Watched', categories: ['movie', 'tv'], hint: 'Search a movie or show' },
   { label: 'Read', categories: ['book'], hint: 'Search a book' },
   { label: 'Played', categories: ['game'], hint: 'Search a game' },
-  { label: 'Visited', categories: ['place', 'experience'], hint: 'Search a place' },
+  { label: 'Visited', categories: ['place'], hint: 'Search a place, city or country' },
+  { label: 'Ate', categories: ['food'], hint: 'Restaurant, cafe or dish, like biryani' },
+  { label: 'Did', categories: ['experience'], hint: 'Escape room, water park, safari' },
 ];
 
 export default function CheckInSheet() {
@@ -50,6 +54,8 @@ export default function CheckInSheet() {
     setQ('');
   }, []);
   const searching = q.trim().length >= 2;
+  const local = KINDS[kind].categories.some((c) => c === 'food' || c === 'experience');
+  const near = useNear();
   const friends = useFriends();
   const post = usePostCheckIn();
   const update = useUpdateCheckIn();
@@ -123,7 +129,12 @@ export default function CheckInSheet() {
       </View>
 
       {loadingEdit ? <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} /> : null}
-      {!item && !editing ? <Segmented options={KINDS.map((k) => k.label)} value={kind} onChange={setKind} /> : null}
+      {!item && !editing ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {KINDS.map((k, i) => <Chip key={k.label} label={k.label} active={i === kind} onPress={() => setKind(i)} />)}
+        </ScrollView>
+      ) : null}
+      {!item && !editing && local ? <NearBar /> : null}
 
       {item ? (
         <Animated.View key={item.id} entering={FadeIn.duration(250)}>
@@ -155,9 +166,10 @@ export default function CheckInSheet() {
                 </PressScale>
               ))}
             </View>
-          ) : searching && !results.isFetching ? (
+          ) : searching && !results.isFetching && !local ? (
             <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center' }}>No matches.</Text>
           ) : null}
+          {searching && !results.isFetching && local ? <AddCustom q={q} category={KINDS[kind].categories[0]} near={near?.label} onAdded={setItem} /> : null}
 
           {!searching ? (
             <View style={{ marginHorizontal: -16 }}>
@@ -266,7 +278,37 @@ function VerdictButton({ v, selected, onPress }: { v: Verdict; selected: boolean
 function TrendingGrid({ kind, onPick }: { kind: number; onPick: (it: Item) => void }) {
   const { colors } = useTheme();
   const trending = useTrending(KINDS[kind].categories);
-  const name = ['movies and TV', 'books', 'games', 'places'][kind];
+  const name = ['movies and TV', 'books', 'games', 'places', 'food near you', 'things to do near you'][kind];
+  const local = KINDS[kind].categories.some((c) => c === 'food' || c === 'experience');
+  const near = useNear();
+  if (local) {
+    // OpenStreetMap has no photos, so places near you show as a list.
+    return (
+      <View style={{ gap: 10, paddingHorizontal: 16, minHeight: 520 }}>
+        <SectionLabel>{near ? `Popular ${name}` : 'Set your city above'}</SectionLabel>
+        {trending.isLoading ? (
+          <TilesSkeleton />
+        ) : (trending.data ?? []).length === 0 ? (
+          <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center', paddingVertical: 20 }}>{near ? 'Nothing found nearby. Search above, or add your own.' : 'Pick your city to see places near you.'}</Text>
+        ) : (
+          <View style={{ backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' }}>
+            {(trending.data ?? []).slice(0, 20).map((it, i) => (
+              <PressScale key={it.id} onPress={() => onPick(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingHorizontal: 14, borderTopWidth: i ? 0.5 : 0, borderTopColor: colors.sep }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={it.category === 'food' ? 'restaurant-outline' : 'sparkles-outline'} size={18} color={colors.text2} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{it.title}</Text>
+                  {it.subtitle ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{it.subtitle}</Text> : null}
+                </View>
+              </PressScale>
+            ))}
+          </View>
+        )}
+        <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>Places from OpenStreetMap</Text>
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 10, paddingHorizontal: 16, minHeight: 520 }}>
       <SectionLabel>{`Trending ${name}`}</SectionLabel>

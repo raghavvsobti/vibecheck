@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, type ImageProps } from 'expo-image';
 import { useState } from 'react';
 import { Text, View, type StyleProp, type ImageStyle } from 'react-native';
@@ -15,7 +16,17 @@ export function NetImage({ uri, style, fallback = '#2A2A2A', ...rest }: { uri?: 
   return <Image {...rest} source={imgSource(uri)} style={style} transition={250} onError={() => setFailed(true)} />;
 }
 
-/** Real artwork when the item has it, a coloured block with the title otherwise. */
+const ICON: Record<Item['category'], keyof typeof Ionicons.glyphMap> = {
+  movie: 'film-outline',
+  tv: 'tv-outline',
+  book: 'book-outline',
+  game: 'game-controller-outline',
+  place: 'location-outline',
+  experience: 'sparkles-outline',
+  food: 'restaurant-outline',
+};
+
+/** Real artwork when the item has it, a coloured block with an icon and the title otherwise. */
 export function Poster({ item, width, height, radius = 8, backdrop = false }: { item: Item; width?: number | `${number}%`; height: number | `${number}%`; radius?: number; backdrop?: boolean }) {
   const uri = backdrop ? (item.backdropUrl ?? item.imageUrl) : item.imageUrl;
   const [failed, setFailed] = useState(false);
@@ -32,11 +43,18 @@ export function Poster({ item, width, height, radius = 8, backdrop = false }: { 
           accessibilityLabel={item.title}
           onError={() => setFailed(true)}
         />
-      ) : typeof height === 'string' || height >= 100 ? (
-        <Text numberOfLines={3} style={{ fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.92)', padding: 10 }}>
-          {item.title}
-        </Text>
-      ) : null}
+      ) : (
+        <>
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={ICON[item.category]} size={typeof height === 'number' ? Math.min(42, Math.max(16, height * 0.3)) : 36} color="rgba(255,255,255,0.75)" />
+          </View>
+          {typeof height === 'string' || height >= 100 ? (
+            <Text numberOfLines={3} style={{ fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.92)', padding: 10 }}>
+              {item.title}
+            </Text>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { AddCustom } from '@/components/AddCustom';
 import { FriendsPicks } from '@/components/FriendsPicks';
+import { NearBar } from '@/components/NearBar';
 import { FriendVerdicts, picksByItem } from '@/components/FriendVerdicts';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { Avatar, Chip, EmptyState, PressScale, SectionLabel } from '@/components/ui';
-import { useFriendActions, useFriends, useFriendsPicks, useMediaSearch, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
+import { useFriendActions, useFriends, useFriendsPicks, useMediaSearch, useNear, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Category, type Person } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -18,7 +20,9 @@ const SCOPES: [string, Category[] | 'people' | null][] = [
   ['People', 'people'],
   ['Movies & TV', ['movie', 'tv']],
   ['Books', ['book']],
-  ['Places', ['place', 'experience']],
+  ['Places', ['place']],
+  ['Food', ['food']],
+  ['Activities', ['experience']],
   ['Games', ['game']],
 ];
 
@@ -32,6 +36,7 @@ export default function Search() {
   const wantsPeople = s === null || s === 'people';
   const wantsMedia = s !== 'people';
   const mediaScope = Array.isArray(s) ? s : undefined;
+  const near = useNear();
 
   const people = usePeopleSearch(wantsPeople && !picks ? q : '');
   const media = useMediaSearch(wantsMedia && !picks ? q : '', mediaScope);
@@ -91,6 +96,8 @@ export default function Search() {
           {scopes.map(([label], i) => <Chip key={label} label={label} active={i === scope} onPress={() => setScope(i)} />)}
         </ScrollView>
       </View>
+
+      {!picks && Array.isArray(s) && s.some((c) => c === 'food' || c === 'experience') ? <NearBar /> : null}
 
       {picks ? <FriendsPicks key={scope} q={q} scope={mediaScope} /> : null}
 
@@ -165,6 +172,9 @@ export default function Search() {
 
       {searching && !loading && peopleRows.length === 0 && mediaRows.length === 0 ? (
         <EmptyState title={`No results for "${q.trim()}"`} body="Check the spelling or try another scope." />
+      ) : null}
+      {searching && !loading && Array.isArray(s) && s.length === 1 && (s[0] === 'food' || s[0] === 'experience') ? (
+        <AddCustom q={q} category={s[0]} near={near?.label} onAdded={(it) => router.push(`/item/${it.id}`)} />
       ) : null}
     </Screen>
   );

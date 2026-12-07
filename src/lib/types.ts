@@ -6,7 +6,8 @@ export type ItemInfo = MediaInfo;
 
 export type { Verdict };
 
-export type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience';
+/** experience = activities: escape rooms, water parks, safaris. food = restaurants and cafes. */
+export type Category = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food';
 export type ListKind = 'watch' | 'read' | 'play' | 'visit';
 
 export const categoryLabel: Record<Category, string> = {
@@ -15,7 +16,8 @@ export const categoryLabel: Record<Category, string> = {
   book: 'Book',
   game: 'Game',
   place: 'Place',
-  experience: 'Experience',
+  experience: 'Activity',
+  food: 'Food',
 };
 
 export const listKindFor: Record<Category, ListKind> = {
@@ -25,6 +27,7 @@ export const listKindFor: Record<Category, ListKind> = {
   game: 'play',
   place: 'visit',
   experience: 'visit',
+  food: 'visit',
 };
 
 export const listKinds: { kind: ListKind; label: string }[] = [
@@ -41,6 +44,7 @@ export const saveLabel: Record<Category, string> = {
   game: 'Add to Play List',
   place: 'Add to Visit List',
   experience: 'Add to Visit List',
+  food: 'Add to Visit List',
 };
 
 export const verbFor: Record<Category, string> = {
@@ -50,6 +54,7 @@ export const verbFor: Record<Category, string> = {
   game: 'just finished playing',
   place: 'just visited',
   experience: 'just did',
+  food: 'just ate at',
 };
 
 /** Categories that get a Top 10 shelf, in display order. */
@@ -58,6 +63,8 @@ export const topCategories: { category: Category; label: string }[] = [
   { category: 'tv', label: 'TV' },
   { category: 'book', label: 'Books' },
   { category: 'place', label: 'Places' },
+  { category: 'food', label: 'Food' },
+  { category: 'experience', label: 'Activities' },
   { category: 'game', label: 'Games' },
 ];
 
@@ -206,8 +213,22 @@ export type WatchEventInput = { title: string; finishedAt: Date; provider: strin
 export type ProfileInput = { handle: string; displayName: string; city?: string; isPublic: boolean; bio?: string };
 
 export type PartyStatus = 'invited' | 'going' | 'declined';
+export type PartyKind = 'watch' | 'dinner' | 'outing' | 'activity' | 'game' | 'party';
+export const partyKinds: { kind: PartyKind; label: string; icon: string; plural: string }[] = [
+  { kind: 'watch', label: 'Watch party', icon: 'film-outline', plural: 'watch parties' },
+  { kind: 'dinner', label: 'Dinner', icon: 'restaurant-outline', plural: 'dinners' },
+  { kind: 'outing', label: 'Outing', icon: 'car-outline', plural: 'outings' },
+  { kind: 'activity', label: 'Activity', icon: 'sparkles-outline', plural: 'activities' },
+  { kind: 'game', label: 'Game', icon: 'game-controller-outline', plural: 'games' },
+  { kind: 'party', label: 'Party', icon: 'balloon-outline', plural: 'parties' },
+];
+export const partyKindLabel = (k: PartyKind) => partyKinds.find((p) => p.kind === k)?.label ?? 'Plan';
+
+/** Profile extras: the friend you do the most with, and plans attended by kind. */
+export type Highlights = { dearest?: { profile: Profile; times: number }; plans: Partial<Record<PartyKind, number>> };
 export type Party = {
   id: string;
+  kind: PartyKind;
   host: Profile;
   item?: Item;
   title: string;
@@ -218,4 +239,4 @@ export type Party = {
   /** Your part: host, or your answer as a guest. */
   me: 'host' | PartyStatus;
 };
-export type PartyInput = { item?: Item; title: string; place?: string; startsAt: string; note?: string; guestIds: string[] };
+export type PartyInput = { kind: PartyKind; item?: Item; title: string; place?: string; startsAt: string; note?: string; guestIds: string[] };

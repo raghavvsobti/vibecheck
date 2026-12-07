@@ -9,8 +9,72 @@ import { useFriends, usePartyActions } from '@/hooks/data';
 import { daysInMonth } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
-import { categoryLabel, type Item } from '@/lib/types';
+import { categoryLabel, partyKinds, type Category, type Item, type PartyKind } from '@/lib/types';
+import type { Source } from '@/components/TitlePicker';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '@/theme';
+
+const SOURCES: Record<PartyKind, Source[]> = {
+  watch: [
+    { label: 'Watch list', kind: 'list', cats: ['movie', 'tv'], list: 'watch' },
+    { label: 'Watched', kind: 'history', cats: ['movie', 'tv'] },
+  ],
+  dinner: [
+    { label: 'Visit list', kind: 'list', cats: ['food'], list: 'visit' },
+    { label: 'Been to', kind: 'history', cats: ['food'] },
+  ],
+  activity: [
+    { label: 'Visit list', kind: 'list', cats: ['experience'], list: 'visit' },
+    { label: 'Done', kind: 'history', cats: ['experience'] },
+  ],
+  outing: [
+    { label: 'Visit list', kind: 'list', cats: ['place', 'experience', 'food'], list: 'visit' },
+    { label: 'Visited', kind: 'history', cats: ['place'] },
+  ],
+  game: [
+    { label: 'Play list', kind: 'list', cats: ['game'], list: 'play' },
+    { label: 'Played', kind: 'history', cats: ['game'] },
+    { label: 'Places', kind: 'list', cats: ['experience'], list: 'visit' },
+  ],
+  party: [
+    { label: 'Visit list', kind: 'list', cats: ['food', 'experience', 'place'], list: 'visit' },
+    { label: 'Watch list', kind: 'list', cats: ['movie', 'tv'], list: 'watch' },
+  ],
+};
+const SEARCH: Record<PartyKind, Category[]> = { watch: ['movie', 'tv'], dinner: ['food'], activity: ['experience'], outing: ['place', 'experience'], game: ['game', 'experience'], party: ['food', 'experience'] };
+const PICK_TITLE: Record<PartyKind, string> = { watch: 'Pick a movie or show', dinner: 'Pick a restaurant', activity: 'Pick an activity', outing: 'Pick a place', game: 'Pick a game or venue', party: 'Pick a venue' };
+const NAME_HINT: Record<PartyKind, string> = { watch: 'Friday movie night', dinner: 'Dinner at Cafe Simla Times', activity: 'Escape room Saturday', outing: 'Day trip to Kufri', game: 'FIFA night or bowling', party: "Rohan's birthday party" };
+
+function nameFor(kind: PartyKind, it: Item): string {
+  switch (kind) {
+    case 'watch':
+      return `${it.title} night`;
+    case 'dinner':
+      return `Dinner at ${it.title}`;
+    case 'outing':
+      return `Outing to ${it.title}`;
+    default:
+      return it.title;
+  }
+}
+
+/** Watch party, Dinner, Outing, Activity, Party. */
+function KindChips({ value, onChange }: { value: PartyKind; onChange: (k: PartyKind) => void }) {
+  const { colors } = useTheme();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      {partyKinds.map((k) => {
+        const on = k.kind === value;
+        return (
+          <PressScale key={k.kind} haptic={false} onPress={() => onChange(k.kind)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: on ? colors.text : colors.sep, backgroundColor: on ? colors.text : 'transparent' }}>
+            <Ionicons name={k.icon as keyof typeof Ionicons.glyphMap} size={16} color={on ? colors.bg : colors.text} />
+            <Text style={{ fontSize: 15, fontWeight: '600', color: on ? colors.bg : colors.text }}>{k.label}</Text>
+          </PressScale>
+        );
+      })}
+    </ScrollView>
+  );
+}
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const TIMES: [string, number, number][] = [
@@ -40,7 +104,8 @@ function dayChoices(now = new Date()): [string, Date][] {
 export default function NewParty() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ itemId?: string }>();
+  const params = useLocalSearchParams<{ itemId?: string; kind?: PartyKind }>();
+  const [kind, setKind] = useState<PartyKind>(partyKinds.some((k) => k.kind === params.kind) ? (params.kind as PartyKind) : 'watch');
   const friends = useFriends();
   const { create } = usePartyActions();
 
@@ -60,13 +125,21 @@ export default function NewParty() {
 
   const pick = (it: Item) => {
     setItem(it);
-    setTitle(`${it.title} night`);
+    setTitle(nameFor(kind, it));
+    // A restaurant or activity is also the place.
+    if ((it.category === 'food' || it.category === 'experience' || it.category === 'place') && !place) setPlace([it.title, it.subtitle?.split(' · ')[1]].filter(Boolean).join(', '));
     setPicking(false);
+  };
+  // Picking a title for a new kind starts over with that kind's lists.
+  const changeKind = (k: PartyKind) => {
+    setKind(k);
+    if (item) setTitle(nameFor(k, item));
   };
 
   useEffect(() => {
     if (!params.itemId) return;
     repo.itemDetails(params.itemId).then((d) => pick(d.item)).catch(() => setPicking(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.itemId]);
 
   // Work out the chosen moment.
@@ -94,7 +167,7 @@ export default function NewParty() {
     if (!canSave || !startsAt) return;
     setError('');
     create.mutate(
-      { item: item ?? undefined, title: title.trim(), place: place.trim() || undefined, startsAt: startsAt.toISOString(), note: note.trim() || undefined, guestIds: guests },
+      { kind, item: item ?? undefined, title: title.trim(), place: place.trim() || undefined, startsAt: startsAt.toISOString(), note: note.trim() || undefined, guestIds: guests },
       { onSuccess: () => router.back(), onError: (e) => setError(e.message || 'Could not create it. Try again.') },
     );
   };
@@ -111,7 +184,7 @@ export default function NewParty() {
       <Pressable onPress={() => (picking && item ? setPicking(false) : router.back())} accessibilityRole="button" style={{ minHeight: 44, minWidth: 60, justifyContent: 'center' }}>
         <Text style={{ fontSize: 17, color: colors.link }}>{picking && item ? 'Back' : 'Cancel'}</Text>
       </Pressable>
-      <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{picking ? 'Pick a title' : 'Watch party'}</Text>
+      <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{picking ? PICK_TITLE[kind] : 'Make a plan'}</Text>
       {picking ? (
         <Pressable onPress={() => setPicking(false)} accessibilityRole="button" style={{ minHeight: 44, minWidth: 60, alignItems: 'flex-end', justifyContent: 'center' }}>
           <Text style={{ fontSize: 17, color: colors.link }}>Skip</Text>
@@ -131,28 +204,25 @@ export default function NewParty() {
         {header}
 
         {picking ? (
-          <TitlePicker
-            onPick={pick}
-            sources={[
-              { label: 'Watch list', kind: 'list', cats: ['movie', 'tv'], list: 'watch' },
-              { label: 'Watched', kind: 'history', cats: ['movie', 'tv'] },
-              { label: 'Read list', kind: 'list', cats: ['book'], list: 'read' },
-            ]}
-          />
+          <>
+            <KindChips value={kind} onChange={setKind} />
+            <TitlePicker key={kind} onPick={pick} sources={SOURCES[kind]} searchCats={SEARCH[kind]} />
+          </>
         ) : (
           <>
+            <KindChips value={kind} onChange={changeKind} />
             <PressScale onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel={item ? `Change title, ${item.title}` : 'Pick a title'} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 14, padding: 10 }}>
               {item ? <Poster item={item} width={44} height={62} radius={6} /> : null}
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{item ? item.title : 'No title picked'}</Text>
-                <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{item ? [categoryLabel[item.category], item.subtitle].filter(Boolean).join(' · ') : 'Optional. Decide together later.'}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{item ? [categoryLabel[item.category], item.subtitle].filter(Boolean).join(' · ') : `Optional. ${PICK_TITLE[kind]} later.`}</Text>
               </View>
               <Text style={{ fontSize: 15, color: colors.link }}>{item ? 'Change' : 'Pick'}</Text>
             </PressScale>
 
             <View style={{ gap: 8 }}>
               <SectionLabel>Name</SectionLabel>
-              <TextInput value={title} onChangeText={setTitle} placeholder="Friday movie night" placeholderTextColor={colors.muted} maxLength={120} accessibilityLabel="Party name" style={box} />
+              <TextInput value={title} onChangeText={setTitle} placeholder={NAME_HINT[kind]} placeholderTextColor={colors.muted} maxLength={120} accessibilityLabel="Party name" style={box} />
             </View>
 
             <View style={{ gap: 8 }}>

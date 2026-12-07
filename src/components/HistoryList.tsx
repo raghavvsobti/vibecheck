@@ -13,8 +13,8 @@ import { repo } from '@/lib/repo';
 import { doneAt, howLabel, withLabel, type Category, type CheckIn } from '@/lib/types';
 import { useTheme } from '@/theme';
 
-const TITLE: Record<string, string> = { movie: 'Movies watched', tv: 'Shows watched', book: 'Books read', place: 'Places visited', game: 'Games played' };
-const NONE: Record<string, string> = { movie: 'movies', tv: 'shows', book: 'books', place: 'places', game: 'games' };
+const TITLE: Record<string, string> = { movie: 'Movies watched', tv: 'Shows watched', book: 'Books read', place: 'Places visited', game: 'Games played', food: 'Places eaten at', experience: 'Activities done' };
+const NONE: Record<string, string> = { movie: 'movies', tv: 'shows', book: 'books', place: 'places', game: 'games', food: 'restaurants', experience: 'activities' };
 const PAGE = 20;
 
 function monthOf(iso: string) {

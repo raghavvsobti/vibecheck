@@ -8,7 +8,7 @@ import { useHistory, useLists, useMediaSearch } from '@/hooks/data';
 import { categoryLabel, type Category, type Item } from '@/lib/types';
 import { useTheme, verdictLabel } from '@/theme';
 
-type Source = { label: string; kind: 'history' | 'list'; cats: Category[]; list?: 'watch' | 'read' };
+export type Source = { label: string; kind: 'history' | 'list'; cats: Category[]; list?: 'watch' | 'read' | 'visit' | 'play' };
 
 const SOURCES: Source[] = [
   { label: 'Watched', kind: 'history', cats: ['movie', 'tv'] },
@@ -33,7 +33,7 @@ export function TitlePicker({ onPick, sources = SOURCES, searchCats }: { onPick:
   const search = useMediaSearch(searching ? q : '', searchCats);
 
   const rows: Row[] = useMemo(() => {
-    if (src.kind === 'list') return (list.data ?? []).map((e) => ({ item: e.item, sub: e.recommendedBy ? `From ${e.recommendedBy.displayName.split(' ')[0]}` : undefined }));
+    if (src.kind === 'list') return (list.data ?? []).filter((e) => src.cats.includes(e.item.category)).map((e) => ({ item: e.item, sub: e.recommendedBy ? `From ${e.recommendedBy.displayName.split(' ')[0]}` : undefined }));
     const all = [...(h1.data ?? []), ...(src.cats.length > 1 ? (h2.data ?? []) : [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const seen = new Set<string>();
     return all

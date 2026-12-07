@@ -26,7 +26,7 @@ import { useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const HERO = 460;
-const isPlaceCat = (c: Item['category']) => c === 'place' || c === 'experience';
+const isPlaceCat = (c: Item['category']) => c === 'place' || c === 'experience' || c === 'food';
 
 export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();

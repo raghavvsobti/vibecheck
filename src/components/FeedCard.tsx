@@ -21,7 +21,7 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
   const surface = isDark ? '#1B1B1B' : colors.card;
   const glass = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)';
   const meta = [categoryLabel[item.category], ...(item.genres ?? []).slice(0, 3), howLabel(checkIn)].filter(Boolean) as string[];
-  const isPlace = item.category === 'place' || item.category === 'experience';
+  const isPlace = item.category === 'place' || item.category === 'experience' || item.category === 'food';
 
   return (
     <View style={{ backgroundColor: surface, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.08)' }}>

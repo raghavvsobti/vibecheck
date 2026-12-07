@@ -3,6 +3,7 @@ import { File } from 'expo-file-system';
 import { shareRemoteFile } from './files';
 import { deviceRegion } from './format';
 import type { Repo } from './repoTypes';
+import { getNear } from './near';
 import { supabase } from './supabase';
 import {
   listKindFor,
@@ -11,6 +12,7 @@ import {
   type CheckIn,
   type CheckInInput,
   type Party,
+  type Highlights,
   type Item,
   type ListKind,
   type Person,
@@ -163,10 +165,18 @@ async function acceptedFriendIds(me: string) {
   return (await friendRows(me)).filter((f) => f.status === 'accepted').map((f) => f.other);
 }
 
+/** Restaurants and activities search around your area. Other categories do not need it. */
+async function nearFor(categories?: Category[]) {
+  if (categories && !categories.some((c) => c === 'food' || c === 'experience')) return undefined;
+  const n = await getNear();
+  return n ? { lat: n.lat, lon: n.lon } : undefined;
+}
+
 async function searchMedia(q: string, categories?: Category[]): Promise<Item[]> {
   const term = q.trim();
   if (term.length < 2) return [];
-  const { data, error } = await sb().functions.invoke('media', { body: { action: 'search', q: term, categories, country: deviceRegion() } });
+  const near = await nearFor(categories);
+  const { data, error } = await sb().functions.invoke('media', { body: { action: 'search', q: term, categories, country: deviceRegion(), near } });
   if (!error && data?.items) return (data.items as any[]).map(toItem);
   // Function not deployed or a provider is down: fall back to titles already cached in the database.
   let query = sb().from('items').select('*').ilike('title', `%${cleanQuery(term)}%`).limit(20);
@@ -303,8 +313,13 @@ export const supabaseRepo: Repo = {
   },
 
   searchMedia,
+  async addCustom(category, title, kind, where) {
+    const { data, error } = await sb().functions.invoke('media', { body: { action: 'custom', category, title, kind, where } });
+    if (error || !data?.item) throw new Error('Could not add it. Try again.');
+    return toItem(data.item);
+  },
   async trending(categories) {
-    const { data, error } = await sb().functions.invoke('media', { body: { action: 'trending', categories, country: deviceRegion() } });
+    const { data, error } = await sb().functions.invoke('media', { body: { action: 'trending', categories, country: deviceRegion(), near: await nearFor(categories) } });
     if (error || !data?.items) return [];
     return (data.items as any[]).map(toItem);
   },
@@ -370,6 +385,7 @@ export const supabaseRepo: Repo = {
         const mine = (r.guests ?? []).find((g: any) => g.user_id === me);
         return {
           id: r.id,
+          kind: r.kind ?? 'watch',
           host: people.get(r.host)!,
           item: r.item ? toItem(r.item) : undefined,
           title: r.title,
@@ -386,7 +402,7 @@ export const supabaseRepo: Repo = {
     const row = check(
       await sb()
         .from('parties')
-        .insert({ host: me, item_id: input.item?.id ?? null, title: input.title, place: input.place?.trim() || null, starts_at: input.startsAt, note: input.note?.trim() || null })
+        .insert({ host: me, kind: input.kind, item_id: input.item?.id ?? null, title: input.title, place: input.place?.trim() || null, starts_at: input.startsAt, note: input.note?.trim() || null })
         .select('id')
         .single(),
     ) as any;
@@ -399,6 +415,22 @@ export const supabaseRepo: Repo = {
   async cancelParty(id) {
     const me = await uid();
     check(await sb().from('parties').delete().eq('id', id).eq('host', me));
+  },
+  async highlights(userId) {
+    const me = await uid();
+    const id = userId === 'me' ? me : userId;
+    const h = (check(await sb().rpc('profile_highlights', { target: id })) ?? {}) as any;
+    let dearest: Highlights['dearest'];
+    if (h.dearest?.id) {
+      const p = (await profilesByIds([h.dearest.id])).get(h.dearest.id);
+      if (p) dearest = { profile: p, times: h.dearest.times };
+    }
+    return { dearest, plans: h.plans ?? {} };
+  },
+  async friendsOf(userId) {
+    const me = await uid();
+    const rows = check(await sb().rpc('friends_of', { target: userId === 'me' ? me : userId })) as any[];
+    return (rows ?? []).map(toProfile);
   },
   async getCheckIn(id) {
     const me = await uid();
@@ -503,7 +535,7 @@ export const supabaseRepo: Repo = {
   async history(userId, category) {
     const me = await uid();
     const id = userId === 'me' ? me : userId;
-    const cats = category === 'place' ? ['place', 'experience'] : [category];
+    const cats = [category];
     // Row level security already hides check-ins this viewer may not see.
     const rows = check(
       await sb().from('checkins').select('*, profile:profiles(*), item:items!inner(*)').eq('user_id', id).in('item.category', cats).order('created_at', { ascending: false }).limit(300),

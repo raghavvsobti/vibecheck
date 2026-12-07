@@ -1,17 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { HistoryList } from '@/components/HistoryList';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
-import { Avatar, EmptyState, PressScale, Segmented } from '@/components/ui';
-import { useBlockActions, useFriendActions, useFriendBirthdays, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
+import { Avatar, Chip, EmptyState, PressScale } from '@/components/ui';
+import { useBlockActions, useFriendActions, useFriendBirthdays, useHighlights, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
 import { birthdayLabel, upcoming } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
-import { topCategories, type Item, type Profile, type Relation } from '@/lib/types';
+import { partyKinds, topCategories, type Item, type Profile, type Relation } from '@/lib/types';
 import { useTheme } from '@/theme';
 import { layout } from '@/theme/motion';
 
@@ -122,11 +122,15 @@ export default function FriendProfile() {
           <>
             <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, paddingVertical: 14 }}>
               <Stat value={String(view.data.checkinCount)} label="Check-ins" />
-              <Stat value={String(view.data.friendCount)} label="Friends" divider />
+              <Stat value={String(view.data.friendCount)} label="Friends" divider onPress={relation === 'self' || relation === 'friend' ? () => router.push(`/friends/${id}`) : undefined} />
               <Stat value={taste.data ? `${taste.data}%` : '-'} label="Taste match" highlight />
             </View>
 
-            <View><Segmented options={topCategories.map((c) => c.label)} value={cat} onChange={setCat} /></View>
+            <HighlightsCard userId={id} first={relation === 'self' ? 'Your' : `${firstName}'s`} />
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {topCategories.map((c, i) => <Chip key={c.category} label={c.label} active={i === cat} onPress={() => setCat(i)} />)}
+            </ScrollView>
 
             <View>
               <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, paddingHorizontal: 4, paddingBottom: 8 }}>{`${first} Top 10 ${topCategories[cat].label}`}</Text>
@@ -277,12 +281,55 @@ function IconBtn({ name, label, onPress }: { name: 'chevron-up' | 'chevron-down'
   );
 }
 
-function Stat({ value, label, divider, highlight }: { value: string; label: string; divider?: boolean; highlight?: boolean }) {
+function Stat({ value, label, divider, highlight, onPress }: { value: string; label: string; divider?: boolean; highlight?: boolean; onPress?: () => void }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flex: 1, alignItems: 'center', borderLeftWidth: divider ? 0.5 : 0, borderRightWidth: divider ? 0.5 : 0, borderColor: colors.sep }}>
+    <PressScale haptic={false} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${value} ${label}`} style={{ flex: 1, alignItems: 'center', borderLeftWidth: divider ? 0.5 : 0, borderRightWidth: divider ? 0.5 : 0, borderColor: colors.sep }}>
       <Text style={{ fontSize: 22, fontWeight: '700', color: highlight ? colors.link : colors.text }}>{value}</Text>
-      <Text style={{ fontSize: 12, color: colors.muted }}>{label}</Text>
+      <Text style={{ fontSize: 12, color: onPress ? colors.link : colors.muted }}>{label}</Text>
+    </PressScale>
+  );
+}
+
+/** Dearest friend and plans attended. Hidden when there is nothing yet. */
+function HighlightsCard({ userId, first }: { userId: string; first: string }) {
+  const { colors } = useTheme();
+  const { data } = useHighlights(userId);
+  const plans = partyKinds.filter((k) => (data?.plans[k.kind] ?? 0) > 0);
+  if (!data || (!data.dearest && plans.length === 0)) return null;
+  const total = plans.reduce((n, k) => n + (data.plans[k.kind] ?? 0), 0);
+  return (
+    <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 12 }}>
+      {data.dearest ? (
+        <PressScale haptic={false} onPress={() => router.push(`/friend/${data.dearest!.profile.id}`)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View>
+            <Avatar initials={initials(data.dearest.profile.displayName)} color={avatarColor(data.dearest.profile.id)} uri={data.dearest.profile.avatarUrl} size={44} />
+            <View style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.card }}>
+              <Ionicons name="heart" size={11} color="#FFFFFF" />
+            </View>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{`${first} dearest friend`}</Text>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{data.dearest.profile.displayName}</Text>
+            <Text style={{ fontSize: 13, color: colors.text2 }}>{`${data.dearest.times} ${data.dearest.times === 1 ? 'time' : 'times'} together`}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </PressScale>
+      ) : null}
+      {plans.length ? (
+        <View style={{ gap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{`${total} ${total === 1 ? 'plan' : 'plans'} attended`}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {plans.map((k) => (
+              <View key={k.kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.fill }}>
+                <Ionicons name={k.icon as keyof typeof Ionicons.glyphMap} size={15} color={colors.text} />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{data.plans[k.kind]}</Text>
+                <Text style={{ fontSize: 13, color: colors.muted }}>{(data.plans[k.kind] ?? 0) === 1 ? k.label.toLowerCase() : k.plural}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

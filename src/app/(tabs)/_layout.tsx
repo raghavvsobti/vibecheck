@@ -8,7 +8,9 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { useFriendBirthdays } from '@/hooks/data';
 import { useActivityBadge } from '@/hooks/badge';
+import { getNear, setNearCity } from '@/lib/near';
 import { syncBirthdayReminders } from '@/lib/reminders';
+import { useAuth } from '@/state/auth';
 import { useTheme } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -27,6 +29,16 @@ export default function TabsLayout() {
   useEffect(() => {
     if (birthdays) syncBirthdayReminders(birthdays);
   }, [birthdays]);
+
+  // Restaurants and activities search around your profile city until you pick another.
+  const { profile } = useAuth();
+  useEffect(() => {
+    const city = profile?.city;
+    if (!city) return;
+    getNear().then((n) => {
+      if (!n) setNearCity(city).catch(() => {});
+    });
+  }, [profile?.city]);
 
   // Tapping a reminder opens Activity.
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { getNear, onNearChange, type NearPlace } from '@/lib/near';
 import { repo } from '@/lib/repo';
 import type { Category, CheckInInput, Item, ListKind, PartyInput, WatchEventInput } from '@/lib/types';
 
@@ -29,8 +30,22 @@ export const useTopTen = (id: string, c: Category) => useQuery({ queryKey: ['top
 export const useTasteMatch = (id: string, c: Category, enabled: boolean) =>
   useQuery({ queryKey: ['taste', id, c], queryFn: () => repo.tasteMatch(id, c), enabled });
 
-export const useTrending = (categories: Category[]) =>
-  useQuery({ queryKey: ['trending', categories.join(',')], queryFn: () => repo.trending(categories), staleTime: 60 * 60 * 1000 });
+/** The area restaurants and activities are searched around. Re-renders when it changes. */
+export function useNear() {
+  const [near, setNear] = useState<NearPlace | null>(null);
+  useEffect(() => {
+    getNear().then(setNear);
+    return onNearChange(() => getNear().then(setNear));
+  }, []);
+  return near;
+}
+
+const local = (categories?: Category[]) => !!categories?.some((c) => c === 'food' || c === 'experience');
+
+export function useTrending(categories: Category[]) {
+  const near = useNear();
+  return useQuery({ queryKey: ['trending', categories.join(','), local(categories) ? (near?.label ?? '') : ''], queryFn: () => repo.trending(categories), staleTime: 60 * 60 * 1000 });
+}
 
 export function usePeopleSearch(q: string) {
   const d = useDebounced(q.trim());
@@ -39,7 +54,8 @@ export function usePeopleSearch(q: string) {
 
 export function useMediaSearch(q: string, categories?: Category[]) {
   const d = useDebounced(q.trim(), 400);
-  return useQuery({ queryKey: ['media', d, categories ?? 'all'], queryFn: () => repo.searchMedia(d, categories), enabled: d.length >= 2 });
+  const near = useNear();
+  return useQuery({ queryKey: ['media', d, categories ?? 'all', local(categories ?? ['food']) ? (near?.label ?? '') : ''], queryFn: () => repo.searchMedia(d, categories), enabled: d.length >= 2 });
 }
 
 function useInvalidate() {
@@ -82,6 +98,8 @@ export function useDeleteCheckIn() {
   return useMutation({ mutationFn: (id: string) => repo.deleteCheckIn(id), onSuccess: () => inv('feed', 'activity', 'item', 'profile', 'history', 'picks') });
 }
 
+export const useHighlights = (id: string) => useQuery({ queryKey: ['profile', 'highlights', id], queryFn: () => repo.highlights(id) });
+export const useFriendsOf = (id: string) => useQuery({ queryKey: ['friends-of', id], queryFn: () => repo.friendsOf(id) });
 export const useParties = () => useQuery({ queryKey: ['parties'], queryFn: () => repo.parties() });
 
 export function usePartyActions() {

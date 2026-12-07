@@ -10,6 +10,7 @@ import { Avatar, PressScale } from '@/components/ui';
 import { useMyBirthday } from '@/hooks/data';
 import { daysInMonth, monthName } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
+import { setNearCity } from '@/lib/near';
 import { repo } from '@/lib/repo';
 import { useAuth } from '@/state/auth';
 import type { Birthday } from '@/lib/types';
@@ -105,6 +106,7 @@ function Form({ initial }: { initial: Birthday | null }) {
         return;
       }
       await saveProfile({ handle, displayName: name.trim(), city: city.trim() || undefined, isPublic: profile.isPublic, bio: bio.trim() });
+      if ((city.trim() || '') !== (profile.city ?? '') && city.trim()) setNearCity(city.trim()).catch(() => {});
       await repo.saveBirthday(month && day ? { month, day: d, year: y, showYear: !!y && showYear } : null);
       qc.invalidateQueries({ queryKey: ['my-birthday'] });
       router.back();

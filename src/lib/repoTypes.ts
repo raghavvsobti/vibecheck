@@ -11,6 +11,7 @@ import type {
   Profile,
   ProfileInput,
   Party,
+  Highlights,
   PartyInput,
   Birthday,
   FriendBirthday,
@@ -61,6 +62,11 @@ export interface Repo {
   createParty(input: PartyInput): Promise<void>;
   answerParty(id: string, status: 'going' | 'declined'): Promise<void>;
   cancelParty(id: string): Promise<void>;
+  /** Your own entry for something no source has, like a desert safari. */
+  addCustom(category: Category, title: string, kind?: string, where?: string): Promise<Item>;
+  highlights(userId: string): Promise<Highlights>;
+  /** Friends of a friend (or yours). Empty unless you are friends with them. */
+  friendsOf(userId: string): Promise<Profile[]>;
   postCheckIn(input: CheckInInput): Promise<void>;
   /** Opens your own uploaded book file in the share sheet (open it in a reader, save it, send it). */
   shareMyFile(filePath: string, name: string): Promise<void>;

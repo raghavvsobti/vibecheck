@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { itemId, seedCheckIns, seedFriendIds, seedIncomingIds, seedItems, seedMatch, seedProfiles, seedTopTen } from '@/data/seed';
+import { getNear } from './near';
 import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, type MediaRow } from '../../supabase/functions/_shared/freeMedia';
 import { deviceRegion, slug } from './format';
 import { keepLocalFile, shareLocalFile } from './files';
@@ -12,6 +13,7 @@ import {
   type BookFormat,
   type Birthday,
   type PartyStatus,
+  type PartyKind,
   type Item,
   type ItemInfo,
   type ListKind,
@@ -43,7 +45,7 @@ type State = {
   topTen: Record<string, Partial<Record<Category, string[]>>>;
   prompts: { id: string; itemId: string; provider: string; finishedAt: string; dismissed?: boolean }[];
   birthday?: Birthday | null;
-  parties?: { id: string; hostId: string; itemId?: string; title: string; place?: string; startsAt: string; note?: string; guests: { id: string; status: PartyStatus }[] }[];
+  parties?: { id: string; kind?: PartyKind; hostId: string; itemId?: string; title: string; place?: string; startsAt: string; note?: string; guests: { id: string; status: PartyStatus }[] }[];
   recs: { id: string; fromId: string; toId: string; itemId: string; message?: string; createdAt: string }[];
 };
 
@@ -130,7 +132,7 @@ const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 async function hydrateOne(item: Item) {
   if (item.source !== 'demo' || tried.has(item.id)) return;
   tried.add(item.id);
-  const cat = item.category === 'experience' ? 'place' : item.category;
+  const cat = item.category;
   const rows = await freeSearch(item.title, [cat], { country: deviceRegion() });
   const best = rows.find((r) => norm(r.title) === norm(item.title)) ?? rows.find((r) => norm(r.title).startsWith(norm(item.title))) ?? rows[0];
   if (!best) return;
@@ -269,9 +271,16 @@ export const demoRepo: Repo = {
     return s.blocked.map((id) => profileOf(s, id));
   },
 
+  async addCustom(category, title, kind, where) {
+    const s = await S();
+    const item = rowToItem(s, { category, source: 'custom', external_id: `me:${Date.now()}`, title: title.trim(), subtitle: [kind, where].filter(Boolean).join(' · ') || null, genres: kind ? [kind] : [] });
+    await save();
+    return item;
+  },
   async trending(categories) {
     const s = await S();
-    const lists = await Promise.all(categories.map((c) => freeTrending(c, { country: deviceRegion() }).catch(() => [] as MediaRow[])));
+    const n = await getNear();
+    const lists = await Promise.all(categories.map((c) => freeTrending(c, { country: deviceRegion(), near: n ?? undefined }).catch(() => [] as MediaRow[])));
     const rows: MediaRow[] = [];
     for (let i = 0; i < 18; i++) for (const l of lists) if (l[i]) rows.push(l[i]);
     const seen = new Set<string>();
@@ -283,7 +292,8 @@ export const demoRepo: Repo = {
     const s = await S();
     const needle = q.trim().toLowerCase();
     if (!needle) return [];
-    const rows = await freeSearch(q.trim(), categories, { country: deviceRegion() }).catch(() => [] as MediaRow[]);
+    const n = await getNear();
+    const rows = await freeSearch(q.trim(), categories, { country: deviceRegion(), near: n ?? undefined }).catch(() => [] as MediaRow[]);
     if (rows.length) {
       const items = rows.map((r) => rowToItem(s, r));
       await save();
@@ -375,6 +385,7 @@ export const demoRepo: Repo = {
     await hydrate(s, list.flatMap((p) => (p.itemId ? [p.itemId] : [])));
     return list.map((p) => ({
       id: p.id,
+      kind: p.kind ?? 'watch',
       host: p.hostId === ME ? s.me! : profileOf(s, p.hostId),
       item: p.itemId ? itemOf(s, p.itemId) : undefined,
       title: p.title,
@@ -388,7 +399,7 @@ export const demoRepo: Repo = {
   async createParty(input) {
     const s = await S();
     if (input.item) keep(s, input.item);
-    s.parties = [...(s.parties ?? []), { id: `p-${Date.now()}`, hostId: ME, itemId: input.item?.id, title: input.title, place: input.place, startsAt: input.startsAt, note: input.note, guests: input.guestIds.map((id) => ({ id, status: 'invited' as const })) }];
+    s.parties = [...(s.parties ?? []), { id: `p-${Date.now()}`, kind: input.kind, hostId: ME, itemId: input.item?.id, title: input.title, place: input.place, startsAt: input.startsAt, note: input.note, guests: input.guestIds.map((id) => ({ id, status: 'invited' as const })) }];
     await save();
   },
   async answerParty(id, status) {
@@ -401,6 +412,29 @@ export const demoRepo: Repo = {
     const s = await S();
     s.parties = (s.parties ?? []).filter((p) => !(p.id === id && p.hostId === ME));
     await save();
+  },
+  async highlights(userId) {
+    const s = await S();
+    const id = userId === 'me' ? ME : userId;
+    const counts = new Map<string, number>();
+    for (const c of s.checkIns) if (c.userId === id) for (const w of c.withIds ?? []) counts.set(w, (counts.get(w) ?? 0) + 1);
+    const plans: Partial<Record<PartyKind, number>> = {};
+    for (const p of s.parties ?? []) {
+      if (new Date(p.startsAt).getTime() > Date.now()) continue;
+      const went = p.hostId === id || p.guests.some((g) => g.id === id && g.status === 'going');
+      if (!went) continue;
+      plans[p.kind ?? 'watch'] = (plans[p.kind ?? 'watch'] ?? 0) + 1;
+      for (const o of [p.hostId, ...p.guests.filter((g) => g.status === 'going').map((g) => g.id)]) if (o !== id) counts.set(o, (counts.get(o) ?? 0) + 1);
+    }
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return { dearest: top ? { profile: top[0] === ME ? s.me! : profileOf(s, top[0]), times: top[1] } : undefined, plans };
+  },
+  async friendsOf(userId) {
+    const s = await S();
+    if (userId === 'me' || userId === ME) return s.friendIds.map((id) => profileOf(s, id));
+    if (!s.friendIds.includes(userId)) return [];
+    // Demo: friends know each other.
+    return [s.me!, ...s.friendIds.filter((id) => id !== userId).map((id) => profileOf(s, id))];
   },
   async getCheckIn(id) {
     const s = await S();
@@ -496,7 +530,7 @@ export const demoRepo: Repo = {
     const s = await S();
     const id = userId === 'me' ? ME : userId;
     if (s.blocked.includes(id)) return [];
-    const cats = category === 'place' ? ['place', 'experience'] : [category];
+    const cats = [category];
     const rows = s.checkIns.filter((c) => c.userId === id);
     await hydrate(s, rows.map((c) => c.itemId));
     return rows
