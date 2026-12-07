@@ -607,11 +607,15 @@ async function photonSearch(q: string, c: MediaCategory, near?: Near): Promise<M
     .filter(Boolean) as MediaRow[];
 }
 
-async function overpass(query: string, timeoutMs = 9000): Promise<any[]> {
+/** Tries the mirrors in turn within a total time budget. */
+async function overpass(query: string, budgetMs = 12000): Promise<any[]> {
   let last: unknown;
+  const end = Date.now() + budgetMs;
   for (const url of OVERPASS) {
+    const left = end - Date.now();
+    if (left < 1500) break;
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    const timer = setTimeout(() => ctl.abort(), Math.min(left, 7000));
     try {
       const r = await fetch(url, { method: 'POST', headers: { ...OSM_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `data=${enc(query)}`, signal: ctl.signal });
       if (!r.ok) throw new Error(`overpass ${r.status}`);
@@ -642,15 +646,20 @@ const osmRow = (e: any, c: MediaCategory): MediaRow | null => {
 };
 
 /** Places of the given kinds around a point. Better-documented places (website, cuisine, hours) come first. */
-async function osmAround(c: MediaCategory, near: Near, kinds: string[], radius = 8000, nameLike?: string): Promise<MediaRow[]> {
-  const name = nameLike ? `["name"~"${nameLike.replace(/["\\]/g, '')}",i]` : '["name"]';
-  const cuisine = nameLike ? `["cuisine"~"${nameLike.replace(/["\\]/g, '')}",i]` : null;
-  const parts = kinds.flatMap((k) => {
+async function osmAround(c: MediaCategory, near: Near, kinds: string[], radius = 8000, nameLike?: string, budgetMs = 9000): Promise<MediaRow[]> {
+  // One regex filter per tag key keeps the query light, which matters on busy public servers.
+  const byKey = new Map<string, string[]>();
+  for (const k of kinds) {
     const [key, val] = k.split('=');
-    const base = `nwr(around:${radius},${near.lat},${near.lon})["${key}"="${val}"]`;
-    return cuisine ? [`${base}${name};`, `${base}${cuisine};`] : [`${base}${name};`];
+    byKey.set(key, [...(byKey.get(key) ?? []), val]);
+  }
+  const safe = nameLike?.replace(/[^\p{L}\p{N} ]/gu, '');
+  const around = `(around:${radius},${near.lat.toFixed(5)},${near.lon.toFixed(5)})`;
+  const parts = [...byKey.entries()].flatMap(([key, vals]) => {
+    const base = `nwr${around}["${key}"~"^(${vals.join('|')})$"]`;
+    return safe ? [`${base}["name"~"${safe}",i];`, `${base}["cuisine"~"${safe}",i];`] : [`${base}["name"];`];
   });
-  const els = await overpass(`[out:json][timeout:18];(${parts.join('')});out tags center 80;`);
+  const els = await overpass(`[out:json][timeout:12];(${parts.join('')});out tags center 60;`, budgetMs);
   const score = (e: any) => ['website', 'contact:website', 'opening_hours', 'cuisine', 'phone', 'wikidata', 'brand'].filter((k) => e.tags?.[k]).length;
   const seen = new Set<string>();
   return els
@@ -665,8 +674,8 @@ async function osmSearch(q: string, c: MediaCategory, near?: Near): Promise<Medi
   if (near) {
     const words = KIND_WORDS.filter(([re, k]) => re.test(q) && k in kindsFor(c)).map(([, k]) => k);
     const cuisine = c === 'food' ? q.match(CUISINE)?.[1] : undefined;
-    if (cuisine) jobs.push(osmAround(c, near, ['amenity=restaurant', 'amenity=fast_food'], 10000, cuisine));
-    else if (words.length) jobs.push(osmAround(c, near, words, 15000));
+    if (cuisine) jobs.push(osmAround(c, near, ['amenity=restaurant', 'amenity=fast_food'], 10000, cuisine, 6000));
+    else if (words.length) jobs.push(osmAround(c, near, words, 15000, undefined, 6000));
   }
   const settled = await Promise.allSettled(jobs);
   const out: MediaRow[] = [];
@@ -679,7 +688,7 @@ async function osmSearch(q: string, c: MediaCategory, near?: Near): Promise<Medi
 async function osmNearby(c: MediaCategory, near?: Near): Promise<MediaRow[]> {
   if (!near) return [];
   const kinds = c === 'food' ? ['amenity=restaurant', 'amenity=cafe'] : Object.keys(FUN_KINDS).filter((k) => !/sports_centre|cinema|theatre/.test(k));
-  return osmAround(c, near, kinds, c === 'food' ? 3000 : 20000);
+  return osmAround(c, near, kinds, c === 'food' ? 2500 : 15000, undefined, 15000);
 }
 
 async function osmDetails(id: string, c?: MediaCategory): Promise<MediaInfo> {
