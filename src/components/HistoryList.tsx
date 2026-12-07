@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { FilterBar } from './FilterSheet';
+import { HistoryStats } from './HistoryStats';
 import { Poster } from './Poster';
 import { RowsSkeleton } from './Skeleton';
 import { PressScale, VerdictPill } from './ui';
@@ -47,6 +48,8 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
         <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{TITLE[category]}</Text>
         {rows.length ? <Text style={{ fontSize: 15, fontWeight: '600', color: colors.muted }}>{rows.length}</Text> : null}
       </View>
+
+      {!isLoading ? <HistoryStats rows={all} category={category} /> : null}
 
       {all.length > 1 ? <FilterBar rows={all} value={filters} onChange={setFilters} people={false} /> : null}
 

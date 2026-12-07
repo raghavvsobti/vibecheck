@@ -68,16 +68,27 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
         </Link>
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Animated.View style={[{ flex: 1 }, pop]}>
+          {mine ? (
             <PressScale
-              onPress={() => toggle.mutate({ item, saved: on, recommendedBy: mine ? undefined : user.id })}
+              onPress={() => router.push({ pathname: '/check-in', params: { editId: checkIn.id } })}
               accessibilityRole="button"
-              style={{ minHeight: 50, borderRadius: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: glass }}
+              style={{ flex: 1, minHeight: 50, borderRadius: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: glass }}
             >
-              <Ionicons name={on ? 'checkmark' : 'add'} size={24} color={colors.text} />
-              <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{on ? 'Saved' : saveLabel[item.category].replace('Add to ', '')}</Text>
+              <Ionicons name="create-outline" size={21} color={colors.text} />
+              <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>Edit check-in</Text>
             </PressScale>
-          </Animated.View>
+          ) : (
+            <Animated.View style={[{ flex: 1 }, pop]}>
+              <PressScale
+                onPress={() => toggle.mutate({ item, saved: on, recommendedBy: user.id })}
+                accessibilityRole="button"
+                style={{ minHeight: 50, borderRadius: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: glass }}
+              >
+                <Ionicons name={on ? 'checkmark' : 'add'} size={24} color={colors.text} />
+                <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{on ? 'Saved' : saveLabel[item.category].replace('Add to ', '')}</Text>
+              </PressScale>
+            </Animated.View>
+          )}
           <PressScale
             onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })}
             accessibilityRole="button"
@@ -86,16 +97,7 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
           >
             <Ionicons name="paper-plane-outline" size={21} color={colors.text} />
           </PressScale>
-          {mine ? (
-            <PressScale
-              onPress={() => router.push({ pathname: '/check-in', params: { editId: checkIn.id } })}
-              accessibilityRole="button"
-              accessibilityLabel="Edit your check-in"
-              style={{ width: 50, minHeight: 50, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: glass }}
-            >
-              <Ionicons name="create-outline" size={21} color={colors.text} />
-            </PressScale>
-          ) : null}
+
         </View>
       </View>
     </View>

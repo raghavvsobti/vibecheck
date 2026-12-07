@@ -5,10 +5,11 @@ import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
+import { FriendVerdicts, picksByItem } from '@/components/FriendVerdicts';
 import { Screen } from '@/components/Screen';
 import { SwipePager } from '@/components/SwipePager';
 import { EmptyState, PressScale, SectionLabel, Segmented, usePop } from '@/components/ui';
-import { useLists, useMediaSearch, useSavedIds, useSetDone, useToggleSave } from '@/hooks/data';
+import { useFriendsPicks, useLists, useMediaSearch, useSavedIds, useSetDone, useToggleSave } from '@/hooks/data';
 import { categoryLabel, listKinds, type Category, type ListEntry, type ListKind } from '@/lib/types';
 import { useTheme } from '@/theme';
 
@@ -121,6 +122,7 @@ function AddResults({ q, cats }: { q: string; cats: Category[] }) {
   const media = useMediaSearch(q, cats);
   const { data: saved } = useSavedIds();
   const toggle = useToggleSave();
+  const byItem = picksByItem(useFriendsPicks().data);
   const rows = media.data ?? [];
   if (media.isFetching && rows.length === 0) return <RowsSkeleton count={5} />;
   if (rows.length === 0) return <EmptyState title={`No results for "${q.trim()}"`} body="Check the spelling or try another title." />;
@@ -140,6 +142,7 @@ function AddResults({ q, cats }: { q: string; cats: Category[] }) {
                 <PressScale haptic={false} style={{ flex: 1 }}>
                   <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{it.title}</Text>
                   <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{[categoryLabel[it.category], it.subtitle, ...(it.genres ?? []).slice(0, 2)].filter(Boolean).join(' · ')}</Text>
+                  <FriendVerdicts picks={byItem.get(it.id)} />
                 </PressScale>
               </Link>
               <PressScale

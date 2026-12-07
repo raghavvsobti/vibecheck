@@ -3,11 +3,12 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { FriendsPicks } from '@/components/FriendsPicks';
+import { FriendVerdicts, picksByItem } from '@/components/FriendVerdicts';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { Avatar, Chip, EmptyState, PressScale, SectionLabel } from '@/components/ui';
-import { useFriendActions, useFriends, useMediaSearch, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
+import { useFriendActions, useFriends, useFriendsPicks, useMediaSearch, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Category, type Person } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -42,6 +43,8 @@ export default function Search() {
   const loading = searching && (people.isFetching || media.isFetching);
   const peopleRows = wantsPeople && searching ? (people.data ?? []) : [];
   const mediaRows = wantsMedia && searching ? (media.data ?? []) : [];
+  const friendPicks = useFriendsPicks(searching && wantsMedia);
+  const byItem = picksByItem(friendPicks.data);
 
   return (
     <Screen title="Search" gap={14}>
@@ -142,6 +145,7 @@ export default function Search() {
                     <PressScale haptic={false} style={{ flex: 1 }}>
                       <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{it.title}</Text>
                       <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{[categoryLabel[it.category], it.subtitle].filter(Boolean).join(' · ')}</Text>
+                      <FriendVerdicts picks={byItem.get(it.id)} />
                     </PressScale>
                   </Link>
                   <ActionButton on={on} idle="Save" done="Saved" onPress={() => toggle.mutate({ item: it, saved: on })} />

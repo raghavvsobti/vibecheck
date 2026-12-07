@@ -49,14 +49,16 @@ export function CompactFeedCard({ checkIn, mine = false }: { checkIn: CheckIn; m
           >
             <Ionicons name={mine ? 'create-outline' : 'paper-plane-outline'} size={17} color={colors.text} />
           </PressScale>
+          {mine ? null : (
           <PressScale
-            onPress={() => toggle.mutate({ item, saved: on, recommendedBy: mine ? undefined : user.id })}
+            onPress={() => toggle.mutate({ item, saved: on, recommendedBy: user.id })}
             accessibilityRole="button"
             accessibilityLabel={on ? `Remove ${item.title} from your list` : `Add ${item.title} to your list`}
             style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.text : isDark ? 'rgba(255,255,255,0.1)' : colors.fill }}
           >
             <Ionicons name={on ? 'checkmark' : 'add'} size={20} color={on ? colors.bg : colors.text} />
           </PressScale>
+          )}
         </View>
       </View>
     </PressScale>
