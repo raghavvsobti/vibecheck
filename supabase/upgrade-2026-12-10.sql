@@ -44,7 +44,7 @@ alter table public.parties enable row level security;
 alter table public.party_guests enable row level security;
 
 drop policy if exists "party visible to members" on public.parties;
-create policy "party visible to members" on public.parties for select to authenticated using (party_member(id, auth.uid()));
+create policy "party visible to members" on public.parties for select to authenticated using (host = auth.uid() or party_member(id, auth.uid()));
 drop policy if exists "host creates party" on public.parties;
 create policy "host creates party" on public.parties for insert to authenticated with check (host = auth.uid());
 drop policy if exists "host edits party" on public.parties;
