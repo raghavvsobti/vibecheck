@@ -3,6 +3,7 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { AddCustom } from '@/components/AddCustom';
+import { Discover } from '@/components/Discover';
 import { FriendsPicks } from '@/components/FriendsPicks';
 import { NearBar } from '@/components/NearBar';
 import { FriendVerdicts, picksByItem } from '@/components/FriendVerdicts';
@@ -102,6 +103,8 @@ export default function Search() {
       {!picks && Array.isArray(s) && s.some((c) => c === 'food' || c === 'experience') ? <NearBar /> : null}
 
       {picks ? <FriendsPicks key={scope} q={q} scope={mediaScope} /> : null}
+
+      {!picks && !searching ? <Discover categories={mediaScope} /> : null}
 
       {!picks && !searching ? (
         <View>

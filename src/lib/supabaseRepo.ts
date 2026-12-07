@@ -373,6 +373,18 @@ export const supabaseRepo: Repo = {
     await fillGenres(out.map((c) => c.item), true);
     return out;
   },
+  async hot(categories) {
+    const rows = check(await sb().rpc('hot_items', { cats: categories?.length ? categories : null, days: 14, lim: 20 })) as any[];
+    const items = await itemsByIds((rows ?? []).map((r) => r.item_id));
+    return (rows ?? [])
+      .filter((r) => items.get(r.item_id))
+      .map((r) => ({ item: items.get(r.item_id)!, people: Number(r.people), loved: Number(r.loved), liked: Number(r.liked) }));
+  },
+  async myItems() {
+    const me = await uid();
+    const rows = check(await sb().from('checkins').select('item_id, verdict, item:items(genres)').eq('user_id', me).limit(2000)) as any[];
+    return rows.map((r) => ({ itemId: r.item_id, verdict: r.verdict, genres: r.item?.genres ?? [] }));
+  },
   async parties() {
     const me = await uid();
     const since = new Date(Date.now() - 6 * 3600000).toISOString();

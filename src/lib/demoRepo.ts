@@ -477,6 +477,29 @@ export const demoRepo: Repo = {
     await hydrate(s, rows.map((c) => c.itemId));
     return rows.map((c) => toCheckIn(s, c)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
+  async hot(categories) {
+    const s = await S();
+    const since = Date.now() - 14 * 86400000;
+    const by = new Map<string, { people: Set<string>; loved: number; liked: number; score: number }>();
+    for (const c of s.checkIns) {
+      if (new Date(c.createdAt).getTime() < since) continue;
+      const it = itemOf(s, c.itemId);
+      if (categories?.length && it && !categories.includes(it.category)) continue;
+      const e = by.get(c.itemId) ?? { people: new Set<string>(), loved: 0, liked: 0, score: 0 };
+      e.people.add(c.userId);
+      if (c.verdict === 'loved') e.loved++;
+      if (c.verdict === 'liked') e.liked++;
+      e.score += { loved: 3, liked: 2, timepass: 1, skip: -1 }[c.verdict];
+      by.set(c.itemId, e);
+    }
+    const top = [...by.entries()].filter(([, e]) => e.score > 0).sort((a, b) => b[1].score - a[1].score).slice(0, 20);
+    await hydrate(s, top.map(([id]) => id));
+    return top.map(([id, e]) => ({ item: itemOf(s, id), people: e.people.size, loved: e.loved, liked: e.liked }));
+  },
+  async myItems() {
+    const s = await S();
+    return s.checkIns.filter((c) => c.userId === ME).map((c) => ({ itemId: c.itemId, verdict: c.verdict, genres: itemOf(s, c.itemId).genres ?? [] }));
+  },
   async recommend(item, toIds, message) {
     const s = await S();
     keep(s, item);

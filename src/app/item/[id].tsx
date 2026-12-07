@@ -28,6 +28,19 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 const HERO = 460;
 const isPlaceCat = (c: Item['category']) => c === 'place' || c === 'experience' || c === 'food';
 
+/** The main button, in the right words for each kind of thing. */
+const DONE: Record<Item['category'], string> = {
+  movie: 'I watched this',
+  tv: 'I watched this',
+  book: 'I read this',
+  game: 'I played this',
+  place: 'I have been here',
+  country: 'I have been here',
+  food: 'I ate here',
+  experience: 'I did this',
+  adventure: 'I did this',
+};
+
 export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
@@ -73,7 +86,7 @@ export default function ItemDetail() {
     ? { label: playing ? 'Close Trailer' : 'Play Trailer', icon: playing ? 'close' : 'play', onPress: () => setPlaying((p) => !p) }
     : isPlace
       ? { label: 'Open in Maps', icon: 'map', onPress: () => Linking.openURL(mapUrl) }
-      : { label: item.category === 'book' ? 'I read this' : item.category === 'game' ? 'I played this' : 'I watched this', icon: 'checkmark-circle', onPress: checkIn };
+      : { label: DONE[item.category], icon: 'checkmark-circle', onPress: checkIn };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

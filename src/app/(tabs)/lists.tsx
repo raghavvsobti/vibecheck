@@ -1,44 +1,50 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { FriendVerdicts, picksByItem } from '@/components/FriendVerdicts';
 import { Screen } from '@/components/Screen';
 import { SwipePager } from '@/components/SwipePager';
-import { EmptyState, PressScale, SectionLabel, Segmented, usePop } from '@/components/ui';
+import { Chip, EmptyState, PressScale, SectionLabel, usePop } from '@/components/ui';
 import { useFriendsPicks, useLists, useMediaSearch, useSavedIds, useSetDone, useToggleSave } from '@/hooks/data';
-import { categoryLabel, listKinds, type Category, type ListEntry, type ListKind } from '@/lib/types';
+import { categoryLabel, type Category, type ListEntry, type ListKind } from '@/lib/types';
 import { useTheme } from '@/theme';
 
-const FIND: Record<ListKind, { cats: Category[]; hint: string }> = {
-  watch: { cats: ['movie', 'tv'], hint: 'Add a movie or show' },
-  read: { cats: ['book'], hint: 'Add a book' },
-  play: { cats: ['game'], hint: 'Add a game' },
-  visit: { cats: ['place', 'country', 'food', 'experience', 'adventure'], hint: 'Add a place, country, restaurant or adventure' },
-};
+/** Tabs on Lists. Places, Food, Activities and Adventure all live in the Visit list, split by category here. */
+const TABS: { label: string; kind: ListKind; cats: Category[]; hint: string }[] = [
+  { label: 'Watch', kind: 'watch', cats: ['movie', 'tv'], hint: 'Add a movie or show' },
+  { label: 'Read', kind: 'read', cats: ['book'], hint: 'Add a book' },
+  { label: 'Play', kind: 'play', cats: ['game'], hint: 'Add a game' },
+  { label: 'Places', kind: 'visit', cats: ['place', 'country'], hint: 'Add a place or country' },
+  { label: 'Food', kind: 'visit', cats: ['food'], hint: 'Add a restaurant or cafe' },
+  { label: 'Activities', kind: 'visit', cats: ['experience'], hint: 'Add an activity, like an escape room' },
+  { label: 'Adventure', kind: 'visit', cats: ['adventure'], hint: 'Add an adventure, like skydiving' },
+];
 
 export default function Lists() {
   const { colors } = useTheme();
   const [tab, setTab] = useState(0);
   const [q, setQ] = useState('');
-  const kind = listKinds[tab].kind;
-  const { isRefetching, refetch } = useLists(kind);
+  const t = TABS[tab];
+  const { isRefetching, refetch } = useLists(t.kind);
   const searching = q.trim().length >= 2;
 
   return (
     <Screen title="Lists" onRefresh={refetch} refreshing={isRefetching}>
-      <Segmented options={listKinds.map((k) => k.label)} value={tab} onChange={setTab} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {TABS.map((x, i) => <Chip key={x.label} label={x.label} active={i === tab} onPress={() => setTab(i)} />)}
+      </ScrollView>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 44 }}>
         <Ionicons name="add-circle-outline" size={19} color={colors.muted} />
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder={FIND[kind].hint}
+          placeholder={t.hint}
           placeholderTextColor={colors.muted}
-          accessibilityLabel={FIND[kind].hint}
+          accessibilityLabel={t.hint}
           autoCorrect={false}
           returnKeyType="search"
           selectionColor={colors.accent}
@@ -51,15 +57,15 @@ export default function Lists() {
         ) : null}
       </View>
       {searching ? (
-        <AddResults q={q} cats={FIND[kind].cats} />
+        <AddResults q={q} cats={t.cats} />
       ) : (
         <View style={{ marginHorizontal: -16 }}>
           <SwipePager
-            count={listKinds.length}
+            count={TABS.length}
             index={tab}
             onIndexChange={setTab}
             placeholder={<View style={{ paddingHorizontal: 16 }}><RowsSkeleton count={5} /></View>}
-            renderPage={(i) => <ListPage kind={listKinds[i].kind} />}
+            renderPage={(i) => <ListPage kind={TABS[i].kind} cats={TABS[i].cats} />}
           />
         </View>
       )}
@@ -68,10 +74,10 @@ export default function Lists() {
 }
 
 /** One list (Watch, Read, Play or Visit). Swipe sideways for the next. */
-function ListPage({ kind }: { kind: ListKind }) {
+function ListPage({ kind, cats }: { kind: ListKind; cats: Category[] }) {
   const { colors } = useTheme();
   const { data, isLoading } = useLists(kind);
-  const rows = data ?? [];
+  const rows = (data ?? []).filter((r) => cats.includes(r.item.category));
   return (
     <View style={{ paddingHorizontal: 16, minHeight: 420 }}>
       {isLoading ? (

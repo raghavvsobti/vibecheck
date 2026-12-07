@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { forYou } from '@/lib/forYou';
 import { getNear, onNearChange, type NearPlace } from '@/lib/near';
 import { repo } from '@/lib/repo';
 import type { Category, CheckInInput, Item, ListKind, PartyInput, WatchEventInput } from '@/lib/types';
@@ -100,6 +101,20 @@ export function useDeleteCheckIn() {
 
 export const useHighlights = (id: string) => useQuery({ queryKey: ['profile', 'highlights', id], queryFn: () => repo.highlights(id) });
 export const useFriendsOf = (id: string) => useQuery({ queryKey: ['friends-of', id], queryFn: () => repo.friendsOf(id) });
+export const useHot = (categories?: Category[]) =>
+  useQuery({ queryKey: ['hot', categories?.join(',') ?? 'all'], queryFn: () => repo.hot(categories), staleTime: 10 * 60 * 1000 });
+
+/** Titles friends liked that you have not tried, ranked by your taste. */
+export function useForYou(categories?: Category[]) {
+  const picks = useFriendsPicks();
+  const mine = useQuery({ queryKey: ['my-items'], queryFn: () => repo.myItems(), staleTime: 5 * 60 * 1000 });
+  const data = useMemo(
+    () => (picks.data && mine.data ? forYou(picks.data.filter((p) => !categories?.length || categories.includes(p.item.category)), mine.data) : undefined),
+    [picks.data, mine.data, categories],
+  );
+  return { data, isLoading: picks.isLoading || mine.isLoading };
+}
+
 export const useParties = () => useQuery({ queryKey: ['parties'], queryFn: () => repo.parties() });
 
 export function usePartyActions() {

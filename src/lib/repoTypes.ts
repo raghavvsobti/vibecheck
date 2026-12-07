@@ -11,6 +11,8 @@ import type {
   Profile,
   ProfileInput,
   Party,
+  HotItem,
+  Verdict,
   Highlights,
   PartyInput,
   Birthday,
@@ -67,6 +69,10 @@ export interface Repo {
   highlights(userId: string): Promise<Highlights>;
   /** Friends of a friend (or yours). Empty unless you are friends with them. */
   friendsOf(userId: string): Promise<Profile[]>;
+  /** Most liked on the app lately. */
+  hot(categories?: Category[]): Promise<HotItem[]>;
+  /** Your own check-ins in short: which items and how you rated them. */
+  myItems(): Promise<{ itemId: string; verdict: Verdict; genres: string[] }[]>;
   postCheckIn(input: CheckInInput): Promise<void>;
   /** Opens your own uploaded book file in the share sheet (open it in a reader, save it, send it). */
   shareMyFile(filePath: string, name: string): Promise<void>;

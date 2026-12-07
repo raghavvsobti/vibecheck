@@ -897,6 +897,7 @@ export async function freeDetails(source: string, externalId: string, category?:
       const info = await wikiDetails(c.name, 'place').catch(() => emptyInfo());
       info.facts.unshift({ label: 'Continent', value: c.continent });
       info.image_url = flagUrl(c.code);
+      info.tags = [c.continent];
       return info;
     }
     case 'adventure': {
@@ -905,6 +906,7 @@ export async function freeDetails(source: string, externalId: string, category?:
       const info = await wikiDetails(a.wiki, 'place').catch(() => emptyInfo());
       info.facts.unshift({ label: 'Type', value: `${a.kind} adventure` });
       info.coords = undefined;
+      info.tags = [`${a.kind} adventure`];
       return info;
     }
     default:

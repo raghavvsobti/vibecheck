@@ -41,13 +41,23 @@ export function CompactFeedCard({ checkIn, mine = false }: { checkIn: CheckIn; m
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
           <VerdictPill verdict={checkIn.verdict} />
           <View style={{ flex: 1 }} />
+          {mine ? (
+            <PressScale
+              onPress={() => router.push({ pathname: '/check-in', params: { editId: checkIn.id } })}
+              accessibilityRole="button"
+              accessibilityLabel="Edit your check-in"
+              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : colors.fill }}
+            >
+              <Ionicons name="create-outline" size={17} color={colors.text} />
+            </PressScale>
+          ) : null}
           <PressScale
-            onPress={() => (mine ? router.push({ pathname: '/check-in', params: { editId: checkIn.id } }) : router.push({ pathname: '/send', params: { itemId: item.id } }))}
+            onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })}
             accessibilityRole="button"
-            accessibilityLabel={mine ? 'Edit your check-in' : `Send ${item.title} to friends`}
+            accessibilityLabel={`Send ${item.title} to friends`}
             style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : colors.fill }}
           >
-            <Ionicons name={mine ? 'create-outline' : 'paper-plane-outline'} size={17} color={colors.text} />
+            <Ionicons name="paper-plane-outline" size={17} color={colors.text} />
           </PressScale>
           {mine ? null : (
           <PressScale

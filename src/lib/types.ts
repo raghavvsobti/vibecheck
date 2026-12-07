@@ -250,3 +250,8 @@ export type Party = {
   me: 'host' | PartyStatus;
 };
 export type PartyInput = { kind: PartyKind; item?: Item; title: string; place?: string; startsAt: string; note?: string; guestIds: string[] };
+
+/** A title many people liked lately, across the whole app. Counts only, never who. */
+export type HotItem = { item: Item; people: number; loved: number; liked: number };
+/** Something you have not tried yet that friends liked, with the reason in words. */
+export type ForYouItem = { item: Item; reason: string; score: number };
