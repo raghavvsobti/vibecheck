@@ -5,7 +5,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ADVENTURES } from './adventures.ts';
 import { COUNTRIES, flagUrl } from './countries.ts';
-import { goodEnough, matchScore, rankByMatch, spellSuggest } from './smartSearch.ts';
+import { matchScore, rankByMatch, spellSuggest } from './smartSearch.ts';
 
 export type MediaCategory = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food' | 'country' | 'adventure';
 
@@ -634,7 +634,8 @@ async function photonSearch(q: string, c: MediaCategory, near?: Near, box = 0.6,
   ]);
   const localIds = new Set(local.map((r) => r.external_id));
   const seen = new Set<string>();
-  const all = [...local, ...wide].filter((r) => !seen.has(r.external_id) && !!seen.add(r.external_id));
+  // Photon also returns loose look-alikes from far away ("Xeno" for "xero"). Keep far ones only when the name is close.
+  const all = [...local.filter((r) => matchScore(r.title, q) >= 0.35), ...wide.filter((r) => matchScore(r.title, q) >= 0.6)].filter((r) => !seen.has(r.external_id) && !!seen.add(r.external_id));
   return rankByMatch(all, q, (r) => r.title, (r) => (localIds.has(r.external_id) ? 0.12 : 0));
 }
 
@@ -834,15 +835,15 @@ async function adventureSearch(q: string): Promise<MediaRow[]> {
  * and when nothing is close, the search runs again with Wikipedia's spelling suggestion.
  */
 export async function freeSearch(q: string, categories: MediaCategory[] | undefined, opts: FreeOptions = {}): Promise<MediaRow[]> {
-  const first = await freeSearchOnce(q, categories, opts);
-  if (goodEnough(first, q, (r) => r.title)) return rankByMatch(first, q, (r) => r.title);
-  const fix = await spellSuggest(q);
+  // Ask for a spelling fix at the same time, so a typo costs no extra wait.
+  const [first, fix] = await Promise.all([freeSearchOnce(q, categories, opts), spellSuggest(q)]);
   if (!fix) return rankByMatch(first, q, (r) => r.title);
   const second = await freeSearchOnce(fix, categories, opts);
   const seen = new Set<string>();
   const all = [...second, ...first].filter((r) => !seen.has(`${r.source}:${r.external_id}`) && !!seen.add(`${r.source}:${r.external_id}`));
+  // A title matching the corrected spelling beats one that shares the typo ("Sapiens" over "Homo Sapeins").
   return all
-    .map((r, i) => ({ r, i, s: Math.max(matchScore(r.title, q), matchScore(r.title, fix)) }))
+    .map((r, i) => ({ r, i, s: Math.max(matchScore(r.title, q), matchScore(r.title, fix) + 0.05) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .map((x) => x.r);
 }
