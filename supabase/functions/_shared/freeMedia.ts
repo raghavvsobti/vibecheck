@@ -4,7 +4,7 @@
 //   Books: Open Library, or Google Books when a key is set (keyless Google Books runs out of quota)
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export type MediaCategory = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience';
+export type MediaCategory = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food';
 
 export type MediaRow = {
   category: MediaCategory;
@@ -35,9 +35,11 @@ export type MediaInfo = {
   backdrop_url?: string;
 };
 
-export type FreeOptions = { country?: string; booksKey?: string };
+/** Where to look for restaurants and activities. */
+export type Near = { lat: number; lon: number };
+export type FreeOptions = { country?: string; booksKey?: string; near?: Near };
 
-export const FREE_SOURCES = ['tvmaze', 'google_books', 'openlibrary', 'wikipedia'];
+export const FREE_SOURCES = ['tvmaze', 'google_books', 'openlibrary', 'wikipedia', 'osm', 'custom'];
 export const isFreeSource = (s: string) => FREE_SOURCES.includes(s);
 
 export const emptyInfo = (): MediaInfo => ({ facts: [], tags: [], images: [], people: [], links: [], streaming: [] });
@@ -140,9 +142,11 @@ const PLACE_KINDS: [string, RegExp][] = [
 
 /** Turns any genre-ish strings (TMDB names, TVmaze, book subjects, a Wikipedia description) into our short list. */
 export function normGenres(input: (string | null | undefined)[], category?: MediaCategory, max = 4): string[] {
+  // Restaurants and activities already come with short labels (kind, cuisine). Keep them as they are.
+  if (category === 'food' || category === 'experience') return [...new Set(input.filter((x): x is string => !!x && x.length <= 24))].slice(0, max);
   const text = input.filter(Boolean).join(' | ').toLowerCase().replace(/&/g, ' | ');
   if (!text) return [];
-  if (category === 'place' || category === 'experience') {
+  if (category === 'place') {
     return PLACE_KINDS.filter(([, re]) => re.test(text)).map(([k]) => k).slice(0, 2);
   }
   const screen = ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Music', 'Mystery', 'Romance', 'Science Fiction', 'Thriller', 'Sports', 'Biography'];
@@ -492,11 +496,223 @@ export async function freeTrending(category: MediaCategory, opts: FreeOptions = 
     case 'game':
       return fill(await wikiMostRead('game').catch(() => []), 'game');
     case 'place':
-    case 'experience':
       return fill([], 'place');
+    case 'experience':
+    case 'food':
+      return osmNearby(category, opts.near).catch((e) => {
+        console.log(`osm: ${e}`);
+        return [];
+      });
     default:
       return [];
   }
+}
+
+
+// OpenStreetMap: restaurants and activities (ODbL, © OpenStreetMap contributors) --------------
+// Photon finds places by name. Overpass lists places of a kind around a point. Neither needs a key.
+
+const OSM_HEADERS = { 'User-Agent': APP_USER_AGENT };
+const PHOTON = 'https://photon.komoot.io/api/';
+const OVERPASS = 'https://overpass-api.de/api/interpreter';
+
+/** OSM tag → what people call it. Food is the "food" category, the rest are activities. */
+const FOOD_KINDS: Record<string, string> = {
+  'amenity=restaurant': 'Restaurant',
+  'amenity=cafe': 'Cafe',
+  'amenity=fast_food': 'Fast food',
+  'amenity=food_court': 'Food court',
+  'amenity=ice_cream': 'Ice cream',
+  'amenity=bar': 'Bar',
+  'amenity=pub': 'Pub',
+  'amenity=biergarten': 'Beer garden',
+  'shop=bakery': 'Bakery',
+  'shop=confectionery': 'Sweets',
+};
+const FUN_KINDS: Record<string, string> = {
+  'leisure=escape_game': 'Escape room',
+  'leisure=water_park': 'Water park',
+  'tourism=theme_park': 'Theme park',
+  'leisure=amusement_arcade': 'Arcade',
+  'leisure=bowling_alley': 'Bowling',
+  'leisure=trampoline_park': 'Trampoline park',
+  'leisure=miniature_golf': 'Mini golf',
+  'leisure=ice_rink': 'Ice rink',
+  'leisure=adult_gaming_centre': 'Gaming centre',
+  'tourism=zoo': 'Zoo',
+  'tourism=aquarium': 'Aquarium',
+  'amenity=cinema': 'Cinema',
+  'amenity=theatre': 'Theatre',
+  'amenity=karaoke_box': 'Karaoke',
+  'leisure=sports_centre': 'Sports centre',
+};
+const kindsFor = (c: MediaCategory) => (c === 'food' ? FOOD_KINDS : FUN_KINDS);
+
+/** Words people type, mapped to OSM tags. "escape room dubai" → escape rooms near you. */
+const KIND_WORDS: [RegExp, string][] = [
+  [/escape/i, 'leisure=escape_game'],
+  [/water ?park|aqua/i, 'leisure=water_park'],
+  [/theme ?park|amusement|bhoot|haunted|horror house/i, 'tourism=theme_park'],
+  [/arcade|gaming/i, 'leisure=amusement_arcade'],
+  [/bowling/i, 'leisure=bowling_alley'],
+  [/trampoline/i, 'leisure=trampoline_park'],
+  [/mini ?golf/i, 'leisure=miniature_golf'],
+  [/ice ?rink|skating/i, 'leisure=ice_rink'],
+  [/\bzoo\b/i, 'tourism=zoo'],
+  [/aquarium/i, 'tourism=aquarium'],
+  [/karaoke/i, 'amenity=karaoke_box'],
+  [/cafe|coffee/i, 'amenity=cafe'],
+  [/bakery|cake/i, 'shop=bakery'],
+  [/ice ?cream|gelato/i, 'amenity=ice_cream'],
+  [/\bbar\b|cocktail/i, 'amenity=bar'],
+  [/\bpub\b|brewery/i, 'amenity=pub'],
+  [/restaurant|dinner|lunch|food|eat/i, 'amenity=restaurant'],
+];
+
+/** Cuisine words for "biryani near me", "sushi", "pizza in Shimla". */
+const CUISINE = /(biryani|pizza|sushi|burger|chinese|italian|indian|thai|japanese|korean|mexican|lebanese|arabic|kebab|momo|south indian|north indian|punjabi|seafood|steak|vegan|vegetarian|dosa|shawarma|noodle|ramen|bbq|barbecue|tibetan|continental|mughlai)/i;
+
+const title = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+const cuisineOf = (tags: Record<string, string>) => (tags.cuisine ? tags.cuisine.split(';').map((c) => title(c.trim())).filter(Boolean).slice(0, 3) : []);
+const areaOf = (p: Record<string, any>) => p.district || p.locality || p.suburb || p.city || p['addr:suburb'] || p['addr:city'] || p.state;
+
+function kindOf(tags: Record<string, string>, c: MediaCategory): string | undefined {
+  const kinds = kindsFor(c);
+  for (const [k, label] of Object.entries(kinds)) {
+    const [key, val] = k.split('=');
+    if (tags[key] === val) return label;
+  }
+  return undefined;
+}
+
+/** Photon by name, limited to the kinds of this category, nearest first when we know where you are. */
+async function photonSearch(q: string, c: MediaCategory, near?: Near): Promise<MediaRow[]> {
+  const tags = Object.keys(kindsFor(c)).map((k) => `&osm_tag=${enc(k.replace('=', ':'))}`).join('');
+  const bias = near ? `&lat=${near.lat}&lon=${near.lon}&location_bias_scale=0.3` : '';
+  const j = await get(`${PHOTON}?q=${enc(q)}&limit=15&lang=en${tags}${bias}`, OSM_HEADERS);
+  return (j?.features ?? [])
+    .map((f: any) => {
+      const p = f.properties ?? {};
+      if (!p.name || !p.osm_id) return null;
+      const t: Record<string, string> = { [p.osm_key]: p.osm_value };
+      const kind = kindOf(t, c);
+      if (!kind) return null;
+      const area = areaOf(p);
+      return { category: c, source: 'osm', external_id: `${String(p.osm_type ?? 'N').charAt(0)}${p.osm_id}`, title: p.name, subtitle: [kind, area].filter(Boolean).join(' · '), image_url: null, genres: [kind] } as MediaRow;
+    })
+    .filter(Boolean) as MediaRow[];
+}
+
+async function overpass(query: string): Promise<any[]> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(OVERPASS, { method: 'POST', headers: { ...OSM_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `data=${enc(query)}`, signal: ctl.signal });
+    if (!r.ok) throw new Error(`overpass ${r.status}`);
+    return (await r.json())?.elements ?? [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const osmRow = (e: any, c: MediaCategory): MediaRow | null => {
+  const t = e.tags ?? {};
+  const kind = kindOf(t, c);
+  if (!t.name || !kind) return null;
+  const extra = c === 'food' ? cuisineOf(t) : [];
+  return {
+    category: c,
+    source: 'osm',
+    external_id: `${e.type.charAt(0).toUpperCase()}${e.id}`,
+    title: t['name:en'] || t.name,
+    subtitle: [extra[0] ?? kind, t['addr:suburb'] || t['addr:city']].filter(Boolean).join(' · ') || kind,
+    image_url: null,
+    genres: [kind, ...extra].slice(0, 4),
+  };
+};
+
+/** Places of the given kinds around a point. Better-documented places (website, cuisine, hours) come first. */
+async function osmAround(c: MediaCategory, near: Near, kinds: string[], radius = 8000, nameLike?: string): Promise<MediaRow[]> {
+  const name = nameLike ? `["name"~"${nameLike.replace(/["\\]/g, '')}",i]` : '["name"]';
+  const cuisine = nameLike ? `["cuisine"~"${nameLike.replace(/["\\]/g, '')}",i]` : null;
+  const parts = kinds.flatMap((k) => {
+    const [key, val] = k.split('=');
+    const base = `nwr(around:${radius},${near.lat},${near.lon})["${key}"="${val}"]`;
+    return cuisine ? [`${base}${name};`, `${base}${cuisine};`] : [`${base}${name};`];
+  });
+  const els = await overpass(`[out:json][timeout:18];(${parts.join('')});out tags center 80;`);
+  const score = (e: any) => ['website', 'contact:website', 'opening_hours', 'cuisine', 'phone', 'wikidata', 'brand'].filter((k) => e.tags?.[k]).length;
+  const seen = new Set<string>();
+  return els
+    .sort((a, b) => score(b) - score(a))
+    .map((e) => osmRow(e, c))
+    .filter((r): r is MediaRow => !!r && !seen.has(r.external_id) && !!seen.add(r.external_id))
+    .slice(0, 30);
+}
+
+async function osmSearch(q: string, c: MediaCategory, near?: Near): Promise<MediaRow[]> {
+  const jobs: Promise<MediaRow[]>[] = [photonSearch(q, c, near)];
+  if (near) {
+    const words = KIND_WORDS.filter(([re, k]) => re.test(q) && k in kindsFor(c)).map(([, k]) => k);
+    const cuisine = c === 'food' ? q.match(CUISINE)?.[1] : undefined;
+    if (cuisine) jobs.push(osmAround(c, near, ['amenity=restaurant', 'amenity=fast_food'], 10000, cuisine));
+    else if (words.length) jobs.push(osmAround(c, near, words, 15000));
+  }
+  const settled = await Promise.allSettled(jobs);
+  const out: MediaRow[] = [];
+  const seen = new Set<string>();
+  for (const s of settled.reverse()) if (s.status === 'fulfilled') for (const r of s.value) if (!seen.has(r.external_id)) (seen.add(r.external_id), out.push(r));
+  return out.slice(0, 30);
+}
+
+/** Popular-ish places near you, for the picker before you type. */
+async function osmNearby(c: MediaCategory, near?: Near): Promise<MediaRow[]> {
+  if (!near) return [];
+  const kinds = c === 'food' ? ['amenity=restaurant', 'amenity=cafe'] : Object.keys(FUN_KINDS).filter((k) => !/sports_centre|cinema|theatre/.test(k));
+  return osmAround(c, near, kinds, c === 'food' ? 3000 : 20000);
+}
+
+async function osmDetails(id: string, c?: MediaCategory): Promise<MediaInfo> {
+  const type = { N: 'node', W: 'way', R: 'relation' }[id.charAt(0)] ?? 'node';
+  const [e] = await overpass(`[out:json][timeout:15];${type}(${id.slice(1)});out tags center;`);
+  const info = emptyInfo();
+  if (!e) return info;
+  const t: Record<string, string> = e.tags ?? {};
+  const cat = c ?? 'experience';
+  const kind = kindOf(t, cat) ?? kindOf(t, 'food') ?? kindOf(t, 'experience');
+  const lat = e.lat ?? e.center?.lat;
+  const lon = e.lon ?? e.center?.lon;
+  const addr = [t['addr:housenumber'], t['addr:street'], t['addr:suburb'], t['addr:city'], t['addr:postcode']].filter(Boolean).join(', ');
+  const cuisine = cuisineOf(t);
+  info.description = t.description || [kind, cuisine.length ? `serving ${cuisine.join(', ')}` : '', t['addr:city'] ? `in ${t['addr:city']}` : ''].filter(Boolean).join(' ');
+  if (kind) info.facts.push({ label: 'Kind', value: kind });
+  if (cuisine.length) info.facts.push({ label: 'Cuisine', value: cuisine.join(', ') });
+  if (t.opening_hours) info.facts.push({ label: 'Hours', value: t.opening_hours });
+  if (addr) info.facts.push({ label: 'Address', value: addr });
+  const phone = t.phone || t['contact:phone'];
+  if (phone) info.facts.push({ label: 'Phone', value: phone });
+  if (t['diet:vegetarian'] === 'only' || t['diet:vegetarian'] === 'yes') info.facts.push({ label: 'Vegetarian', value: t['diet:vegetarian'] === 'only' ? 'Only vegetarian' : 'Has vegetarian' });
+  if (t.outdoor_seating === 'yes') info.facts.push({ label: 'Outdoor seating', value: 'Yes' });
+  if (t.delivery === 'yes') info.facts.push({ label: 'Delivery', value: 'Yes' });
+  info.tags = [kind, ...cuisine].filter(Boolean) as string[];
+  const site = t.website || t['contact:website'] || t.url;
+  if (site) info.links.push({ label: 'Website', url: /^https?:/.test(site) ? site : `https://${site}` });
+  if (t['contact:instagram']) info.links.push({ label: 'Instagram', url: t['contact:instagram'].startsWith('http') ? t['contact:instagram'] : `https://instagram.com/${t['contact:instagram'].replace(/^@/, '')}` });
+  if (lat && lon) {
+    info.coords = { lat, lon };
+    info.links.push({ label: 'Directions', url: `https://www.google.com/maps/search/?api=1&query=${lat},${lon}` });
+  }
+  info.credit = '© OpenStreetMap contributors';
+  return info;
+}
+
+/** Finds a city or town to search around. */
+export async function geocodeCity(name: string): Promise<(Near & { label: string }) | null> {
+  const j = await get(`${PHOTON}?q=${enc(name)}&limit=1&lang=en&osm_tag=place`, OSM_HEADERS).catch(() => null);
+  const f = j?.features?.[0];
+  if (!f) return null;
+  const [lon, lat] = f.geometry.coordinates;
+  return { lat, lon, label: [f.properties.name, f.properties.country].filter(Boolean).join(', ') };
 }
 
 // Public API -----------------------------------------------------------------
@@ -509,7 +725,9 @@ export async function freeSearch(q: string, categories: MediaCategory[] | undefi
   if (want.includes('tv')) jobs.push(tvmazeSearch(q));
   if (want.includes('book')) jobs.push(booksSearch(q, opts.booksKey));
   if (want.includes('game')) jobs.push(wikiSearch(q, 'game'));
-  if (want.includes('place') || want.includes('experience')) jobs.push(wikiSearch(q, 'place'));
+  if (want.includes('place')) jobs.push(wikiSearch(q, 'place'));
+  if (want.includes('food')) jobs.push(osmSearch(q, 'food', opts.near));
+  if (want.includes('experience')) jobs.push(osmSearch(q, 'experience', opts.near));
   const settled = await Promise.allSettled(jobs);
   const seen = new Set<string>();
   const out: MediaRow[] = [];
@@ -537,6 +755,8 @@ export async function freeDetails(source: string, externalId: string, category?:
       return openLibraryDetails(externalId);
     case 'wikipedia':
       return wikiDetails(externalId, category);
+    case 'osm':
+      return osmDetails(externalId, category);
     default:
       return emptyInfo();
   }
