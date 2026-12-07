@@ -588,12 +588,12 @@ function kindOf(tags: Record<string, string>, c: MediaCategory): string | undefi
 }
 
 /** Photon by name, limited to the kinds of this category, nearest first when we know where you are. */
-async function photonSearch(q: string, c: MediaCategory, near?: Near): Promise<MediaRow[]> {
+async function photonSearch(q: string, c: MediaCategory, near?: Near, box = 0.6, worldwide = true): Promise<MediaRow[]> {
   const tags = Object.keys(kindsFor(c)).map((k) => `&osm_tag=${enc(k.replace('=', ':'))}`).join('');
   const base = `${PHOTON}?q=${enc(q)}&limit=15&lang=en${tags}`;
   // Look within about 60 km of you first. A name from elsewhere ("Escape the Room Dubai") still works worldwide.
-  let j = near ? await get(`${base}&lat=${near.lat}&lon=${near.lon}&bbox=${near.lon - 0.6},${near.lat - 0.6},${near.lon + 0.6},${near.lat + 0.6}`, OSM_HEADERS).catch(() => null) : null;
-  if (!j?.features?.length) j = await get(`${base}${near ? `&lat=${near.lat}&lon=${near.lon}` : ''}`, OSM_HEADERS);
+  let j = near ? await get(`${base}&lat=${near.lat}&lon=${near.lon}&bbox=${near.lon - box},${near.lat - box},${near.lon + box},${near.lat + box}`, OSM_HEADERS).catch(() => null) : null;
+  if (!j?.features?.length && worldwide) j = await get(`${base}${near ? `&lat=${near.lat}&lon=${near.lon}` : ''}`, OSM_HEADERS);
   return (j?.features ?? [])
     .map((f: any) => {
       const p = f.properties ?? {};
@@ -688,7 +688,13 @@ async function osmSearch(q: string, c: MediaCategory, near?: Near): Promise<Medi
 async function osmNearby(c: MediaCategory, near?: Near): Promise<MediaRow[]> {
   if (!near) return [];
   const kinds = c === 'food' ? ['amenity=restaurant', 'amenity=cafe'] : Object.keys(FUN_KINDS).filter((k) => !/sports_centre|cinema|theatre/.test(k));
-  return osmAround(c, near, kinds, c === 'food' ? 2500 : 15000, undefined, 15000);
+  // Overpass lists everything nearby but is often busy. Photon, asked for kind words, is the quick backup.
+  const words = c === 'food' ? ['restaurant', 'cafe', 'dhaba', 'bakery'] : ['water park', 'escape room', 'amusement park', 'bowling', 'zoo', 'arcade', 'ice rink'];
+  const [op, ...ph] = await Promise.allSettled([osmAround(c, near, kinds, c === 'food' ? 2500 : 15000, undefined, 10000), ...words.map((w) => photonSearch(w, c, near, c === 'food' ? 0.08 : 0.4, false))]);
+  const seen = new Set<string>();
+  const out: MediaRow[] = [];
+  for (const s of [op, ...ph]) if (s.status === 'fulfilled') for (const r of s.value) if (!seen.has(r.external_id)) (seen.add(r.external_id), out.push(r));
+  return out.slice(0, 30);
 }
 
 async function osmDetails(id: string, c?: MediaCategory): Promise<MediaInfo> {

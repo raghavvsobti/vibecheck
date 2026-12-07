@@ -29,4 +29,9 @@ for (const cat of ['food', 'experience'] as const) {
   const rows = await freeTrending(cat, { near: shimla ?? undefined });
   console.log(`\nnearby ${cat} Shimla: ${rows.length} in ${Date.now() - t0}ms`, rows.slice(0, 6).map((r) => r.title).join(' | '));
 }
+for (const u of ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']) {
+  const t0 = Date.now();
+  const r = await fetch(u, { method: 'POST', headers: { 'User-Agent': 'Nextflix/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent('[out:json];node(around:500,31.104,77.17)[amenity=cafe];out 3;') }).then((r) => `${r.status}`).catch((e) => String(e));
+  console.log('mirror', u, r, Date.now() - t0, 'ms');
+}
 process.exit(fails ? 1 : 0);
