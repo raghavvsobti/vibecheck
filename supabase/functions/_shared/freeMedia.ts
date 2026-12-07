@@ -3,8 +3,11 @@
 //   Movies, places and games: Wikipedia (CC BY-SA)     TV: TVmaze (CC BY-SA)
 //   Books: Open Library, or Google Books when a key is set (keyless Google Books runs out of quota)
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { ADVENTURES } from './adventures.ts';
+import { COUNTRIES, flagUrl } from './countries.ts';
+import { goodEnough, matchScore, rankByMatch, spellSuggest } from './smartSearch.ts';
 
-export type MediaCategory = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food';
+export type MediaCategory = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food' | 'country' | 'adventure';
 
 export type MediaRow = {
   category: MediaCategory;
@@ -39,7 +42,7 @@ export type MediaInfo = {
 export type Near = { lat: number; lon: number };
 export type FreeOptions = { country?: string; booksKey?: string; near?: Near };
 
-export const FREE_SOURCES = ['tvmaze', 'google_books', 'openlibrary', 'wikipedia', 'osm', 'custom'];
+export const FREE_SOURCES = ['tvmaze', 'google_books', 'openlibrary', 'wikipedia', 'osm', 'custom', 'country', 'adventure'];
 export const isFreeSource = (s: string) => FREE_SOURCES.includes(s);
 
 export const emptyInfo = (): MediaInfo => ({ facts: [], tags: [], images: [], people: [], links: [], streaming: [] });
@@ -143,7 +146,7 @@ const PLACE_KINDS: [string, RegExp][] = [
 /** Turns any genre-ish strings (TMDB names, TVmaze, book subjects, a Wikipedia description) into our short list. */
 export function normGenres(input: (string | null | undefined)[], category?: MediaCategory, max = 4): string[] {
   // Restaurants and activities already come with short labels (kind, cuisine). Keep them as they are.
-  if (category === 'food' || category === 'experience') return [...new Set(input.filter((x): x is string => !!x && x.length <= 24))].slice(0, max);
+  if (category === 'food' || category === 'experience' || category === 'country' || category === 'adventure') return [...new Set(input.filter((x): x is string => !!x && x.length <= 24))].slice(0, max);
   const text = input.filter(Boolean).join(' | ').toLowerCase().replace(/&/g, ' | ');
   if (!text) return [];
   if (category === 'place') {
@@ -497,6 +500,10 @@ export async function freeTrending(category: MediaCategory, opts: FreeOptions = 
       return fill(await wikiMostRead('game').catch(() => []), 'game');
     case 'place':
       return fill([], 'place');
+    case 'country':
+      return POPULAR_COUNTRIES.map(countryRow).filter((r): r is MediaRow => !!r);
+    case 'adventure':
+      return adventureRows(ADVENTURES.slice(0, 18));
     case 'experience':
     case 'food':
       return osmNearby(category, opts.near).catch((e) => {
@@ -515,7 +522,7 @@ export async function freeTrending(category: MediaCategory, opts: FreeOptions = 
 const OSM_HEADERS = { 'User-Agent': APP_USER_AGENT };
 const PHOTON = 'https://photon.komoot.io/api/';
 // The main Overpass server is often busy, so try a few public mirrors in turn.
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const OVERPASS = ['https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const NOMINATIM = 'https://nominatim.openstreetmap.org/lookup';
 
 /** OSM tag → what people call it. Food is the "food" category, the rest are activities. */
@@ -530,6 +537,11 @@ const FOOD_KINDS: Record<string, string> = {
   'amenity=biergarten': 'Beer garden',
   'shop=bakery': 'Bakery',
   'shop=confectionery': 'Sweets',
+  'shop=pastry': 'Bakery',
+  'shop=coffee': 'Cafe',
+  'shop=deli': 'Deli',
+  'amenity=juice_bar': 'Juice bar',
+  'amenity=nightclub': 'Nightclub',
 };
 const FUN_KINDS: Record<string, string> = {
   'leisure=escape_game': 'Escape room',
@@ -547,6 +559,13 @@ const FUN_KINDS: Record<string, string> = {
   'amenity=theatre': 'Theatre',
   'amenity=karaoke_box': 'Karaoke',
   'leisure=sports_centre': 'Sports centre',
+  'tourism=attraction': 'Attraction',
+  'leisure=resort': 'Resort',
+  'leisure=golf_course': 'Golf',
+  'leisure=horse_riding': 'Horse riding',
+  'leisure=dance': 'Dance',
+  'amenity=planetarium': 'Planetarium',
+  'leisure=amusement_ride': 'Ride',
 };
 const kindsFor = (c: MediaCategory) => (c === 'food' ? FOOD_KINDS : FUN_KINDS);
 
@@ -588,18 +607,13 @@ function kindOf(tags: Record<string, string>, c: MediaCategory): string | undefi
 }
 
 /** Photon by name, limited to the kinds of this category, nearest first when we know where you are. */
-async function photonSearch(q: string, c: MediaCategory, near?: Near, box = 0.6, worldwide = true): Promise<MediaRow[]> {
-  const tags = Object.keys(kindsFor(c)).map((k) => `&osm_tag=${enc(k.replace('=', ':'))}`).join('');
-  const base = `${PHOTON}?q=${enc(q)}&limit=15&lang=en${tags}`;
-  // Look within about 60 km of you first. A name from elsewhere ("Escape the Room Dubai") still works worldwide.
-  let j = near ? await get(`${base}&lat=${near.lat}&lon=${near.lon}&bbox=${near.lon - box},${near.lat - box},${near.lon + box},${near.lat + box}`, OSM_HEADERS).catch(() => null) : null;
-  if (!j?.features?.length && worldwide) j = await get(`${base}${near ? `&lat=${near.lat}&lon=${near.lon}` : ''}`, OSM_HEADERS);
+async function photonQuery(url: string, c: MediaCategory): Promise<MediaRow[]> {
+  const j = await get(url, OSM_HEADERS);
   return (j?.features ?? [])
     .map((f: any) => {
       const p = f.properties ?? {};
       if (!p.name || !p.osm_id) return null;
-      const t: Record<string, string> = { [p.osm_key]: p.osm_value };
-      const kind = kindOf(t, c);
+      const kind = kindOf({ [p.osm_key]: p.osm_value }, c);
       if (!kind) return null;
       const area = areaOf(p);
       return { category: c, source: 'osm', external_id: `${String(p.osm_type ?? 'N').charAt(0)}${p.osm_id}`, title: p.name, subtitle: [kind, area].filter(Boolean).join(' · '), image_url: null, genres: [kind] } as MediaRow;
@@ -607,7 +621,23 @@ async function photonSearch(q: string, c: MediaCategory, near?: Near, box = 0.6,
     .filter(Boolean) as MediaRow[];
 }
 
-/** Tries the mirrors in turn within a total time budget. */
+/**
+ * Photon by name, near you and worldwide at once. Photon forgives small typos and matches word starts ("xero" → "Xero Degrees").
+ * Places near you get a small boost, then the closest spelling wins.
+ */
+async function photonSearch(q: string, c: MediaCategory, near?: Near, box = 0.6, worldwide = true): Promise<MediaRow[]> {
+  const tags = Object.keys(kindsFor(c)).map((k) => `&osm_tag=${enc(k.replace('=', ':'))}`).join('');
+  const base = `${PHOTON}?q=${enc(q)}&limit=20&lang=en${tags}`;
+  const [local, wide] = await Promise.all([
+    near ? photonQuery(`${base}&lat=${near.lat}&lon=${near.lon}&bbox=${near.lon - box},${near.lat - box},${near.lon + box},${near.lat + box}`, c).catch(() => []) : Promise.resolve([] as MediaRow[]),
+    worldwide ? photonQuery(`${base}${near ? `&lat=${near.lat}&lon=${near.lon}` : ''}`, c).catch(() => []) : Promise.resolve([] as MediaRow[]),
+  ]);
+  const localIds = new Set(local.map((r) => r.external_id));
+  const seen = new Set<string>();
+  const all = [...local, ...wide].filter((r) => !seen.has(r.external_id) && !!seen.add(r.external_id));
+  return rankByMatch(all, q, (r) => r.title, (r) => (localIds.has(r.external_id) ? 0.12 : 0));
+}
+
 async function overpass(query: string, budgetMs = 12000): Promise<any[]> {
   let last: unknown;
   const end = Date.now() + budgetMs;
@@ -762,11 +792,63 @@ export async function geocodeCity(name: string): Promise<(Near & { label: string
   return { lat, lon, label: [f.properties.name, f.properties.country].filter(Boolean).join(', ') };
 }
 
+
+// Countries and adventures: our own lists, so typos and short forms ("uae", "sky dive") always work. ---------
+
+function countryRow(code: string): MediaRow | null {
+  const c = COUNTRIES.find((x) => x.code === code);
+  return c ? { category: 'country', source: 'country', external_id: c.code, title: c.name, subtitle: c.continent, image_url: flagUrl(c.code), backdrop_url: flagUrl(c.code, 1280), genres: [c.continent] } : null;
+}
+
+function countrySearch(q: string): MediaRow[] {
+  return COUNTRIES.map((c) => ({ c, s: Math.max(matchScore(c.name, q), ...(c.aka ?? []).map((a) => matchScore(a, q) - 0.02)) }))
+    .filter((x) => x.s >= 0.55)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 10)
+    .map((x) => countryRow(x.c.code)!)
+    .filter(Boolean);
+}
+
+const POPULAR_COUNTRIES = ['IN', 'AE', 'TH', 'SG', 'GB', 'US', 'FR', 'IT', 'CH', 'JP', 'MV', 'ID', 'LK', 'NP', 'TR', 'ES', 'AU', 'MY'];
+
+async function adventureRows(list: typeof ADVENTURES): Promise<MediaRow[]> {
+  // Photos from each activity's Wikipedia article, fetched together.
+  const pics = await wikiTitles(list.map((a) => a.wiki), 'place').catch(() => [] as MediaRow[]);
+  const img = new Map(pics.map((p) => [p.external_id, p.image_url]));
+  return list.map((a) => ({ category: 'adventure', source: 'adventure', external_id: a.slug, title: a.name, subtitle: `${a.kind} adventure`, image_url: img.get(a.wiki) ?? [...img.entries()].find(([k]) => k.toLowerCase() === a.wiki.toLowerCase())?.[1] ?? null, backdrop_url: null, genres: [a.kind] }));
+}
+
+async function adventureSearch(q: string): Promise<MediaRow[]> {
+  const hits = ADVENTURES.map((a) => ({ a, s: Math.max(matchScore(a.name, q), ...(a.aka ?? []).map((x) => matchScore(x, q) - 0.02)) }))
+    .filter((x) => x.s >= 0.55)
+    .sort((x, y) => y.s - x.s)
+    .slice(0, 8)
+    .map((x) => x.a);
+  return hits.length ? adventureRows(hits) : [];
+}
+
 // Public API -----------------------------------------------------------------
 
-/** Searches the free sources for the given categories. One failing source never breaks the rest. */
+/**
+ * Searches the free sources, forgiving typos: results are ranked by how close they are to what was typed,
+ * and when nothing is close, the search runs again with Wikipedia's spelling suggestion.
+ */
 export async function freeSearch(q: string, categories: MediaCategory[] | undefined, opts: FreeOptions = {}): Promise<MediaRow[]> {
-  const want = categories?.length ? categories : (['movie', 'tv', 'book', 'game', 'place'] as MediaCategory[]);
+  const first = await freeSearchOnce(q, categories, opts);
+  if (goodEnough(first, q, (r) => r.title)) return rankByMatch(first, q, (r) => r.title);
+  const fix = await spellSuggest(q);
+  if (!fix) return rankByMatch(first, q, (r) => r.title);
+  const second = await freeSearchOnce(fix, categories, opts);
+  const seen = new Set<string>();
+  const all = [...second, ...first].filter((r) => !seen.has(`${r.source}:${r.external_id}`) && !!seen.add(`${r.source}:${r.external_id}`));
+  return all
+    .map((r, i) => ({ r, i, s: Math.max(matchScore(r.title, q), matchScore(r.title, fix)) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.r);
+}
+
+async function freeSearchOnce(q: string, categories: MediaCategory[] | undefined, opts: FreeOptions = {}): Promise<MediaRow[]> {
+  const want = categories?.length ? categories : (['movie', 'tv', 'book', 'game', 'place', 'country', 'adventure'] as MediaCategory[]);
   const jobs: Promise<MediaRow[]>[] = [];
   if (want.includes('movie')) jobs.push(wikiSearch(q, 'movie'));
   if (want.includes('tv')) jobs.push(tvmazeSearch(q));
@@ -774,6 +856,8 @@ export async function freeSearch(q: string, categories: MediaCategory[] | undefi
   if (want.includes('game')) jobs.push(wikiSearch(q, 'game'));
   if (want.includes('place')) jobs.push(wikiSearch(q, 'place'));
   if (want.includes('food')) jobs.push(osmSearch(q, 'food', opts.near));
+  if (want.includes('country')) jobs.push(Promise.resolve(countrySearch(q)));
+  if (want.includes('adventure')) jobs.push(adventureSearch(q));
   if (want.includes('experience')) jobs.push(osmSearch(q, 'experience', opts.near));
   const settled = await Promise.allSettled(jobs);
   const seen = new Set<string>();
@@ -804,6 +888,22 @@ export async function freeDetails(source: string, externalId: string, category?:
       return wikiDetails(externalId, category);
     case 'osm':
       return osmDetails(externalId, category);
+    case 'country': {
+      const c = COUNTRIES.find((x) => x.code === externalId);
+      if (!c) return emptyInfo();
+      const info = await wikiDetails(c.name, 'place').catch(() => emptyInfo());
+      info.facts.unshift({ label: 'Continent', value: c.continent });
+      info.image_url = flagUrl(c.code);
+      return info;
+    }
+    case 'adventure': {
+      const a = ADVENTURES.find((x) => x.slug === externalId);
+      if (!a) return emptyInfo();
+      const info = await wikiDetails(a.wiki, 'place').catch(() => emptyInfo());
+      info.facts.unshift({ label: 'Type', value: `${a.kind} adventure` });
+      info.coords = undefined;
+      return info;
+    }
     default:
       return emptyInfo();
   }
