@@ -18,14 +18,14 @@ import { DUR, ease, fade } from '@/theme/motion';
 export default function Send() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ itemId?: string }>();
+  const params = useLocalSearchParams<{ itemId?: string; to?: string }>();
   // Opened without a title: pick one first, from what you watched and read.
   const [chosen, setChosen] = useState<Item | null>(null);
   const itemId = params.itemId ?? chosen?.id ?? '';
   const details = useItemDetails(itemId);
   const friends = useFriends();
   const send = useRecommend();
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(params.to ? [params.to] : []);
   const [q, setQ] = useState('');
   const [note, setNote] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);

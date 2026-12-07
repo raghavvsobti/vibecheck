@@ -215,7 +215,7 @@ function Actions({ relation, profile, onRequest, onAccept, onRemove, onUnblock }
   );
 
   const friendOptions: SheetOption[] = [
-    { label: 'Send a pick', icon: 'paper-plane-outline', onPress: () => router.push({ pathname: '/check-in', params: { to: profile.id } }) },
+    { label: 'Send a pick', icon: 'paper-plane-outline', onPress: () => router.push({ pathname: '/send', params: { to: profile.id } }) },
     {
       label: 'Unfriend',
       icon: 'person-remove-outline',
@@ -231,7 +231,7 @@ function Actions({ relation, profile, onRequest, onAccept, onRemove, onUnblock }
       {relation === 'friend' ? (
         <>
           {btn('Friends', () => setSheet(true), false, 'chevron-down')}
-          {btn('Send a pick', () => router.push({ pathname: '/check-in', params: { to: profile.id } }), true)}
+          {btn('Send a pick', () => router.push({ pathname: '/send', params: { to: profile.id } }), true)}
         </>
       ) : relation === 'incoming' ? (
         <>
