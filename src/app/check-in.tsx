@@ -1,11 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckInDetails, type Details } from '@/components/CheckInDetails';
+import { Aurora } from '@/components/fx/Aurora';
+import { Burst } from '@/components/fx/Burst';
 import { Poster } from '@/components/Poster';
+import { DUR, ease, fade } from '@/theme/motion';
 import { Avatar, Chip, PressScale, SectionLabel, Separator, usePop } from '@/components/ui';
 import { useAuth } from '@/state/auth';
 import { useDeleteCheckIn, useFriends, useNear, useMediaSearch, usePostCheckIn, useTrending, useUpdateCheckIn } from '@/hooks/data';
@@ -79,6 +83,7 @@ export default function CheckInSheet() {
   const near = useNear();
   const friends = useFriends();
   const post = usePostCheckIn();
+  const [checked, setChecked] = useState(false);
   const update = useUpdateCheckIn();
   const del = useDeleteCheckIn();
   const busy = post.isPending || update.isPending;
@@ -133,10 +138,32 @@ export default function CheckInSheet() {
       withText: whenWith.withText,
       ...details,
     };
-    const done = { onSuccess: () => router.back(), onError: (e: Error) => setError(e.message || 'Could not save. Try again.') };
-    if (params.editId) update.mutate({ id: params.editId, input }, done);
-    else post.mutate(input, done);
+    const onError = (e: Error) => setError(e.message || 'Could not save. Try again.');
+    if (params.editId) update.mutate({ id: params.editId, input }, { onSuccess: () => router.back(), onError });
+    else
+      post.mutate(input, {
+        onError,
+        onSuccess: () => {
+          if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          setChecked(true);
+          setTimeout(() => router.back(), 1500);
+        },
+      });
   };
+
+  if (checked && item) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 32 }}>
+        <Aurora strength={0.7} />
+        <Burst color={colors.verdictSolid[verdict]} />
+        <Animated.View entering={ZoomIn.duration(DUR.slow).easing(ease)} style={{ width: 96, height: 96, borderRadius: 30, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', shadowColor: colors.accent, shadowOpacity: 0.8, shadowRadius: 24, shadowOffset: { width: 0, height: 0 }, elevation: 12 }}>
+          <Ionicons name="checkmark-sharp" size={62} color={colors.onAccent} />
+        </Animated.View>
+        <Animated.Text entering={fade(160)} style={{ fontSize: 30, fontWeight: '900', letterSpacing: -0.8, color: colors.text }}>Vibe checked</Animated.Text>
+        <Animated.Text entering={fade(260)} numberOfLines={2} style={{ fontSize: 17, fontWeight: '600', color: colors.text2, textAlign: 'center' }}>{`${item.title} · ${verdictLabel[verdict]}`}</Animated.Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 30, gap: 18 }}>

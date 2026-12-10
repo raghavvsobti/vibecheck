@@ -12,7 +12,7 @@ import { Poster } from './Poster';
 import { PressScale } from './ui';
 import { useAllHistory, useFriendsPicks, useMyItems } from '@/hooks/data';
 import { topCategories, type Profile, type Verdict } from '@/lib/types';
-import { compare, persona, surprisePool, vibeCheck } from '@/lib/vibe';
+import { compare, persona, surprisePool, vibeCheck, weekStreak } from '@/lib/vibe';
 import { useTheme, verdictLabel } from '@/theme';
 import { DUR, ease } from '@/theme/motion';
 
@@ -48,6 +48,7 @@ export function VibeTypeCard({ profile, isSelf }: { profile: Profile; isSelf: bo
   const { colors } = useTheme();
   const all = useAllHistory(profile.id);
   const p = useMemo(() => persona(all.data), [all.data]);
+  const streak = useMemo(() => weekStreak(all.data), [all.data]);
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   if (all.isLoading) return null;
   const first = profile.displayName.split(' ')[0];
@@ -74,6 +75,12 @@ export function VibeTypeCard({ profile, isSelf }: { profile: Profile; isSelf: bo
               <Eyebrow color={colors.text2}>{isSelf ? 'Your vibe type' : `${first}'s vibe type`}</Eyebrow>
               <Text style={{ fontSize: 28, fontWeight: '900', letterSpacing: -0.8, color: colors.text }}>{p.title}</Text>
               <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text2 }}>{p.tone}</Text>
+              {streak >= 2 ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
+                  <Ionicons name="flame" size={14} color={colors.verdictFg.timepass} />
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.verdictFg.timepass }}>{`${streak} week streak`}</Text>
+                </View>
+              ) : null}
             </View>
           </View>
           {p.top.length ? (
@@ -89,11 +96,19 @@ export function VibeTypeCard({ profile, isSelf }: { profile: Profile; isSelf: bo
           <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text2 }}>{`VibeCheck · @${profile.handle}`}</Text>
         </View>
       </View>
-      {isSelf && p.total >= 3 ? (
-        <PressScale onPress={share} accessibilityRole="button" style={{ minHeight: 46, borderRadius: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
-          <Ionicons name="share-social-outline" size={18} color={colors.text} />
-          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>Share my vibe card</Text>
-        </PressScale>
+      {isSelf ? (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <PressScale onPress={() => router.push('/recap')} accessibilityRole="button" style={{ flex: 1, minHeight: 46, borderRadius: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
+            <Ionicons name="play" size={16} color={colors.onAccent} />
+            <Text style={{ fontSize: 15, fontWeight: '800', color: colors.onAccent }}>{`My ${new Date().getFullYear()} recap`}</Text>
+          </PressScale>
+          {p.total >= 3 ? (
+            <PressScale onPress={share} accessibilityRole="button" style={{ flex: 1, minHeight: 46, borderRadius: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
+              <Ionicons name="share-social-outline" size={18} color={colors.text} />
+              <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>Share card</Text>
+            </PressScale>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );

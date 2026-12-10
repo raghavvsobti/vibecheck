@@ -81,3 +81,58 @@ export function surprisePool(picks: CheckIn[], doneIds: Set<string>): { item: It
   }
   return out;
 }
+
+const when = (c: CheckIn) => new Date(c.doneOn ? `${c.doneOn}T12:00:00` : c.createdAt);
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+/** Monday-based week number since 1970, so streaks do not depend on the year. */
+const weekOf = (d: Date) => Math.floor((d.getTime() - 4 * 24 * 60 * 60 * 1000) / WEEK);
+
+/** Weeks in a row with at least one check-in, counting this week or last week as the latest. */
+export function weekStreak(all: CheckIn[], now = new Date()): number {
+  const weeks = new Set(all.map((c) => weekOf(when(c))));
+  let w = weekOf(now);
+  if (!weeks.has(w)) w -= 1;
+  let n = 0;
+  while (weeks.has(w)) {
+    n += 1;
+    w -= 1;
+  }
+  return n;
+}
+
+export type Recap = {
+  year: number;
+  total: number;
+  byCategory: { category: Category; count: number }[];
+  loved: number;
+  skipped: number;
+  lovedItems: Item[];
+  bestMonth: { name: string; count: number } | null;
+  countries: string[];
+  adventures: string[];
+  persona: Persona;
+};
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Everything one person checked in during a year, boiled down for the recap story. */
+export function recap(all: CheckIn[], year: number): Recap {
+  const list = latestPerItem(all.filter((c) => when(c).getFullYear() === year));
+  const p = persona(list);
+  const months = new Array<number>(12).fill(0);
+  for (const c of list) months[when(c).getMonth()] += 1;
+  const top = months.reduce((best, n, i) => (n > months[best] ? i : best), 0);
+  const titles = (cat: Category) => [...new Set(list.filter((c) => c.item.category === cat).map((c) => c.item.title))];
+  return {
+    year,
+    total: list.length,
+    byCategory: p.top,
+    loved: list.filter((c) => c.verdict === 'loved').length,
+    skipped: list.filter((c) => c.verdict === 'skip').length,
+    lovedItems: list.filter((c) => c.verdict === 'loved').map((c) => c.item),
+    bestMonth: list.length ? { name: MONTHS[top], count: months[top] } : null,
+    countries: titles('country'),
+    adventures: titles('adventure'),
+    persona: p,
+  };
+}
