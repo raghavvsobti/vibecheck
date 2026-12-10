@@ -1,4 +1,4 @@
--- Nextflix database schema (Supabase / Postgres).
+-- VibeCheck database schema (Supabase / Postgres).
 -- Run in the Supabase SQL editor, or save as a migration under supabase/migrations.
 
 create extension if not exists pg_trgm;

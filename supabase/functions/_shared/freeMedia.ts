@@ -48,7 +48,7 @@ export const isFreeSource = (s: string) => FREE_SOURCES.includes(s);
 export const emptyInfo = (): MediaInfo => ({ facts: [], tags: [], images: [], people: [], links: [], streaming: [] });
 
 /** Wikimedia asks every client to name itself with a contact link, and refuses generic ones. */
-export const APP_USER_AGENT = 'Nextflix/1.0 (https://github.com/raghavvsobti/nextflixapp)';
+export const APP_USER_AGENT = 'VibeCheck/1.0 (https://github.com/raghavvsobti/nextflixapp)';
 // Browsers drop User-Agent and send Api-User-Agent. Native apps and servers send both.
 const WIKI_HEADERS = { 'Api-User-Agent': APP_USER_AGENT, 'User-Agent': APP_USER_AGENT };
 

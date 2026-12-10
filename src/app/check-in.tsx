@@ -213,7 +213,7 @@ export default function CheckInSheet() {
       {item ? (
         <>
           <View>
-            <SectionLabel>Your verdict</SectionLabel>
+            <SectionLabel>How was the vibe?</SectionLabel>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {verdicts.map((v) => <VerdictButton key={v} v={v} selected={v === verdict} onPress={() => setVerdict(v)} />)}
             </View>
@@ -294,13 +294,21 @@ export default function CheckInSheet() {
   );
 }
 
+const VERDICT_ICON: Record<Verdict, keyof typeof Ionicons.glyphMap> = { loved: 'heart', liked: 'thumbs-up', timepass: 'time', skip: 'close-circle' };
+
 function VerdictButton({ v, selected, onPress }: { v: Verdict; selected: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   const pop = usePop(selected);
   return (
     <Animated.View style={[{ width: '48%' }, selected ? pop : null]}>
-      <PressScale onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }} style={{ minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? colors.verdictSolid[v] : colors.card }}>
-        <Text style={{ fontSize: 17, fontWeight: '600', color: selected ? '#FFFFFF' : colors.text }}>{verdictLabel[v]}</Text>
+      <PressScale
+        onPress={onPress}
+        accessibilityRole="radio"
+        accessibilityState={{ selected }}
+        style={{ minHeight: 58, borderRadius: 16, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? colors.verdictSolid[v] : colors.card, borderWidth: 1, borderColor: selected ? colors.verdictSolid[v] : colors.sep, shadowColor: colors.verdictSolid[v], shadowOpacity: selected ? 0.7 : 0, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, elevation: selected ? 8 : 0 }}
+      >
+        <Ionicons name={VERDICT_ICON[v]} size={19} color={selected ? '#FFFFFF' : colors.verdictFg[v]} />
+        <Text style={{ fontSize: 17, fontWeight: '700', color: selected ? '#FFFFFF' : colors.text }}>{verdictLabel[v]}</Text>
       </PressScale>
     </Animated.View>
   );

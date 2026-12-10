@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { forYou } from '@/lib/forYou';
 import { getNear, onNearChange, type NearPlace } from '@/lib/near';
 import { repo } from '@/lib/repo';
-import type { Category, CheckInInput, Item, ListKind, PartyInput, WatchEventInput } from '@/lib/types';
+import { topCategories, type Category, type CheckIn, type CheckInInput, Item, ListKind, PartyInput, WatchEventInput } from '@/lib/types';
 
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -27,6 +27,16 @@ export const useItemDetails = (id: string) => useQuery({ queryKey: ['item', id],
 export const useProfileView = (id: string) => useQuery({ queryKey: ['profile', id], queryFn: () => repo.profileView(id) });
 export const useHistory = (id: string, c: Category, enabled = true) =>
   useQuery({ queryKey: ['history', id, c], queryFn: () => repo.history(id, c), enabled });
+/** Every check-in of one person, across all categories. Shares the cache with useHistory. */
+export function useAllHistory(id: string, enabled = true) {
+  const results = useQueries({ queries: topCategories.map((c) => ({ queryKey: ['history', id, c.category], queryFn: () => repo.history(id, c.category), enabled: enabled && !!id })) });
+  const loading = results.some((r) => r.isLoading);
+  const stamp = results.map((r) => r.dataUpdatedAt).join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const data = useMemo<CheckIn[]>(() => results.flatMap((r) => r.data ?? []), [stamp]);
+  return { data, isLoading: loading };
+}
+export const useMyItems = () => useQuery({ queryKey: ['my-items'], queryFn: () => repo.myItems(), staleTime: 5 * 60 * 1000 });
 export const useTopTen = (id: string, c: Category) => useQuery({ queryKey: ['top10', id, c], queryFn: () => repo.topTen(id, c) });
 export const useTasteMatch = (id: string, c: Category, enabled: boolean) =>
   useQuery({ queryKey: ['taste', id, c], queryFn: () => repo.tasteMatch(id, c), enabled });
@@ -82,7 +92,7 @@ export function usePostCheckIn() {
   const inv = useInvalidate();
   return useMutation({
     mutationFn: (i: CheckInInput) => repo.postCheckIn(i),
-    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts']), 'item', 'profile', 'history'),
+    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts']), 'item', 'profile', 'history', 'my-items'),
   });
 }
 

@@ -1,42 +1,42 @@
 {
   "expo": {
-    "name": "Nextflix",
-    "slug": "nextflix",
+    "name": "VibeCheck",
+    "slug": "vibecheck",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.raghavvsobti.nextflix"
+      "bundleIdentifier": "com.raghavvsobti.vibecheck"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#141414",
+        "backgroundColor": "#0C0A12",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.raghavvsobti.nextflix"
+      "package": "com.raghavvsobti.vibecheck"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "nextflix",
+    "scheme": ["vibecheck", "nextflix"],
     "plugins": [
       "expo-router",
       [
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#E50914"
+          "color": "#C8FF3E"
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Nextflix uses your photos so you can pick a profile picture.",
+          "photosPermission": "VibeCheck uses your photos so you can pick a profile picture.",
           "cameraPermission": false,
           "microphonePermission": false
         }

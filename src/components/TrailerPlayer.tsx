@@ -4,7 +4,7 @@ import { WebView } from 'react-native-webview';
 
 // YouTube refuses embeds that send no referrer ("Error 153"). Load the player inside a page
 // with an app origin so the iframe request carries one.
-const origin = `https://${Constants.expoConfig?.ios?.bundleIdentifier ?? 'com.raghavvsobti.nextflix'}`;
+const origin = `https://${Constants.expoConfig?.ios?.bundleIdentifier ?? 'com.raghavvsobti.vibecheck'}`;
 
 const esc = (s: string) => s.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c] ?? c);
 

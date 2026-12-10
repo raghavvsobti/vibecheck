@@ -15,6 +15,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { imgSource, NetImage, Poster } from '@/components/Poster';
+import { VibeCheckHeader } from '@/components/Vibe';
+import { Aurora } from '@/components/fx/Aurora';
 import { TrailerPlayer } from '@/components/TrailerPlayer';
 import { Avatar, PressScale, Separator, usePop } from '@/components/ui';
 import { useItemDetails, useSavedIds, useToggleSave } from '@/hooks/data';
@@ -339,18 +341,11 @@ function ProviderRow({ provider }: { provider: Provider }) {
 function Verdicts({ data }: { data: NonNullable<ReturnType<typeof useItemDetails>['data']> }) {
   const { colors } = useTheme();
   const total = verdicts.reduce((n, v) => n + data.counts[v], 0);
-  const score = total > 0 ? Math.round(((data.counts.loved + data.counts.liked) / total) * 100) : null;
   return (
-    <Animated.View entering={enter(3)} style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, gap: 12 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{"Friends' Verdict"}</Text>
-        {score !== null ? <Text style={{ fontSize: 15, fontWeight: '600', color: colors.link }}>{`${score}% liked`}</Text> : null}
-      </View>
-      {total === 0 ? (
-        <Text style={{ fontSize: 15, color: colors.muted }}>No one in your circle has rated this yet. Be the first.</Text>
-      ) : (
-        verdicts.map((v, i) => <Bar key={v} v={v} index={i} count={data.counts[v]} total={total} />)
-      )}
+    <Animated.View entering={enter(3)} style={{ backgroundColor: colors.card, borderRadius: 22, padding: 16, gap: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.sep }}>
+      <Aurora strength={0.28} animated={false} />
+      <VibeCheckHeader counts={data.counts} />
+      {total === 0 ? null : verdicts.map((v, i) => <Bar key={v} v={v} index={i} count={data.counts[v]} total={total} />)}
       {data.notes.map((n) => (
         <View key={n.id} style={{ gap: 12 }}>
           <View style={{ height: 0.5, backgroundColor: colors.sep }} />

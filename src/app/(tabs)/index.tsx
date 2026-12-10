@@ -105,7 +105,7 @@ export default function Feed() {
                   ) : shown.length === 0 ? (
                     <EmptyState
                       title={data?.length ? 'Nothing here yet' : 'Your feed is empty'}
-                      body={data?.length ? 'No check-ins in this category. Swipe for others.' : 'Add friends in Search, or post your first check-in.'}
+                      body={data?.length ? 'No check-ins in this category. Swipe for others.' : 'Add friends in Search, or post your first vibe check.'}
                       action={
                         <PressScale onPress={() => router.push('/check-in')} style={{ minHeight: 44, paddingHorizontal: 20, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
                           <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>Check in</Text>

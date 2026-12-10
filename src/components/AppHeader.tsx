@@ -20,7 +20,7 @@ export function AppHeader({ title, right }: { title: string; right?: ReactNode }
   const { profile } = useAuth();
   const badge = useActivityBadge();
   const onActivity = usePathname() === '/activity';
-  const glass = isDark ? 'rgba(20,20,20,0.82)' : 'rgba(242,242,247,0.88)';
+  const glass = isDark ? 'rgba(12,10,18,0.86)' : 'rgba(244,242,248,0.9)';
 
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top, backgroundColor: Platform.OS === 'ios' ? 'transparent' : glass, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }}>
@@ -34,7 +34,7 @@ export function AppHeader({ title, right }: { title: string; right?: ReactNode }
             <Ionicons name="notifications-outline" size={24} color={colors.text} />
             {badge ? (
               <View style={{ position: 'absolute', top: 1, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#FFFFFF' }}>{badge > 99 ? '99+' : String(badge)}</Text>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.onAccent }}>{badge > 99 ? '99+' : String(badge)}</Text>
               </View>
             ) : null}
           </PressScale>

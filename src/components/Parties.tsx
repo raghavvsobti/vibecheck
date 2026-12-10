@@ -65,7 +65,7 @@ function PartyCard({ party: p }: { party: Party }) {
     `When: ${partyWhen(p.startsAt)}`,
     p.place ? `Where: ${p.place}` : '',
     p.note ? `Note: ${p.note}` : '',
-    `Hosted by ${p.host.displayName}. Say going or not in Nextflix, under Activity.`,
+    `Hosted by ${p.host.displayName}. Say going or not in VibeCheck, under Activity.`,
   ].filter(Boolean).join('\n');
 
   // A picture of this card, ready for WhatsApp or any chat.

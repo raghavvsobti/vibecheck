@@ -81,7 +81,7 @@ jobs:
         id: apk
         run: |
           MODE=$([ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && echo live || echo demo)
-          NAME="nextflix-${MODE}-${GITHUB_RUN_NUMBER}.apk"
+          NAME="vibecheck-${MODE}-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
@@ -95,7 +95,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: Nextflix APK ${{ github.run_number }} (${{ steps.apk.outputs.mode }})
+          name: VibeCheck APK ${{ github.run_number }} (${{ steps.apk.outputs.mode }})
           files: ${{ steps.apk.outputs.name }}
           make_latest: true
           body: |

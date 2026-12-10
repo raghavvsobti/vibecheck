@@ -107,7 +107,7 @@ function ListRow({ entry }: { entry: ListEntry }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep, opacity: on ? 0.5 : 1 }}>
       <PressScale onPress={() => setDone.mutate({ id: item.id, done: !on })} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Mark ${item.title} done`} style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={[{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? colors.accent : colors.muted, backgroundColor: on ? colors.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }, pop]}>
-          {on && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+          {on && <Ionicons name="checkmark" size={14} color={colors.onAccent} />}
         </Animated.View>
       </PressScale>
       <Poster item={item} width={40} height={54} radius={6} />

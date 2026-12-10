@@ -1,3 +1,5 @@
+import { AppMark } from '@/components/AppMark';
+import { Aurora } from '@/components/fx/Aurora';
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -56,7 +58,8 @@ export default function SignIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={[styles.wall, { transform: [{ rotate: '-8deg' }] }]}>
+      <Aurora strength={0.85} />
+      <View style={[styles.wall, { opacity: 0.38, transform: [{ rotate: '-8deg' }] }]}>
         {TILES.map((c, i) => (
           <Animated.View
             key={i}
@@ -69,8 +72,11 @@ export default function SignIn() {
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
         <Animated.View entering={enter(2)}>
-          <Text style={[styles.brand, { color: colors.accent }]}>Nextflix</Text>
-          <Text style={[styles.tagline, { color: colors.text }]}>What your friends loved.{'\n'}Watch, read, play and go next.</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <AppMark size={46} />
+            <Text style={[styles.brand, { color: colors.text }]}>VibeCheck</Text>
+          </View>
+          <Text style={[styles.tagline, { color: colors.text }]}>Loved it or skip it?{'\n'}Check the vibe with your friends.</Text>
         </Animated.View>
         <Animated.View entering={enter(3)} style={{ gap: 10, marginTop: 12 }}>
           {demo ? (
@@ -139,7 +145,7 @@ const styles = StyleSheet.create({
   wall: { position: 'absolute', top: -20, left: -30, right: -30, flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   fade: { position: 'absolute', left: 0, right: 0, top: 160, bottom: 0 },
   bottom: { position: 'absolute', left: 24, right: 24, bottom: 0, gap: 14 },
-  brand: { fontSize: 48, fontWeight: '800', letterSpacing: -1.4 },
+  brand: { fontSize: 44, fontWeight: '900', letterSpacing: -1.6 },
   tagline: { marginTop: 8, fontSize: 22, fontWeight: '600', lineHeight: 28 },
   input: { minHeight: 52, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontSize: 17 },
   btn: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

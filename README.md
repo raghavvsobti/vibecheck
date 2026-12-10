@@ -1,4 +1,4 @@
-# Nextflix
+# VibeCheck
 
 Friends recommend movies, TV, books, games and places. Check in, give a verdict (Loved it, Liked it, Timepass, Skip), keep a Top 10 per category, save to Watch, Read, Play and Visit lists.
 

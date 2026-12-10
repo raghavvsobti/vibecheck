@@ -2,7 +2,7 @@ name: Turn on Google sign-in
 
 # Turns on "Sign in with Google" in your Supabase project through the Management API.
 # Needs these repo secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
-# It also makes sure nextflix://auth-callback is in the allowed redirect URLs (adds it, never removes others).
+# It also makes sure vibecheck://auth-callback is in the allowed redirect URLs (adds it, never removes others).
 # See docs/google-sign-in.md.
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ jobs:
       REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-      APP_REDIRECT: nextflix://auth-callback
+      APP_REDIRECT: vibecheck://auth-callback
     steps:
       - name: Check the secrets are there
         run: |

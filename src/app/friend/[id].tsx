@@ -7,6 +7,7 @@ import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { HistoryList } from '@/components/HistoryList';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
+import { VibeMatchCard, VibeTypeCard } from '@/components/Vibe';
 import { Avatar, Chip, EmptyState, PressScale } from '@/components/ui';
 import { useBlockActions, useFriendActions, useFriendBirthdays, useHighlights, useHistory, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
 import { birthdayLabel, upcoming } from '@/lib/birthdays';
@@ -124,8 +125,11 @@ export default function FriendProfile() {
             <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, paddingVertical: 14 }}>
               <Stat value={String(view.data.checkinCount)} label="Check-ins" />
               <Stat value={String(view.data.friendCount)} label="Friends" divider onPress={relation === 'self' || relation === 'friend' ? () => router.push(`/friends/${id}`) : undefined} />
-              <Stat value={taste.data ? `${taste.data}%` : '-'} label="Taste match" highlight />
+              <Stat value={taste.data ? `${taste.data}%` : '-'} label="Vibe match" highlight />
             </View>
+
+            <VibeTypeCard profile={profile} isSelf={isSelf} />
+            {relation === 'friend' ? <VibeMatchCard friend={profile} /> : null}
 
             <HighlightsCard userId={id} first={relation === 'self' ? 'Your' : `${firstName}'s`} />
 
@@ -310,7 +314,7 @@ function HighlightsCard({ userId, first }: { userId: string; first: string }) {
           <View>
             <Avatar initials={initials(data.dearest.profile.displayName)} color={avatarColor(data.dearest.profile.id)} uri={data.dearest.profile.avatarUrl} size={44} />
             <View style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.card }}>
-              <Ionicons name="heart" size={11} color="#FFFFFF" />
+              <Ionicons name="heart" size={11} color={colors.onAccent} />
             </View>
           </View>
           <View style={{ flex: 1 }}>

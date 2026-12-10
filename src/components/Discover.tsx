@@ -5,6 +5,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { Poster } from './Poster';
 import { Bone } from './Skeleton';
 import { PressScale } from './ui';
+import { PickForMe } from './Vibe';
 import { useForYou, useHot, useTrending } from '@/hooks/data';
 import type { Category, Item } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -18,6 +19,7 @@ export function Discover({ categories }: { categories?: Category[] }) {
   const trending = useTrending(trendCats);
   return (
     <View style={{ gap: 22 }}>
+      <PickForMe />
       <Row
         title="For you"
         icon="sparkles"
@@ -57,8 +59,8 @@ function Row({ title, icon, items, loading, empty }: { title: string; icon: keyo
             <View>
               <Poster item={item} width={120} height={178} radius={10} />
               {title === 'Hot this week' && i < 10 ? (
-                <View style={{ position: 'absolute', top: 6, left: 6, minWidth: 24, height: 24, borderRadius: 6, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E50914' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>{i + 1}</Text>
+                <View style={{ position: 'absolute', top: 6, left: 6, minWidth: 24, height: 24, borderRadius: 6, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.onAccent }}>{i + 1}</Text>
                 </View>
               ) : null}
             </View>

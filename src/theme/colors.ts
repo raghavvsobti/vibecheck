@@ -26,55 +26,59 @@ export type Palette = {
   okBg: string;
   ok: string;
   loved: string;
+  /** Three brand colours for glow and gradients. */
+  glow: [string, string, string];
   verdictBg: Record<Verdict, string>;
   verdictFg: Record<Verdict, string>;
   verdictSolid: Record<Verdict, string>;
 };
 
-// Light: iOS system look.
+// Light: clean paper with a violet accent.
 export const light: Palette = {
-  bg: '#F2F2F7',
+  bg: '#F4F2F8',
   card: '#FFFFFF',
-  fill: '#E3E3E8',
+  fill: '#E7E3EF',
   thumb: '#FFFFFF',
-  text: '#000000',
-  text2: '#3A3A3C',
-  muted: '#6E6E73',
-  sep: '#C6C6C8',
-  accent: '#0071E3',
+  text: '#0C0A12',
+  text2: '#3A3644',
+  muted: '#6F6A7C',
+  sep: '#CFC9DB',
+  accent: '#6B3BFF',
   onAccent: '#FFFFFF',
-  link: '#0066CC',
-  chip: '#1C1C1E',
+  link: '#5A2BE8',
+  chip: '#0C0A12',
   onChip: '#FFFFFF',
   okBg: '#E8F5EC',
   ok: '#1E7B3A',
-  loved: '#FF2D55',
-  verdictBg: { loved: '#FFE4EA', liked: '#E1EEFF', timepass: '#FFF1D1', skip: '#EDEDF0' },
-  verdictFg: { loved: '#C2103B', liked: '#0058B0', timepass: '#8A5A00', skip: '#55555A' },
-  verdictSolid: { loved: '#FF2D55', liked: '#0071E3', timepass: '#C77C00', skip: '#6E6E73' },
+  loved: '#FF2D78',
+  glow: ['#6B3BFF', '#FF2D78', '#9BE000'],
+  verdictBg: { loved: '#FFE2EC', liked: '#EAE3FF', timepass: '#FFF1D1', skip: '#EDEBF2' },
+  verdictFg: { loved: '#C2104F', liked: '#4A1FD1', timepass: '#8A5A00', skip: '#55515F' },
+  verdictSolid: { loved: '#FF2D78', liked: '#6B3BFF', timepass: '#C77C00', skip: '#6F6A7C' },
 };
 
-// Dark: cinema black with a red accent. Swap the red for your own brand color before launch.
+// Dark: ink black with a volt lime accent, hot pink and violet for glow.
 export const dark: Palette = {
-  bg: '#141414',
-  card: '#1F1F1F',
-  fill: '#2B2B2B',
-  thumb: '#4A4A4A',
+  bg: '#0C0A12',
+  card: '#16131F',
+  fill: '#231F2F',
+  thumb: '#4A4558',
   text: '#FFFFFF',
-  text2: '#D2D2D2',
-  muted: '#A3A3A3',
-  sep: '#333333',
-  accent: '#E50914',
-  onAccent: '#FFFFFF',
-  link: '#FF5A5F',
+  text2: '#D6D2E0',
+  muted: '#9A94AB',
+  sep: '#2D2839',
+  accent: '#C8FF3E',
+  onAccent: '#0C0A12',
+  link: '#C8FF3E',
   chip: '#FFFFFF',
-  onChip: '#000000',
+  onChip: '#0C0A12',
   okBg: '#1E3A27',
   ok: '#5BD47E',
-  loved: '#E50914',
-  verdictBg: { loved: '#3D1A20', liked: '#14283F', timepass: '#3A2E12', skip: '#2B2B2B' },
-  verdictFg: { loved: '#FF7A93', liked: '#6FB1FF', timepass: '#F2C25B', skip: '#B3B3B3' },
-  verdictSolid: { loved: '#E50914', liked: '#0071E3', timepass: '#C77C00', skip: '#6E6E73' },
+  loved: '#FF3D8B',
+  glow: ['#7C4DFF', '#FF3D8B', '#C8FF3E'],
+  verdictBg: { loved: '#3A1428', liked: '#221A45', timepass: '#3A2E12', skip: '#231F2F' },
+  verdictFg: { loved: '#FF7DB0', liked: '#A98DFF', timepass: '#F2C25B', skip: '#B0AABF' },
+  verdictSolid: { loved: '#FF3D8B', liked: '#7C4DFF', timepass: '#D9920A', skip: '#6F6A7C' },
 };
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 22 };

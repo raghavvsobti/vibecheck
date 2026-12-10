@@ -85,7 +85,7 @@ export function goodEnough<T>(rows: T[], query: string, titleOf: (r: T) => strin
   return rows.some((r) => matchScore(titleOf(r), query) >= 0.7);
 }
 
-const WIKI_UA = 'Nextflix/1.0 (https://github.com/raghavvsobti/nextflixapp)';
+const WIKI_UA = 'VibeCheck/1.0 (https://github.com/raghavvsobti/nextflixapp)';
 
 /** Wikipedia's "did you mean": "intersteller" → "interstellar", "habib beirt" → "habib beirut". Null when it has none. */
 export async function spellSuggest(q: string): Promise<string | null> {
