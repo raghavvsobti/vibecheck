@@ -1,23 +1,26 @@
 import { AppMark } from '@/components/AppMark';
-import { Aurora } from '@/components/fx/Aurora';
+import { Sticker } from '@/components/fx/Sticker';
+import { Sunburst } from '@/components/fx/Sunburst';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GoogleButton } from '@/components/GoogleButton';
 import { PressScale } from '@/components/ui';
 import { useAuth } from '@/state/auth';
-import { useTheme } from '@/theme';
+import { display, ink, useTheme, type Verdict } from '@/theme';
 import { enter } from '@/theme/motion';
 
-const TILES = ['#B5653A', '#3A4A6B', '#6A8CAF', '#7A7A55', '#8A2E3B', '#4A3A6B', '#3A6B5A', '#C08A4A', '#5E9CFF', '#6E3B22', '#2E5E4E', '#9A4A6A', '#44342A', '#B33A2A', '#3B5B8A', '#7A5A2A'];
+const WALL: { v: Verdict; x: `${number}%`; y: `${number}%`; size: number }[] = [
+  { v: 'loved', x: '8%', y: '20%', size: 136 },
+  { v: 'liked', x: '58%', y: '14%', size: 104 },
+  { v: 'timepass', x: '50%', y: '54%', size: 124 },
+  { v: 'skip', x: '12%', y: '62%', size: 86 },
+];
 
 export default function SignIn() {
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const tile = (width + 60 - 30) / 4;
   const { demo, sendCode, verifyCode, signInWithGoogle, startDemo, linkError } = useAuth();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -58,17 +61,14 @@ export default function SignIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Aurora strength={0.85} />
-      <View style={[styles.wall, { opacity: 0.38, transform: [{ rotate: '-8deg' }] }]}>
-        {TILES.map((c, i) => (
-          <Animated.View
-            key={i}
-            entering={FadeIn.delay((i % 4) * 60 + Math.floor(i / 4) * 80).duration(600)}
-            style={{ width: tile, height: tile * 1.45, borderRadius: 12, backgroundColor: c }}
-          />
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '60%', overflow: 'hidden' }}>
+        <Sunburst color={ink.cobalt} origin={{ x: 0.5, y: 0.55 }} spin />
+        {WALL.map((w, i) => (
+          <Animated.View key={w.v} entering={ZoomIn.delay(250 + i * 140).springify().damping(9).stiffness(170)} style={{ position: 'absolute', left: w.x, top: w.y }}>
+            <Sticker verdict={w.v} size={w.size} shine={w.v === 'loved'} />
+          </Animated.View>
         ))}
       </View>
-      <LinearGradient colors={['transparent', colors.bg]} locations={[0, 0.45]} style={styles.fade} />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
         <Animated.View entering={enter(2)}>
@@ -76,7 +76,7 @@ export default function SignIn() {
             <AppMark size={46} />
             <Text style={[styles.brand, { color: colors.text }]}>VibeCheck</Text>
           </View>
-          <Text style={[styles.tagline, { color: colors.text }]}>Loved it or skip it?{'\n'}Check the vibe with your friends.</Text>
+          <Text style={[styles.tagline, { color: colors.text }]}>Loved it or skip it?{'\n'}Your friends already know.</Text>
         </Animated.View>
         <Animated.View entering={enter(3)} style={{ gap: 10, marginTop: 12 }}>
           {demo ? (
@@ -123,7 +123,7 @@ export default function SignIn() {
                 textContentType="oneTimeCode"
                 autoComplete="one-time-code"
                 autoFocus
-                style={[input, { textAlign: 'center', letterSpacing: 8, fontSize: 24, fontWeight: '700' }]}
+                style={[input, { textAlign: 'center', letterSpacing: 8, ...display, fontSize: 24 }]}
               />
               <PressScale onPress={submitCode} disabled={busy || code.length < 6} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent, opacity: code.length >= 6 ? 1 : 0.5 }]}>
                 {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={[styles.btnText, { color: colors.onAccent }]}>Verify</Text>}
@@ -142,10 +142,8 @@ export default function SignIn() {
 }
 
 const styles = StyleSheet.create({
-  wall: { position: 'absolute', top: -20, left: -30, right: -30, flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  fade: { position: 'absolute', left: 0, right: 0, top: 160, bottom: 0 },
   bottom: { position: 'absolute', left: 24, right: 24, bottom: 0, gap: 14 },
-  brand: { fontSize: 44, fontWeight: '900', letterSpacing: -1.6 },
+  brand: { fontFamily: 'Bricolage', fontSize: 46, letterSpacing: -1.8 },
   tagline: { marginTop: 8, fontSize: 22, fontWeight: '600', lineHeight: 28 },
   input: { minHeight: 52, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontSize: 17 },
   btn: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

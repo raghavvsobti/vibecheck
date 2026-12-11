@@ -8,7 +8,7 @@ import { Avatar, EmptyState, PressScale } from '@/components/ui';
 import { useFriends, useFriendsOf, useProfileView } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { useAuth } from '@/state/auth';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 
 /** A friend's friends (or yours). Shows which ones you already know. */
 export default function FriendsOf() {
@@ -34,7 +34,7 @@ export default function FriendsOf() {
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </PressScale>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{`${name} friends`}</Text>
+          <Text style={{ ...display, fontSize: 24, color: colors.text }}>{`${name} friends`}</Text>
           {list.data ? <Text style={{ fontSize: 13, color: colors.muted }}>{`${list.data.length} friends${mutual ? ` · ${mutual} mutual` : ''}`}</Text> : null}
         </View>
       </View>

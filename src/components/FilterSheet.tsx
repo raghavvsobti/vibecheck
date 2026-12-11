@@ -8,7 +8,7 @@ import { Avatar, PressScale } from './ui';
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsOf, SORTS, type Filters } from '@/lib/filters';
 import { avatarColor, initials } from '@/lib/format';
 import type { CheckIn } from '@/lib/types';
-import { useTheme, verdictLabel, type Verdict } from '@/theme';
+import { display, useTheme, verdictLabel, type Verdict } from '@/theme';
 import { ease } from '@/theme/motion';
 
 type Opts = { people?: boolean; peopleLabel?: string; /** What Clear all returns to. */ base?: Filters };
@@ -70,7 +70,7 @@ export function FilterSheet({ visible, onClose, rows, value, onChange, people = 
         >
           <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 }}>
-            <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>Filters</Text>
+            <Text style={{ ...display, fontSize: 22, color: colors.text }}>Filters</Text>
             <PressScale onPress={() => onChange(base)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
               <Text style={{ fontSize: 15, fontWeight: '600', color: colors.accent }}>Clear all</Text>
             </PressScale>

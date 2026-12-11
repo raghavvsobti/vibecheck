@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressScale } from './ui';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 import { ease } from '@/theme/motion';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -63,7 +63,7 @@ export function ActionSheet({ visible, onClose, header, options }: { visible: bo
           <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center', marginBottom: 8 }} />
           {confirming?.confirm ? (
             <Animated.View key="confirm" entering={FadeIn.duration(180)} style={{ paddingHorizontal: 20, paddingTop: 8, gap: 10 }}>
-              <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' }}>{confirming.confirm.title}</Text>
+              <Text style={{ ...display, fontSize: 20, color: colors.text, textAlign: 'center' }}>{confirming.confirm.title}</Text>
               <Text style={{ fontSize: 15, lineHeight: 21, color: colors.muted, textAlign: 'center' }}>{confirming.confirm.message}</Text>
               <PressScale
                 onPress={() => close(confirming.onPress)}

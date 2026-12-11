@@ -1,41 +1,43 @@
-import { BlurView } from 'expo-blur';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressScale } from './ui';
-import { useTheme } from '@/theme';
+import { ink, useTheme } from '@/theme';
+import { settle } from '@/theme/motion';
 
-/** Detached glass pill tab bar. The active tab sits in its own lighter pill. */
+const HEIGHT = 68;
+const PAD = 6;
+
+/** Floating tab bar. A chalk pill slides under the active tab, and Check In is a mango button in the middle. */
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const glass = isDark ? 'rgba(22,19,31,0.96)' : 'rgba(255,255,255,0.96)';
+  const [width, setWidth] = useState(0);
+  const count = state.routes.length;
+  const slot = width > 0 ? (width - PAD * 2) / count : 0;
+  const x = useSharedValue(0);
+  useEffect(() => {
+    if (slot > 0) x.set(withSpring(state.index * slot, settle));
+  }, [state.index, slot, x]);
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: Math.max(insets.bottom, 10) + 6, paddingHorizontal: 14 }}>
       <View
-        style={{
-          flexDirection: 'row',
-          height: 66,
-          borderRadius: 33,
-          padding: 5,
-          overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
-          backgroundColor: Platform.OS === 'ios' ? 'transparent' : glass,
-          shadowColor: isDark ? colors.glow[0] : '#000',
-          shadowOpacity: 0.45,
-          shadowRadius: 20,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 12,
-        }}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        style={{ flexDirection: 'row', height: HEIGHT, borderRadius: HEIGHT / 2, padding: PAD, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.sep, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}
       >
-        {Platform.OS === 'ios' ? <BlurView intensity={60} tint={isDark ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(28,28,30,0.6)' : 'rgba(255,255,255,0.6)' }]} /> : null}
+        {slot > 0 ? <Animated.View style={[{ position: 'absolute', left: PAD + 4, top: PAD, width: slot - 8, height: HEIGHT - PAD * 2 - 3, borderRadius: (HEIGHT - PAD * 2) / 2, backgroundColor: colors.fill }, pill]} /> : null}
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const focused = state.index === index;
           const label = typeof options.title === 'string' ? options.title : route.name;
-          const color = focused ? colors.accent : colors.muted;
           const badge = options.tabBarBadge;
+          const isAdd = route.name === 'add';
+          const color = focused ? colors.text : colors.muted;
           const onPress = () => {
             const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!focused && !e.defaultPrevented) navigateToTab(route.key);
@@ -48,17 +50,25 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={badge ? `${label}, ${badge} new` : label}
-              style={{ flex: 1, borderRadius: 28, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: focused ? (isDark ? 'rgba(200,255,62,0.13)' : 'rgba(107,59,255,0.1)') : 'transparent' }}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
             >
-              <View>
-                {options.tabBarIcon?.({ focused, color, size: 24 })}
-                {badge !== undefined ? (
-                  <View style={{ position: 'absolute', top: -4, right: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: colors.onAccent }}>{String(badge)}</Text>
+              {isAdd ? (
+                <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: ink.mango, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: ink.chalk, transform: [{ rotate: '-6deg' }] }}>
+                  <Ionicons name="checkmark-sharp" size={30} color={ink.black} />
+                </View>
+              ) : (
+                <>
+                  <View>
+                    {options.tabBarIcon?.({ focused, color, size: 24 })}
+                    {badge !== undefined ? (
+                      <View style={{ position: 'absolute', top: -5, right: -11, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: ink.magenta, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>{String(badge)}</Text>
+                      </View>
+                    ) : null}
                   </View>
-                ) : null}
-              </View>
-              <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: focused ? '700' : '600', color }}>{label}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: focused ? '800' : '600', color }}>{label}</Text>
+                </>
+              )}
             </PressScale>
           );
         })}

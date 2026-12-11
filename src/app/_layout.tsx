@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -6,7 +8,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/state/auth';
-import { ThemeProvider, useTheme } from '@/theme';
+import { display, ThemeProvider, useTheme } from '@/theme';
 
 function RootStack() {
   const { colors, isDark } = useTheme();
@@ -22,7 +24,7 @@ function RootStack() {
     const offline = status === 'offline';
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 }}>
-        <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' }}>{offline ? 'You are offline' : 'Something is wrong on the server'}</Text>
+        <Text style={{ ...display, fontSize: 20, color: colors.text, textAlign: 'center' }}>{offline ? 'You are offline' : 'Something is wrong on the server'}</Text>
         <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center' }}>
           {offline ? 'Check your connection. You are still signed in.' : 'You are signed in, but your profile could not load. Send this message to whoever runs the app:'}
         </Text>
@@ -71,6 +73,9 @@ function RootStack() {
 
 export default function RootLayout() {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 20_000, retry: 1 } } }));
+  // Titles and stickers use the display face. If it fails to load, the app still opens with the system font.
+  const [fontsReady, fontError] = useFonts({ Bricolage: BricolageGrotesque_800ExtraBold });
+  if (!fontsReady && !fontError) return <View style={{ flex: 1, backgroundColor: '#0F1226' }} />;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

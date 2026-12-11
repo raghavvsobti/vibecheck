@@ -16,14 +16,13 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { imgSource, NetImage, Poster } from '@/components/Poster';
 import { VibeCheckHeader } from '@/components/Vibe';
-import { Aurora } from '@/components/fx/Aurora';
 import { TrailerPlayer } from '@/components/TrailerPlayer';
 import { Avatar, PressScale, Separator, usePop } from '@/components/ui';
 import { useItemDetails, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, deviceRegion, initials } from '@/lib/format';
 import { categoryLabel, type Item, type ItemInfo, type Provider } from '@/lib/types';
 import { DUR, ease, enter, fade } from '@/theme/motion';
-import { useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
+import { display, useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -293,7 +292,7 @@ function IconAction({ icon, label, onPress, active }: { icon: IconName; label: s
 
 function SectionTitle({ children }: { children: string }) {
   const { colors } = useTheme();
-  return <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text, marginBottom: 10 }}>{children}</Text>;
+  return <Text style={{ ...display, fontSize: 20, color: colors.text, marginBottom: 10 }}>{children}</Text>;
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -342,8 +341,7 @@ function Verdicts({ data }: { data: NonNullable<ReturnType<typeof useItemDetails
   const { colors } = useTheme();
   const total = verdicts.reduce((n, v) => n + data.counts[v], 0);
   return (
-    <Animated.View entering={enter(3)} style={{ backgroundColor: colors.card, borderRadius: 22, padding: 16, gap: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.sep }}>
-      <Aurora strength={0.28} animated={false} />
+    <Animated.View entering={enter(3)} style={{ backgroundColor: colors.card, borderRadius: 26, padding: 18, gap: 14 }}>
       <VibeCheckHeader counts={data.counts} />
       {total === 0 ? null : verdicts.map((v, i) => <Bar key={v} v={v} index={i} count={data.counts[v]} total={total} />)}
       {data.notes.map((n) => (

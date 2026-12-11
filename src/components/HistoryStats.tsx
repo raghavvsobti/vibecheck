@@ -5,7 +5,7 @@ import { PressScale } from './ui';
 import { useChartMode } from '@/state/prefs';
 import { COUNTRIES, flagEmoji } from '../../supabase/functions/_shared/countries';
 import { doneAt, howLabel, type Category, type CheckIn, type Verdict } from '@/lib/types';
-import { useTheme, verdictLabel } from '@/theme';
+import { display, useTheme, verdictLabel } from '@/theme';
 
 const ORDER: Verdict[] = ['loved', 'liked', 'timepass', 'skip'];
 const NOUN: Record<Category, [string, string]> = {
@@ -51,7 +51,7 @@ export function HistoryStats({ rows, category }: { rows: CheckIn[]; category: Ca
     <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <Text style={{ fontSize: 34, fontWeight: '800', color: colors.text }}>{total}</Text>
+          <Text style={{ ...display, fontSize: 34, color: colors.text }}>{total}</Text>
           <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text2 }}>{NOUN[category][total === 1 ? 0 : 1]}</Text>
         </View>
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: colors.fill, borderRadius: 10, padding: 3 }}>
@@ -85,7 +85,7 @@ export function HistoryStats({ rows, category }: { rows: CheckIn[]; category: Ca
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {ORDER.map((v) => (
               <View key={v} style={{ alignItems: 'center', flex: 1 }}>
-                <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text }}>{count(v)}</Text>
+                <Text style={{ ...display, fontSize: 20, color: colors.text }}>{count(v)}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.verdictSolid[v] }} />
                   <Text style={{ fontSize: 12, color: colors.muted }}>{verdictLabel[v]}</Text>
@@ -131,7 +131,7 @@ function Donut({ parts, total, track, label, sub, textColor, subColor, size = 11
         })}
       </Svg>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 22, fontWeight: '800', color: textColor }}>{label}</Text>
+        <Text style={{ ...display, fontSize: 22, color: textColor }}>{label}</Text>
         <Text style={{ fontSize: 12, color: subColor }}>{sub}</Text>
       </View>
     </View>

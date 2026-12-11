@@ -19,7 +19,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { useTheme, verdictLabel, type Verdict } from '@/theme';
+import { display, ink, onVerdict, useTheme, verdictLabel, type Verdict } from '@/theme';
 import { DUR, ease, enter, settle } from '@/theme/motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -83,11 +83,12 @@ export function Avatar({ initials, color, size = 38, uri }: { initials: string; 
   );
 }
 
+/** A small solid verdict tag, tilted like a price sticker. */
 export function VerdictPill({ verdict }: { verdict: Verdict }) {
   const { colors } = useTheme();
   return (
-    <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.verdictBg[verdict] }}>
-      <Text style={{ fontSize: 12, fontWeight: '600', color: colors.verdictFg[verdict] }}>{verdictLabel[verdict]}</Text>
+    <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 7, backgroundColor: colors.verdictSolid[verdict], borderWidth: 1.5, borderColor: ink.chalk, transform: [{ rotate: '-3deg' }] }}>
+      <Text style={{ ...display, fontSize: 12, color: onVerdict[verdict] }}>{verdictLabel[verdict]}</Text>
     </View>
   );
 }
@@ -136,31 +137,29 @@ export function Segmented({ options, value, onChange }: { options: string[]; val
   );
 }
 
-/** Glass pill, after the latest streaming-app look. The selected chip is brighter. */
+/** Filter chip. The picked one turns solid chalk, the rest stay outlined. */
 export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  const { colors, isDark } = useTheme();
-  const fill = isDark ? (active ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.08)') : active ? 'rgba(0,0,0,0.14)' : 'rgba(0,0,0,0.04)';
-  const line = isDark ? (active ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.18)') : active ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.12)';
+  const { colors } = useTheme();
   return (
     <PressScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      style={{ minHeight: 40, paddingHorizontal: 18, borderRadius: 14, justifyContent: 'center', borderWidth: 1, borderColor: line, backgroundColor: fill }}
+      style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: 'center', borderWidth: 1.5, borderColor: active ? colors.chip : colors.sep, backgroundColor: active ? colors.chip : 'transparent' }}
     >
-      <Text style={{ fontSize: 15, fontWeight: active ? '700' : '600', color: active ? colors.text : colors.text2 }}>{label}</Text>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: active ? colors.onChip : colors.text2 }}>{label}</Text>
     </PressScale>
   );
 }
 
 export function SectionLabel({ children }: { children: string }) {
   const { colors } = useTheme();
-  return <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16, paddingBottom: 8 }}>{children.toUpperCase()}</Text>;
+  return <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text2, paddingHorizontal: 16, paddingBottom: 8 }}>{children}</Text>;
 }
 
 export function LargeTitle({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   const { colors } = useTheme();
-  return <Text style={[{ fontSize: 34, fontWeight: '800', letterSpacing: -0.6, color: colors.text, paddingHorizontal: 4 }, style]}>{children}</Text>;
+  return <Text style={[{ ...display, fontSize: 34, letterSpacing: -0.8, color: colors.text, paddingHorizontal: 4 }, style]}>{children}</Text>;
 }
 
 export function Separator() {
@@ -185,7 +184,7 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
   const { colors } = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24, gap: 8 }}>
-      <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' }}>{title}</Text>
+      <Text style={{ ...display, fontSize: 22, letterSpacing: -0.3, color: colors.text, textAlign: 'center' }}>{title}</Text>
       {body ? <Text style={{ fontSize: 15, lineHeight: 21, color: colors.muted, textAlign: 'center' }}>{body}</Text> : null}
       {action}
     </View>

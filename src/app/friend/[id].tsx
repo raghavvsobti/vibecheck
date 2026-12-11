@@ -14,7 +14,7 @@ import { birthdayLabel, upcoming } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
 import { COUNTRIES, flagEmoji } from '../../../supabase/functions/_shared/countries';
 import { partyKinds, topCategories, type Item, type Profile, type Relation } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 import { layout } from '@/theme/motion';
 
 export default function FriendProfile() {
@@ -88,7 +88,7 @@ export default function FriendProfile() {
       <Screen tabs={false} gap={18} style={{ paddingTop: 70 }}>
         <View style={{ alignItems: 'center', gap: 8 }}>
           <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} uri={profile.avatarUrl} size={92} />
-          <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: colors.text, marginTop: 4 }}>{profile.displayName}</Text>
+          <Text style={{ ...display, fontSize: 28, letterSpacing: -0.6, color: colors.text, marginTop: 4 }}>{profile.displayName}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name={profile.isPublic ? 'globe-outline' : 'lock-closed-outline'} size={14} color={colors.muted} />
             <Text style={{ fontSize: 15, color: colors.muted }}>{`@${profile.handle} · ${profile.isPublic ? 'Public' : 'Private'}${profile.city && canSee ? ` · ${profile.city}` : ''}`}</Text>
@@ -138,7 +138,7 @@ export default function FriendProfile() {
             </ScrollView>
 
             <View>
-              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, paddingHorizontal: 4, paddingBottom: 8 }}>{`${first} Top 10 ${topCategories[cat].label}`}</Text>
+              <Text style={{ ...display, fontSize: 22, color: colors.text, paddingHorizontal: 4, paddingBottom: 8 }}>{`${first} Top 10 ${topCategories[cat].label}`}</Text>
               {list.isLoading ? (
                 <ActivityIndicator color={colors.muted} />
               ) : items.length === 0 ? (
@@ -258,7 +258,7 @@ function TopRow({ item, rank, editing, onUp, onDown, onRemove }: { item: Item; r
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
-      <Text style={{ width: 26, fontSize: 22, fontWeight: '800', color: colors.link }}>{rank}</Text>
+      <Text style={{ width: 26, ...display, fontSize: 22, color: colors.link }}>{rank}</Text>
       <PressScale haptic={false} onPress={() => router.push(`/item/${item.id}`)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Poster item={item} width={30} height={40} radius={4} />
         <View style={{ flex: 1 }}>
@@ -290,7 +290,7 @@ function Stat({ value, label, divider, highlight, onPress }: { value: string; la
   const { colors } = useTheme();
   return (
     <PressScale haptic={false} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${value} ${label}`} style={{ flex: 1, alignItems: 'center', borderLeftWidth: divider ? 0.5 : 0, borderRightWidth: divider ? 0.5 : 0, borderColor: colors.sep }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: highlight ? colors.link : colors.text }}>{value}</Text>
+      <Text style={{ ...display, fontSize: 22, color: highlight ? colors.link : colors.text }}>{value}</Text>
       <Text style={{ fontSize: 12, color: onPress ? colors.link : colors.muted }}>{label}</Text>
     </PressScale>
   );
@@ -329,14 +329,14 @@ function HighlightsCard({ userId, first }: { userId: string; first: string }) {
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {flags.length ? (
             <View style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.fill, gap: 4 }}>
-              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{flags.length}</Text>
+              <Text style={{ ...display, fontSize: 22, color: colors.text }}>{flags.length}</Text>
               <Text style={{ fontSize: 12, color: colors.muted }}>{flags.length === 1 ? 'country visited' : 'countries visited'}</Text>
               <Text numberOfLines={1} style={{ fontSize: 18 }}>{flags.filter(Boolean).slice(0, 8).map((c) => flagEmoji(c!)).join(' ')}</Text>
             </View>
           ) : null}
           {advCount ? (
             <View style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.fill, gap: 4 }}>
-              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{advCount}</Text>
+              <Text style={{ ...display, fontSize: 22, color: colors.text }}>{advCount}</Text>
               <Text style={{ fontSize: 12, color: colors.muted }}>{advCount === 1 ? 'adventure done' : 'adventures done'}</Text>
               <Text numberOfLines={1} style={{ fontSize: 13, color: colors.text2 }}>{[...new Set((adventures.data ?? []).map((c) => c.item.title))].slice(0, 3).join(', ')}</Text>
             </View>

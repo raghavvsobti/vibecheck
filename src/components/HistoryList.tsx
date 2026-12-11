@@ -11,7 +11,7 @@ import { useHistory } from '@/hooks/data';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { repo } from '@/lib/repo';
 import { doneAt, howLabel, withLabel, type Category, type CheckIn } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 
 const TITLE: Record<string, string> = { movie: 'Movies watched', tv: 'Shows watched', book: 'Books read', place: 'Places visited', game: 'Games played', food: 'Places eaten at', experience: 'Activities done', country: 'Countries visited', adventure: 'Adventures done' };
 const NONE: Record<string, string> = { movie: 'movies', tv: 'shows', book: 'books', place: 'places', game: 'games', food: 'restaurants', experience: 'activities', country: 'countries', adventure: 'adventures' };
@@ -45,7 +45,7 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 4 }}>
-        <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{TITLE[category]}</Text>
+        <Text style={{ ...display, fontSize: 22, color: colors.text }}>{TITLE[category]}</Text>
         {rows.length ? <Text style={{ fontSize: 15, fontWeight: '600', color: colors.muted }}>{rows.length}</Text> : null}
       </View>
 

@@ -99,7 +99,7 @@ export default function Feed() {
               const shown = applyFilters(all, f);
               const filtered = shown.length < all.length;
               return (
-                <View style={{ gap: compact ? 10 : 16, paddingHorizontal: 16, minHeight: 480 }}>
+                <View style={{ gap: compact ? 10 : 36, paddingHorizontal: 16, minHeight: 480 }}>
                   {shown.length === 0 && filtered ? (
                     <EmptyState title="No matches" body="Clear a filter to see everything." />
                   ) : shown.length === 0 ? (

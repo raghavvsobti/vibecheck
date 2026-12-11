@@ -6,7 +6,7 @@ import { useDebounced } from '@/hooks/data';
 import { slug, validHandle } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { useAuth } from '@/state/auth';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 
 export default function Onboarding() {
   const { colors } = useTheme();
@@ -55,7 +55,7 @@ export default function Onboarding() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 40, paddingBottom: insets.bottom + 30, paddingHorizontal: 24, gap: 18 }}>
         <Rise>
-          <Text style={{ fontSize: 34, fontWeight: '800', letterSpacing: -0.6, color: colors.text }}>Set up your profile</Text>
+          <Text style={{ ...display, fontSize: 34, letterSpacing: -0.6, color: colors.text }}>Set up your profile</Text>
           <Text style={{ fontSize: 16, color: colors.muted, marginTop: 6 }}>Friends find you by name or handle.</Text>
         </Rise>
         <Rise index={1} style={{ gap: 10 }}>

@@ -11,7 +11,7 @@ import { useFriends, useItemDetails, useRecommend } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Item, type Profile } from '@/lib/types';
 import { TitlePicker } from '@/components/TitlePicker';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 import { DUR, ease, fade } from '@/theme/motion';
 
 /** "Send to friends" sheet: pick any number of friends, add a note, send. */
@@ -66,7 +66,7 @@ export default function Send() {
         <Animated.View entering={ZoomIn.duration(DUR.base).easing(ease)} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="paper-plane" size={34} color={colors.onAccent} />
         </Animated.View>
-        <Animated.Text entering={fade(120)} style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{`Sent to ${sentTo}`}</Animated.Text>
+        <Animated.Text entering={fade(120)} style={{ ...display, fontSize: 20, color: colors.text }}>{`Sent to ${sentTo}`}</Animated.Text>
       </View>
     );
   }

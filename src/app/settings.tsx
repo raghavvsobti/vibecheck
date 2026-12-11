@@ -11,7 +11,7 @@ import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { parseNetflixCsv } from '@/lib/watchSync';
 import { useAuth } from '@/state/auth';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 
 const modes = ['system', 'light', 'dark'] as const;
 
@@ -76,7 +76,7 @@ export default function Settings() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: 24, paddingBottom: insets.bottom + 40, gap: 22 }}>
       <View style={{ alignItems: 'center', gap: 8 }}>
         <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} uri={profile.avatarUrl} size={72} />
-        <Text style={{ fontSize: 22, fontWeight: '700', color: colors.text }}>{profile.displayName}</Text>
+        <Text style={{ ...display, fontSize: 22, color: colors.text }}>{profile.displayName}</Text>
         <Text style={{ fontSize: 15, color: colors.muted }}>@{profile.handle}</Text>
         <PressScale onPress={() => router.push('/edit-profile')} accessibilityRole="button" style={{ minHeight: 38, paddingHorizontal: 18, borderRadius: 10, justifyContent: 'center', backgroundColor: colors.fill, marginTop: 4 }}>
           <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>Edit profile</Text>

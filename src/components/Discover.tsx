@@ -8,7 +8,7 @@ import { PressScale } from './ui';
 import { PickForMe } from './Vibe';
 import { useForYou, useHot, useTrending } from '@/hooks/data';
 import type { Category, Item } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 
 /** Netflix-style rows: For you, Hot on the app, and Trending now. */
 export function Discover({ categories }: { categories?: Category[] }) {
@@ -75,7 +75,7 @@ function Row({ title, icon, items, loading, empty }: { title: string; icon: keyo
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Ionicons name={icon} size={18} color={colors.accent} />
-        <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text }}>{title}</Text>
+        <Text style={{ ...display, fontSize: 20, color: colors.text }}>{title}</Text>
       </View>
       {body}
     </View>

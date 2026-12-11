@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Share, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Aurora } from '@/components/fx/Aurora';
+import { Sunburst } from '@/components/fx/Sunburst';
 import { Poster } from '@/components/Poster';
 import { PressScale } from '@/components/ui';
 import { useAllHistory } from '@/hooks/data';
 import { topCategories } from '@/lib/types';
 import { recap } from '@/lib/vibe';
-import { useTheme } from '@/theme';
+import { display, ink, useTheme } from '@/theme';
 import { COUNTRIES, flagEmoji } from '../../supabase/functions/_shared/countries';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -41,18 +41,19 @@ export default function RecapScreen() {
   const r = useMemo(() => recap(all.data, year), [all.data, year]);
   const [i, setI] = useState(0);
 
-  const big = { fontSize: 96, fontWeight: '900' as const, letterSpacing: -4, color: colors.text };
-  const head = { fontSize: 32, fontWeight: '900' as const, letterSpacing: -1, color: colors.text };
-  const body = { fontSize: 18, lineHeight: 25, fontWeight: '600' as const, color: colors.text2 };
-  const eyebrow = { fontSize: 13, fontWeight: '800' as const, letterSpacing: 1.6, color: colors.text2 };
-  const g = colors.glow;
+  // Each slide is one flat wall colour. Text flips to dark ink on the light walls.
+  const walls = [ink.cobalt, ink.mango, ink.magenta, ink.sky, ink.cobalt];
+  const fg = [ '#FFFFFF', ink.black, '#FFFFFF', ink.black, '#FFFFFF' ][i];
+  const big = { ...display, fontSize: 120, lineHeight: 118, letterSpacing: -5, color: fg };
+  const head = { ...display, fontSize: 36, lineHeight: 38, letterSpacing: -1.2, color: fg };
+  const body = { fontSize: 18, lineHeight: 25, fontWeight: '600' as const, color: fg, opacity: 0.85 };
+  const eyebrow = { fontSize: 15, fontWeight: '700' as const, color: fg, opacity: 0.8 };
 
-  const slides: { glow: [string, string, string]; node: ReactNode }[] = [
+  const slides: { node: ReactNode }[] = [
     {
-      glow: [g[0], g[1], g[2]],
       node: (
         <>
-          <Text style={eyebrow}>{`YOUR ${year} VIBE`}</Text>
+          <Text style={eyebrow}>{`Your ${year} vibe`}</Text>
           <CountUp to={r.total} style={big} />
           <Text style={head}>{r.total === 1 ? 'thing checked' : 'things checked'}</Text>
           <Text style={body}>{r.bestMonth && r.total ? `${r.bestMonth.name} was your busiest month, with ${r.bestMonth.count}.` : 'Check something in to start your year.'}</Text>
@@ -60,18 +61,17 @@ export default function RecapScreen() {
       ),
     },
     {
-      glow: [g[1], g[0], g[2]],
       node: (
         <>
-          <Text style={eyebrow}>WHERE YOUR TIME WENT</Text>
+          <Text style={eyebrow}>Where your time went</Text>
           <Text style={head}>{r.byCategory[0] ? `Mostly ${catLabel(r.byCategory[0].category)}` : 'Nothing yet'}</Text>
           <View style={{ gap: 10, alignSelf: 'stretch', marginTop: 8, flexShrink: 0 }}>
             {r.byCategory.slice(0, 5).map((c, k) => (
               <View key={c.category} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 34, flexShrink: 0 }}>
-                <Text style={{ width: 46, fontSize: 24, fontWeight: '900', color: colors.text, textAlign: 'right' }}>{c.count}</Text>
-                <View style={{ flex: 1, height: 34, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.3)', overflow: 'hidden', justifyContent: 'center' }}>
-                  <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(8, (c.count / r.byCategory[0].count) * 100)}%`, backgroundColor: k === 0 ? colors.accent : colors.fill, borderRadius: 10 }} />
-                  <Text style={{ paddingLeft: 12, fontSize: 15, fontWeight: '800', color: k === 0 ? colors.onAccent : colors.text }}>{catLabel(c.category)}</Text>
+                <Text style={{ ...display, width: 46, fontSize: 24, color: fg, textAlign: 'right' }}>{c.count}</Text>
+                <View style={{ flex: 1, height: 34, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.12)', overflow: 'hidden', justifyContent: 'center' }}>
+                  <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(8, (c.count / r.byCategory[0].count) * 100)}%`, backgroundColor: k === 0 ? ink.black : 'rgba(0,0,0,0.25)', borderRadius: 10 }} />
+                  <Text style={{ paddingLeft: 12, fontSize: 15, fontWeight: '800', color: k === 0 ? ink.mango : ink.black }}>{catLabel(c.category)}</Text>
                 </View>
               </View>
             ))}
@@ -80,10 +80,9 @@ export default function RecapScreen() {
       ),
     },
     {
-      glow: [g[1], g[1], g[0]],
       node: (
         <>
-          <Text style={eyebrow}>THE ONES YOU LOVED</Text>
+          <Text style={eyebrow}>The ones you loved</Text>
           <CountUp to={r.loved} style={big} />
           <Text style={head}>loved it</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
@@ -94,10 +93,9 @@ export default function RecapScreen() {
       ),
     },
     {
-      glow: [g[2], g[0], g[1]],
       node: (
         <>
-          <Text style={eyebrow}>OUT IN THE WORLD</Text>
+          <Text style={eyebrow}>Out in the world</Text>
           <CountUp to={r.countries.length} style={big} />
           <Text style={head}>{r.countries.length === 1 ? 'country' : 'countries'}</Text>
           {r.countries.length ? <Text style={{ fontSize: 34 }}>{r.countries.slice(0, 10).map((n) => COUNTRIES.find((c) => c.name === n)?.code).filter(Boolean).map((c) => flagEmoji(c!)).join(' ')}</Text> : null}
@@ -106,22 +104,21 @@ export default function RecapScreen() {
       ),
     },
     {
-      glow: [g[0], g[2], g[1]],
       node: (
         <>
-          <Text style={eyebrow}>YOUR VIBE TYPE</Text>
-          <View style={{ width: 96, height: 96, borderRadius: 30, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginVertical: 8 }}>
-            <Ionicons name={r.persona.icon as IconName} size={52} color={colors.onAccent} />
+          <Text style={eyebrow}>Your vibe type</Text>
+          <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: ink.mango, borderWidth: 4, borderColor: ink.chalk, alignItems: 'center', justifyContent: 'center', marginVertical: 8, transform: [{ rotate: '8deg' }] }}>
+            <Ionicons name={r.persona.icon as IconName} size={50} color={ink.black} />
           </View>
-          <Text style={{ ...head, fontSize: 44 }}>{r.persona.title}</Text>
+          <Text style={{ ...head, fontSize: 48, lineHeight: 50 }}>{r.persona.title}</Text>
           <Text style={body}>{r.persona.tone}</Text>
           <PressScale
             onPress={() => Share.share({ message: `My ${year} on VibeCheck: ${r.total} things checked, ${r.loved} loved, ${r.countries.length} countries. Vibe type: ${r.persona.title}.` }).catch(() => {})}
             accessibilityRole="button"
-            style={{ minHeight: 52, paddingHorizontal: 26, borderRadius: 26, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: colors.accent, marginTop: 14 }}
+            style={{ minHeight: 52, paddingHorizontal: 26, borderRadius: 26, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: ink.mango, marginTop: 14 }}
           >
-            <Ionicons name="share-social" size={19} color={colors.onAccent} />
-            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.onAccent }}>Share my year</Text>
+            <Ionicons name="share-social" size={19} color={ink.black} />
+            <Text style={{ ...display, fontSize: 17, color: ink.black }}>Share my year</Text>
           </PressScale>
         </>
       ),
@@ -132,7 +129,7 @@ export default function RecapScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Aurora key={i} strength={0.8} colors={slide.glow} />
+      <Sunburst key={i} color={walls[i]} rays={fg === '#FFFFFF' ? '#FFFFFF' : '#000000'} rayOpacity={0.08} origin={{ x: 0.85, y: 0.2 }} spin />
       {all.isLoading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={colors.muted} />
@@ -147,12 +144,12 @@ export default function RecapScreen() {
       <Pressable accessibilityLabel="Next" onPress={() => (i === last ? router.back() : setI((n) => n + 1))} style={{ position: 'absolute', right: 0, top: 100, bottom: i === last ? 260 : 0, width: '68%' }} />
       <View style={{ position: 'absolute', top: insets.top + 10, left: 16, right: 16, gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 5 }}>
-          {slides.map((_, k) => <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= i ? colors.text : 'rgba(255,255,255,0.28)' }} />)}
+          {slides.map((_, k) => <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: fg, opacity: k <= i ? 1 : 0.3 }} />)}
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{`VibeCheck ${year}`}</Text>
-          <PressScale onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' }}>
-            <Ionicons name="close" size={22} color={colors.text} />
+          <Text style={{ ...display, fontSize: 16, color: fg }}>{`VibeCheck ${year}`}</Text>
+          <PressScale onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.2)' }}>
+            <Ionicons name="close" size={22} color={fg} />
           </PressScale>
         </View>
       </View>

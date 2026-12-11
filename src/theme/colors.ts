@@ -33,53 +33,62 @@ export type Palette = {
   verdictSolid: Record<Verdict, string>;
 };
 
-// Light: clean paper with a violet accent.
+// The four brand inks. Cobalt is the wall, mango is the action, magenta is love, sky is timepass.
+export const ink = { cobalt: '#3346FF', mango: '#FFC83D', magenta: '#FF3D7F', sky: '#5CC8FF', chalk: '#F6F1E4', night: '#0F1226', black: '#14110A' };
+
+// Light: matinee. Pale periwinkle paper with cobalt actions.
 export const light: Palette = {
-  bg: '#F4F2F8',
+  bg: '#ECEEFF',
   card: '#FFFFFF',
-  fill: '#E7E3EF',
+  fill: '#DCE0FA',
   thumb: '#FFFFFF',
-  text: '#0C0A12',
-  text2: '#3A3644',
-  muted: '#6F6A7C',
-  sep: '#CFC9DB',
-  accent: '#6B3BFF',
+  text: '#0F1226',
+  text2: '#3A3F63',
+  muted: '#6B7096',
+  sep: '#C5CAEE',
+  accent: ink.cobalt,
   onAccent: '#FFFFFF',
-  link: '#5A2BE8',
-  chip: '#0C0A12',
+  link: '#2434D9',
+  chip: '#0F1226',
   onChip: '#FFFFFF',
-  okBg: '#E8F5EC',
-  ok: '#1E7B3A',
-  loved: '#FF2D78',
-  glow: ['#6B3BFF', '#FF2D78', '#9BE000'],
-  verdictBg: { loved: '#FFE2EC', liked: '#EAE3FF', timepass: '#FFF1D1', skip: '#EDEBF2' },
-  verdictFg: { loved: '#C2104F', liked: '#4A1FD1', timepass: '#8A5A00', skip: '#55515F' },
-  verdictSolid: { loved: '#FF2D78', liked: '#6B3BFF', timepass: '#C77C00', skip: '#6F6A7C' },
+  okBg: '#DDF5EA',
+  ok: '#0E8A55',
+  loved: '#E91E63',
+  glow: [ink.cobalt, ink.magenta, ink.mango],
+  verdictBg: { loved: '#FFE0EA', liked: '#FFF1C9', timepass: '#DDF3FF', skip: '#E7E5DE' },
+  verdictFg: { loved: '#C2104F', liked: '#8A5A00', timepass: '#0B6A9E', skip: '#5A574E' },
+  verdictSolid: { loved: ink.magenta, liked: ink.mango, timepass: ink.sky, skip: '#B9B4A6' },
 };
 
-// Dark: ink black with a volt lime accent, hot pink and violet for glow.
+// Dark: night show. Cinema-hall navy, chalk text, mango actions.
 export const dark: Palette = {
-  bg: '#0C0A12',
-  card: '#16131F',
-  fill: '#231F2F',
-  thumb: '#4A4558',
-  text: '#FFFFFF',
-  text2: '#D6D2E0',
-  muted: '#9A94AB',
-  sep: '#2D2839',
-  accent: '#C8FF3E',
-  onAccent: '#0C0A12',
-  link: '#C8FF3E',
-  chip: '#FFFFFF',
-  onChip: '#0C0A12',
-  okBg: '#1E3A27',
-  ok: '#5BD47E',
-  loved: '#FF3D8B',
-  glow: ['#7C4DFF', '#FF3D8B', '#C8FF3E'],
-  verdictBg: { loved: '#3A1428', liked: '#221A45', timepass: '#3A2E12', skip: '#231F2F' },
-  verdictFg: { loved: '#FF7DB0', liked: '#A98DFF', timepass: '#F2C25B', skip: '#B0AABF' },
-  verdictSolid: { loved: '#FF3D8B', liked: '#7C4DFF', timepass: '#D9920A', skip: '#6F6A7C' },
+  bg: ink.night,
+  card: '#191D3A',
+  fill: '#262B55',
+  thumb: '#4A5085',
+  text: ink.chalk,
+  text2: '#C9C8DA',
+  muted: '#8D90B3',
+  sep: '#2F3566',
+  accent: ink.mango,
+  onAccent: ink.black,
+  link: ink.mango,
+  chip: ink.chalk,
+  onChip: ink.night,
+  okBg: '#143A2C',
+  ok: '#3DDC97',
+  loved: ink.magenta,
+  glow: [ink.cobalt, ink.magenta, ink.mango],
+  verdictBg: { loved: '#4A1530', liked: '#4A3A0F', timepass: '#12384F', skip: '#2B2F4F' },
+  verdictFg: { loved: '#FF7FAB', liked: ink.mango, timepass: ink.sky, skip: '#B9B4A6' },
+  verdictSolid: { loved: ink.magenta, liked: ink.mango, timepass: ink.sky, skip: '#B9B4A6' },
 };
+
+/** Text colour that reads on each solid verdict colour. */
+export const onVerdict: Record<Verdict, string> = { loved: '#FFFFFF', liked: ink.black, timepass: ink.black, skip: ink.black };
+
+/** Display face for titles, numbers and stickers. Weight lives in the family, so fontWeight stays normal. */
+export const display = { fontFamily: 'Bricolage', fontWeight: 'normal' as const };
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 22 };
 export const spring = { damping: 14, stiffness: 220, mass: 0.6 };

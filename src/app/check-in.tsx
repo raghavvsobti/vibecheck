@@ -3,14 +3,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, ZoomIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckInDetails, type Details } from '@/components/CheckInDetails';
-import { Aurora } from '@/components/fx/Aurora';
+import { Sticker } from '@/components/fx/Sticker';
+import { Sunburst } from '@/components/fx/Sunburst';
 import { Burst } from '@/components/fx/Burst';
 import { Poster } from '@/components/Poster';
-import { DUR, ease, fade } from '@/theme/motion';
-import { Avatar, Chip, PressScale, SectionLabel, Separator, usePop } from '@/components/ui';
+import { fade, settle } from '@/theme/motion';
+import { Avatar, Chip, PressScale, SectionLabel, Separator } from '@/components/ui';
 import { useAuth } from '@/state/auth';
 import { useDeleteCheckIn, useFriends, useNear, useMediaSearch, usePostCheckIn, useTrending, useUpdateCheckIn } from '@/hooks/data';
 import { ActionSheet } from '@/components/ActionSheet';
@@ -22,7 +23,7 @@ import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { categoryLabel, type Category, type Item } from '@/lib/types';
-import { useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
+import { display, ink, onVerdict, useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
 const KINDS: { label: string; categories: Category[]; hint: string }[] = [
   { label: 'Movies & TV', categories: ['movie', 'tv'], hint: 'Search a movie or show' },
@@ -152,15 +153,17 @@ export default function CheckInSheet() {
   };
 
   if (checked && item) {
+    const wall = colors.verdictSolid[verdict];
+    const on = onVerdict[verdict];
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 32 }}>
-        <Aurora strength={0.7} />
-        <Burst color={colors.verdictSolid[verdict]} />
-        <Animated.View entering={ZoomIn.duration(DUR.slow).easing(ease)} style={{ width: 96, height: 96, borderRadius: 30, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', shadowColor: colors.accent, shadowOpacity: 0.8, shadowRadius: 24, shadowOffset: { width: 0, height: 0 }, elevation: 12 }}>
-          <Ionicons name="checkmark-sharp" size={62} color={colors.onAccent} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, paddingHorizontal: 32 }}>
+        <Sunburst color={wall} rays={verdict === 'loved' ? '#FFFFFF' : '#000000'} rayOpacity={0.1} spin />
+        <Burst color={ink.chalk} />
+        <Animated.View entering={ZoomIn.springify().damping(9).stiffness(160)}>
+          <Sticker verdict={verdict} size={190} shine />
         </Animated.View>
-        <Animated.Text entering={fade(160)} style={{ fontSize: 30, fontWeight: '900', letterSpacing: -0.8, color: colors.text }}>Vibe checked</Animated.Text>
-        <Animated.Text entering={fade(260)} numberOfLines={2} style={{ fontSize: 17, fontWeight: '600', color: colors.text2, textAlign: 'center' }}>{`${item.title} · ${verdictLabel[verdict]}`}</Animated.Text>
+        <Animated.Text entering={fade(220)} numberOfLines={2} style={{ ...display, fontSize: 30, lineHeight: 33, letterSpacing: -0.8, color: on, textAlign: 'center', marginTop: 10 }}>{item.title}</Animated.Text>
+        <Animated.Text entering={fade(320)} style={{ fontSize: 16, fontWeight: '700', color: on, opacity: 0.8 }}>Vibe checked</Animated.Text>
       </View>
     );
   }
@@ -241,8 +244,19 @@ export default function CheckInSheet() {
         <>
           <View>
             <SectionLabel>How was the vibe?</SectionLabel>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {verdicts.map((v) => <VerdictButton key={v} v={v} selected={v === verdict} onPress={() => setVerdict(v)} />)}
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              {verdicts.map((v) => (
+                <VerdictButton
+                  key={v}
+                  v={v}
+                  selected={v === verdict}
+                  anyPicked
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                    setVerdict(v);
+                  }}
+                />
+              ))}
             </View>
           </View>
 
@@ -321,23 +335,19 @@ export default function CheckInSheet() {
   );
 }
 
-const VERDICT_ICON: Record<Verdict, keyof typeof Ionicons.glyphMap> = { loved: 'heart', liked: 'thumbs-up', timepass: 'time', skip: 'close-circle' };
-
-function VerdictButton({ v, selected, onPress }: { v: Verdict; selected: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
-  const pop = usePop(selected);
+/** One verdict sticker in the picker. The picked one grows and the rest fade back. */
+function VerdictButton({ v, selected, anyPicked, onPress }: { v: Verdict; selected: boolean; anyPicked: boolean; onPress: () => void }) {
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.set(selected ? withSequence(withTiming(1.5, { duration: 90 }), withSpring(1.14, { damping: 9, stiffness: 220 })) : withSpring(1, settle));
+  }, [selected, scale]);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
-    <Animated.View style={[{ width: '48%' }, selected ? pop : null]}>
-      <PressScale
-        onPress={onPress}
-        accessibilityRole="radio"
-        accessibilityState={{ selected }}
-        style={{ minHeight: 58, borderRadius: 16, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? colors.verdictSolid[v] : colors.card, borderWidth: 1, borderColor: selected ? colors.verdictSolid[v] : colors.sep, shadowColor: colors.verdictSolid[v], shadowOpacity: selected ? 0.7 : 0, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, elevation: selected ? 8 : 0 }}
-      >
-        <Ionicons name={VERDICT_ICON[v]} size={19} color={selected ? '#FFFFFF' : colors.verdictFg[v]} />
-        <Text style={{ fontSize: 17, fontWeight: '700', color: selected ? '#FFFFFF' : colors.text }}>{verdictLabel[v]}</Text>
-      </PressScale>
-    </Animated.View>
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={verdictLabel[v]} hitSlop={4} style={{ flex: 1, alignItems: 'center', paddingVertical: 10 }}>
+      <Animated.View style={anim}>
+        <Sticker verdict={v} size={74} shine={selected} dim={anyPicked && !selected} />
+      </Animated.View>
+    </Pressable>
   );
 }
 

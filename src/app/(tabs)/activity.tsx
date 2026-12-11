@@ -15,7 +15,7 @@ import { upcoming } from '@/lib/birthdays';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
 import type { ActivityEvent, WatchPrompt } from '@/lib/types';
 import { fade, layout } from '@/theme/motion';
-import { useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
+import { display, useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
 const providerLabel: Record<string, string> = { netflix: 'Netflix', prime: 'Prime Video', trakt: 'Trakt', other: 'your history' };
 
@@ -95,7 +95,7 @@ function PromptCard({ prompt }: { prompt: WatchPrompt }) {
       <View style={{ padding: 16, gap: 12 }}>
         {choice === null ? (
           <Animated.View key="ask" entering={FadeIn} exiting={FadeOut} style={{ gap: 12 }}>
-            <Text style={{ fontSize: 20, fontWeight: '700', lineHeight: 25, color: colors.text }}>{`You finished watching ${prompt.item.title}. How was it?`}</Text>
+            <Text style={{ ...display, fontSize: 20, lineHeight: 25, color: colors.text }}>{`You finished watching ${prompt.item.title}. How was it?`}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {verdicts.map((v) => (
                 <PressScale key={v} onPress={() => pick(v)} accessibilityRole="button" style={{ width: '48.5%', minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.verdictBg[v] }}>
