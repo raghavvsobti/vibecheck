@@ -1,4 +1,4 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Eyes } from './AppMark';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -55,7 +55,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
             >
               {isAdd ? (
                 <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: ink.mango, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: ink.chalk, transform: [{ rotate: '-6deg' }] }}>
-                  <Ionicons name="checkmark-sharp" size={30} color={ink.black} />
+                  <Eyes size={30} blink />
                 </View>
               ) : (
                 <>

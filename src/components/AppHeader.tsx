@@ -20,7 +20,7 @@ export function AppHeader({ title, right }: { title: string; right?: ReactNode }
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const unread = useUnreadChats();
-  const glass = `${colors.bg}F0`;
+  const glass = colors.bg;
 
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top, backgroundColor: Platform.OS === 'ios' ? 'transparent' : glass, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }}>
