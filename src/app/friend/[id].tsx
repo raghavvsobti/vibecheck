@@ -1,3 +1,4 @@
+import { repo } from '@/lib/repo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -236,7 +237,7 @@ function Actions({ relation, profile, onRequest, onAccept, onRemove, onUnblock }
       {relation === 'friend' ? (
         <>
           {btn('Friends', () => setSheet(true), false, 'chevron-down')}
-          {btn('Send a pick', () => router.push({ pathname: '/send', params: { to: profile.id } }), true)}
+          {btn('Message', () => repo.openDm(profile.id).then((cid) => router.push(`/chats/${cid}`)).catch(() => router.push('/chats')), true)}
         </>
       ) : relation === 'incoming' ? (
         <>

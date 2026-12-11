@@ -105,6 +105,9 @@ export type Item = {
   externalId: string;
   /** e.g. ["Horror", "Thriller"]; places get a kind such as "Heritage" or "Beach". */
   genres?: string[];
+  /** Places, restaurants and activities: where it is. */
+  lat?: number;
+  lon?: number;
 };
 
 export type Visibility = 'friends' | 'public';
@@ -136,7 +139,23 @@ export type CheckIn = {
   withIds?: string[];
   /** Anyone else, as typed ("Mom, Dad"). */
   withText?: string;
+  /** How friends reacted. Filled on the feed. */
+  reactions?: ReactionCount;
 };
+
+/** "Same" means I feel the same way. "No way" means I disagree. */
+export type Reaction = 'same' | 'noway';
+export type ReactionCount = { same: number; noway: number; mine?: Reaction };
+
+/** A direct chat with one friend, or a named group. `members` leaves you out. */
+export type Chat = { id: string; isGroup: boolean; name?: string; members: Profile[]; lastText?: string; lastSenderId?: string; lastAt: string; unread: number };
+export type Message = { id: string; chatId: string; sender: Profile; mine: boolean; body: string; item?: Item; createdAt: string };
+
+/** A friend who shares where they are right now. */
+export type LivePerson = { profile: Profile; lat: number; lon: number; updatedAt: string };
+
+/** Categories that have a spot on the map. */
+export const mapCategories: Category[] = ['place', 'food', 'experience', 'adventure', 'country'];
 
 /** The day a check-in happened: the chosen date, or when it was posted. */
 export const doneAt = (c: Pick<CheckIn, 'doneOn' | 'createdAt'>) => (c.doneOn ? `${c.doneOn}T12:00:00` : c.createdAt);

@@ -19,6 +19,15 @@ export type MediaRow = {
   backdrop_url?: string | null;
   /** Normalised genres, e.g. ["Horror", "Comedy"]. Places get a kind such as "Heritage" or "Beach". */
   genres?: string[];
+  /** Where it is, for places that have a spot on the map. */
+  lat?: number;
+  lon?: number;
+};
+
+/** A valid latitude and longitude pair, or nothing. */
+const spot = (lat: unknown, lon: unknown): { lat?: number; lon?: number } => {
+  const a = Number(lat), o = Number(lon);
+  return lat != null && lon != null && Number.isFinite(a) && Number.isFinite(o) && Math.abs(a) <= 90 && Math.abs(o) <= 180 ? { lat: a, lon: o } : {};
 };
 
 export type MediaInfo = {
@@ -616,7 +625,7 @@ async function photonQuery(url: string, c: MediaCategory): Promise<MediaRow[]> {
       const kind = kindOf({ [p.osm_key]: p.osm_value }, c);
       if (!kind) return null;
       const area = areaOf(p);
-      return { category: c, source: 'osm', external_id: `${String(p.osm_type ?? 'N').charAt(0)}${p.osm_id}`, title: p.name, subtitle: [kind, area].filter(Boolean).join(' · '), image_url: null, genres: [kind] } as MediaRow;
+      return { category: c, source: 'osm', external_id: `${String(p.osm_type ?? 'N').charAt(0)}${p.osm_id}`, title: p.name, subtitle: [kind, area].filter(Boolean).join(' · '), image_url: null, genres: [kind], ...spot(f.geometry?.coordinates?.[1], f.geometry?.coordinates?.[0]) } as MediaRow;
     })
     .filter(Boolean) as MediaRow[];
 }
@@ -673,6 +682,7 @@ const osmRow = (e: any, c: MediaCategory): MediaRow | null => {
     subtitle: [extra[0] ?? kind, t['addr:suburb'] || t['addr:city']].filter(Boolean).join(' · ') || kind,
     image_url: null,
     genres: [kind, ...extra].slice(0, 4),
+    ...spot(e.lat ?? e.center?.lat, e.lon ?? e.center?.lon),
   };
 };
 

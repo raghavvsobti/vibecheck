@@ -11,6 +11,11 @@ import {
   type Category,
   type CheckIn,
   type CheckInInput,
+  type Chat,
+  type LivePerson,
+  type Message,
+  type ReactionCount,
+  mapCategories,
   type Party,
   type Highlights,
   type Item,
@@ -61,10 +66,13 @@ const toItem = (r: any): Item => ({
   source: r.source,
   externalId: r.external_id,
   genres: r.genres?.length ? r.genres : undefined,
+  lat: typeof r.lat === 'number' ? r.lat : undefined,
+  lon: typeof r.lon === 'number' ? r.lon : undefined,
 });
 
 // Items saved before genres existed get them filled in by the media function, a few at a time.
 const genreAsked = new Set<string>();
+const coordsAsked = new Set<string>();
 async function fillGenres(items: Item[], wait: boolean) {
   const ids = [...new Set(items.filter((i) => !i.genres?.length && !genreAsked.has(i.id)).map((i) => i.id))].slice(0, 8);
   if (!ids.length) return;
@@ -97,6 +105,24 @@ const toCheckIn = (r: any): CheckIn => ({
   withText: r.with_text ?? undefined,
   withIds: r.with_ids ?? [],
 });
+
+/** Adds Same and No way counts, plus your own reaction, to each check-in. */
+async function attachReactions(out: CheckIn[], me: string): Promise<CheckIn[]> {
+  if (!out.length) return out;
+  const res = await sb().from('checkin_reactions').select('checkin_id,user_id,kind').in('checkin_id', out.map((c) => c.id));
+  // An older database has no reactions table yet. The feed still loads.
+  if (res.error) return out;
+  const by = new Map<string, ReactionCount>();
+  for (const r of (res.data ?? []) as any[]) {
+    const c = by.get(r.checkin_id) ?? { same: 0, noway: 0 };
+    if (r.kind === 'same') c.same += 1;
+    else c.noway += 1;
+    if (r.user_id === me) c.mine = r.kind;
+    by.set(r.checkin_id, c);
+  }
+  out.forEach((c) => (c.reactions = by.get(c.id) ?? { same: 0, noway: 0 }));
+  return out;
+}
 
 /** Fills in the friends each check-in was with. */
 async function attachWith(out: CheckIn[], rows: any[]): Promise<CheckIn[]> {
@@ -360,7 +386,7 @@ export const supabaseRepo: Repo = {
     const me = await uid();
     const ids = [me, ...(await acceptedFriendIds(me))];
     const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).eq('in_feed', true).order('created_at', { ascending: false }).limit(60)) as any[];
-    const out = await attachWith(rows.map(toCheckIn), rows);
+    const out = await attachReactions(await attachWith(rows.map(toCheckIn), rows), me);
     await fillGenres(out.map((c) => c.item), true);
     return out;
   },
@@ -637,5 +663,103 @@ export const supabaseRepo: Repo = {
       n += 1;
     }
     return n;
+  },
+
+  async react(checkInId, kind) {
+    const me = await uid();
+    if (!kind) check(await sb().from('checkin_reactions').delete().eq('checkin_id', checkInId).eq('user_id', me));
+    else check(await sb().from('checkin_reactions').upsert({ checkin_id: checkInId, user_id: me, kind }, { onConflict: 'checkin_id,user_id' }));
+  },
+
+  async chats() {
+    const me = await uid();
+    const rows = (check(await sb().rpc('chat_list')) ?? []) as any[];
+    if (!rows.length) return [];
+    const mem = check(await sb().from('chat_members').select('chat_id,user_id').in('chat_id', rows.map((r) => r.chat_id))) as any[];
+    const people = await profilesByIds(mem.map((m) => m.user_id));
+    const items = await itemsByIds(rows.filter((r) => !r.last_body && r.last_item).map((r) => r.last_item));
+    return rows.map((r): Chat => ({
+      id: r.chat_id,
+      isGroup: !!r.is_group,
+      name: r.name ?? undefined,
+      members: mem.filter((m) => m.chat_id === r.chat_id && m.user_id !== me).map((m) => people.get(m.user_id)).filter((p): p is Profile => !!p),
+      lastText: r.last_body || (r.last_item ? `Sent ${items.get(r.last_item)?.title ?? 'a pick'}` : undefined),
+      lastSenderId: r.last_sender ?? undefined,
+      lastAt: r.last_message_at,
+      unread: Number(r.unread ?? 0),
+    }));
+  },
+  async openDm(userId) {
+    return check(await sb().rpc('open_dm', { other: userId })) as string;
+  },
+  async createGroup(name, memberIds) {
+    return check(await sb().rpc('create_group', { group_name: name, member_ids: memberIds })) as string;
+  },
+  async messages(chatId) {
+    const me = await uid();
+    const rows = check(await sb().from('messages').select('*, profile:profiles(*), item:items(*)').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(100)) as any[];
+    return rows
+      .filter((r) => r.profile)
+      .map((r): Message => ({ id: r.id, chatId: r.chat_id, sender: toProfile(r.profile), mine: r.sender === me, body: r.body ?? '', item: r.item ? toItem(r.item) : undefined, createdAt: r.created_at }))
+      .reverse();
+  },
+  async sendMessage(chatId, body, item) {
+    const me = await uid();
+    check(await sb().from('messages').insert({ chat_id: chatId, sender: me, body: body.trim().slice(0, 2000), item_id: item?.id ?? null }));
+  },
+  async markRead(chatId) {
+    const me = await uid();
+    check(await sb().from('chat_members').update({ last_read_at: new Date().toISOString() }).eq('chat_id', chatId).eq('user_id', me));
+  },
+  async leaveChat(chatId) {
+    const me = await uid();
+    check(await sb().from('chat_members').delete().eq('chat_id', chatId).eq('user_id', me));
+  },
+  async addToGroup(chatId, userId) {
+    check(await sb().rpc('add_group_member', { cid: chatId, who: userId }));
+  },
+  async renameGroup(chatId, name) {
+    check(await sb().rpc('rename_group', { cid: chatId, group_name: name }));
+  },
+  onMessage(chatId, cb) {
+    const ch = sb()
+      .channel(`chat-${chatId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` }, () => cb())
+      .subscribe();
+    return () => {
+      sb().removeChannel(ch);
+    };
+  },
+
+  async mapPins() {
+    const me = await uid();
+    const ids = [me, ...(await acceptedFriendIds(me))];
+    const rows = check(
+      await sb().from('checkins').select('*, profile:profiles(*), item:items!inner(*)').in('user_id', ids).in('item.category', mapCategories).order('created_at', { ascending: false }).limit(400),
+    ) as any[];
+    const out = rows.map(toCheckIn);
+    // Places saved before the map existed have no spot yet. The details call finds it, a few at a time.
+    const missing = [...new Set(out.filter((c) => c.item.lat === undefined && !coordsAsked.has(c.item.id)).map((c) => c.item.id))].slice(0, 8);
+    if (missing.length) {
+      missing.forEach((id) => coordsAsked.add(id));
+      await Promise.race([sb().functions.invoke('media', { body: { action: 'genres', itemIds: missing, country: deviceRegion() } }).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+      const fresh = await itemsByIds(missing).catch(() => new Map<string, Item>());
+      out.forEach((c) => {
+        const f = fresh.get(c.item.id);
+        if (f?.lat !== undefined) c.item = f;
+      });
+    }
+    return out.filter((c) => c.item.lat !== undefined && c.item.lon !== undefined);
+  },
+  async liveFriends() {
+    const me = await uid();
+    const rows = check(await sb().from('live_locations').select('user_id,lat,lon,updated_at').neq('user_id', me)) as any[];
+    const people = await profilesByIds(rows.map((r) => r.user_id));
+    return rows.filter((r) => people.get(r.user_id)).map((r): LivePerson => ({ profile: people.get(r.user_id)!, lat: r.lat, lon: r.lon, updatedAt: r.updated_at }));
+  },
+  async shareLocation(at) {
+    const me = await uid();
+    if (!at) check(await sb().from('live_locations').delete().eq('user_id', me));
+    else check(await sb().from('live_locations').upsert({ user_id: me, lat: at.lat, lon: at.lon }, { onConflict: 'user_id' }));
   },
 };

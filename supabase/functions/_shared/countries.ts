@@ -10,7 +10,7 @@ export const COUNTRIES: Country[] = [
   { code: 'AD', name: 'Andorra', continent: 'Europe' },
   { code: 'AO', name: 'Angola', continent: 'Africa' },
   { code: 'AG', name: 'Antigua and Barbuda', continent: 'North America' },
-  { code: 'AR', name: 'Argentina South', continent: 'America' },
+  { code: 'AR', name: 'Argentina', continent: 'South America' },
   { code: 'AM', name: 'Armenia', continent: 'Asia' },
   { code: 'AU', name: 'Australia', continent: 'Oceania' },
   { code: 'AT', name: 'Austria', continent: 'Europe' },

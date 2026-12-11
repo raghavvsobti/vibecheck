@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { enableFreeze } from 'react-native-screens';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/state/auth';
+import { useLocationBeacon } from '@/state/location';
 import { display, ThemeProvider, useTheme } from '@/theme';
 
 // Screens you are not looking at stop re-rendering, which keeps scrolling smooth on the one you are.
@@ -22,6 +23,7 @@ enableFreeze(true);
 function RootStack() {
   const { colors, isDark } = useTheme();
   const { status, retry, loadError, signOut } = useAuth();
+  useLocationBeacon(status === 'ready');
   if (status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -73,6 +75,10 @@ function RootStack() {
           <Stack.Screen name="recap" options={{ animation: 'fade' }} />
           <Stack.Screen name="story/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="blocked" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="chats/index" />
+          <Stack.Screen name="chats/[id]" />
+          <Stack.Screen name="chats/new" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="map" options={{ animation: 'fade' }} />
           <Stack.Screen name="item/[id]" />
           <Stack.Screen name="friend/[id]" />
         </Stack.Protected>

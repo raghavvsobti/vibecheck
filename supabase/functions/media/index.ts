@@ -30,6 +30,8 @@ type Row = {
   backdrop_url?: string | null;
   trailer_key?: string | null;
   genres?: string[];
+  lat?: number;
+  lon?: number;
 };
 
 // TMDB genre ids (movie and TV) to names; normGenres then maps them to the app's list.
@@ -201,7 +203,12 @@ async function collect(q: string, categories: Category[] | undefined, country: s
 async function persist(admin: Admin, rows: Row[]) {
   if (rows.length === 0) return [];
   // Insert new items only. Existing rows keep the trailer and other fields a details call filled in.
-  const { error } = await admin.from('items').upsert(rows, { onConflict: 'source,external_id', ignoreDuplicates: true });
+  let { error } = await admin.from('items').upsert(rows, { onConflict: 'source,external_id', ignoreDuplicates: true });
+  if (error && /\b(lat|lon)\b/.test(error.message)) {
+    // The database has no map columns yet. Save without them so search keeps working.
+    rows = rows.map(({ lat: _a, lon: _o, ...r }) => r);
+    ({ error } = await admin.from('items').upsert(rows, { onConflict: 'source,external_id', ignoreDuplicates: true }));
+  }
   if (error) throw new Error(error.message);
   const out: any[] = [];
   for (const source of [...new Set(rows.map((r) => r.source))]) {
@@ -217,6 +224,13 @@ async function persist(admin: Admin, rows: Row[]) {
     if ((!it.genres || it.genres.length === 0) && fresh?.length) {
       await admin.from('items').update({ genres: fresh }).eq('id', it.id);
       it.genres = fresh;
+    }
+    // Same for the spot on the map.
+    const row = byKey.get(`${it.source}:${it.external_id}`);
+    if (it.lat == null && 'lat' in it && row?.lat != null && row.lon != null) {
+      await admin.from('items').update({ lat: row.lat, lon: row.lon }).eq('id', it.id);
+      it.lat = row.lat;
+      it.lon = row.lon;
     }
   }
   // Keep provider order: TMDB, books, games, places.
@@ -350,6 +364,11 @@ async function details(admin: Admin, itemId: string, country: string) {
     }
   }
 
+  // Remember where a place is, so it shows on the map.
+  if ('lat' in item && item.lat == null && info.coords && Math.abs(info.coords.lat) <= 90 && Math.abs(info.coords.lon) <= 180) {
+    patch.lat = info.coords.lat;
+    patch.lon = info.coords.lon;
+  }
   if ((!item.genres || item.genres.length === 0) && info.tags.length) patch.genres = normGenres(info.tags, item.category, 4);
   let out = item;
   if (Object.keys(patch).length) {

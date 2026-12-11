@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { forYou } from '@/lib/forYou';
 import { getNear, onNearChange, type NearPlace } from '@/lib/near';
 import { repo } from '@/lib/repo';
-import { topCategories, type Category, type CheckIn, type CheckInInput, Item, ListKind, PartyInput, WatchEventInput } from '@/lib/types';
+import { topCategories, type Category, type CheckIn, type CheckInInput, Item, ListKind, PartyInput, type Reaction, WatchEventInput } from '@/lib/types';
 
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -184,3 +184,57 @@ export function useSetTopTen() {
     onSuccess: () => inv('top10', 'taste'),
   });
 }
+
+/** Set or clear your reaction. The feed updates at once and rolls back when the save fails. */
+export function useReact() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, kind }: { id: string; kind: Reaction | null }) => repo.react(id, kind),
+    onMutate: async ({ id, kind }) => {
+      await qc.cancelQueries({ queryKey: ['feed'] });
+      const before = qc.getQueryData<CheckIn[]>(['feed']);
+      qc.setQueryData<CheckIn[]>(['feed'], (old) =>
+        old?.map((c) => {
+          if (c.id !== id) return c;
+          const r = { same: 0, noway: 0, ...c.reactions };
+          if (r.mine) r[r.mine] = Math.max(0, r[r.mine] - 1);
+          if (kind) r[kind] += 1;
+          return { ...c, reactions: { ...r, mine: kind ?? undefined } };
+        }),
+      );
+      return { before };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(['feed'], ctx.before);
+    },
+  });
+}
+
+export const useChats = () => useQuery({ queryKey: ['chats'], queryFn: () => repo.chats(), refetchInterval: 30_000 });
+/** Unread messages across all chats, for the header badge. */
+export const useUnreadChats = () => (useChats().data ?? []).reduce((n, c) => n + c.unread, 0);
+
+/** Messages of one chat. Listens for new ones and also checks every few seconds as a backup. */
+export function useMessages(chatId: string) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['messages', chatId], queryFn: () => repo.messages(chatId), enabled: !!chatId, refetchInterval: 6000 });
+  useEffect(() => {
+    if (!chatId) return;
+    return repo.onMessage(chatId, () => qc.invalidateQueries({ queryKey: ['messages', chatId] }));
+  }, [chatId, qc]);
+  return q;
+}
+
+export function useSendMessage(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, item }: { body: string; item?: Item }) => repo.sendMessage(chatId, body, item),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['messages', chatId] });
+      qc.invalidateQueries({ queryKey: ['chats'] });
+    },
+  });
+}
+
+export const useMapPins = () => useQuery({ queryKey: ['map-pins'], queryFn: () => repo.mapPins(), staleTime: 60_000 });
+export const useLiveFriends = () => useQuery({ queryKey: ['live-friends'], queryFn: () => repo.liveFriends(), refetchInterval: 60_000 });

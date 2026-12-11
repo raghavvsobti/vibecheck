@@ -10,6 +10,7 @@ import { remindersOn, setRemindersOn } from '@/lib/reminders';
 import { useFeedLayout } from '@/state/prefs';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
+import { useShareLocation } from '@/state/location';
 import { parseNetflixCsv } from '@/lib/watchSync';
 import { useAuth } from '@/state/auth';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -41,6 +42,7 @@ export default function Settings() {
   const importer = useImportHistory();
   const [msg, setMsg] = useState('');
   const [layout, setLayout] = useFeedLayout();
+  const [sharing, setSharing] = useShareLocation();
   const birthdays = useFriendBirthdays();
   const [reminders, setReminders] = useState(true);
   useEffect(() => {
@@ -128,6 +130,22 @@ export default function Settings() {
             detail={profile.isPublic ? 'Anyone can see your Top 10 lists.' : 'Only friends can see your lists and check-ins.'}
             right={<Switch value={profile.isPublic} onValueChange={(v) => saveProfile({ handle: profile.handle, displayName: profile.displayName, city: profile.city, isPublic: v })} trackColor={{ true: colors.accent }} />}
           />
+          <Row
+            label="Share my location with friends"
+            detail={sharing ? 'Friends see the area you are in on the map, while the app is open. It hides 8 hours after you close it.' : 'Off. Nobody sees where you are (ghost mode).'}
+            right={
+              <Switch
+                value={sharing}
+                onValueChange={(v) =>
+                  setSharing(v).then((ok) => {
+                    if (!ok) Alert.alert('Location is off', 'Allow location for VibeCheck in your phone settings, then turn this on.');
+                  })
+                }
+                trackColor={{ true: colors.accent }}
+                accessibilityLabel="Share my location with friends"
+              />
+            }
+          />
         </Group>
       </View>
 
@@ -143,7 +161,7 @@ export default function Settings() {
         <SectionLabel>Account</SectionLabel>
         <Group>
           <Row label="Blocked accounts" detail="People you blocked can't find you or see your check-ins." onPress={() => router.push('/blocked')} />
-          <Row label="Sign out" onPress={() => signOut().then(() => router.dismissAll())} />
+          <Row label="Sign out" onPress={() => (sharing ? setSharing(false) : Promise.resolve(true)).then(() => signOut()).then(() => router.dismissAll())} />
           <Row label="Delete account" danger onPress={confirmDelete} />
         </Group>
       </View>

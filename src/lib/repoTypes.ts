@@ -3,6 +3,10 @@ import type {
   Category,
   CheckIn,
   CheckInInput,
+  Chat,
+  LivePerson,
+  Message,
+  Reaction,
   Item,
   ItemDetails,
   ListEntry,
@@ -94,6 +98,30 @@ export interface Repo {
   topTen(userId: string, category: Category): Promise<Item[]>;
   setTopTen(category: Category, items: Item[]): Promise<void>;
   tasteMatch(userId: string, category: Category): Promise<number | null>;
+
+  /** Set or clear (null) your reaction to a friend's check-in. */
+  react(checkInId: string, kind: Reaction | null): Promise<void>;
+
+  chats(): Promise<Chat[]>;
+  /** Opens the direct chat with a friend, starting it if needed. Returns the chat id. */
+  openDm(userId: string): Promise<string>;
+  createGroup(name: string, memberIds: string[]): Promise<string>;
+  /** The latest messages, oldest first. */
+  messages(chatId: string): Promise<Message[]>;
+  sendMessage(chatId: string, body: string, item?: Item): Promise<void>;
+  markRead(chatId: string): Promise<void>;
+  leaveChat(chatId: string): Promise<void>;
+  addToGroup(chatId: string, userId: string): Promise<void>;
+  renameGroup(chatId: string, name: string): Promise<void>;
+  /** Calls back when a new message lands in this chat. Returns a function that stops listening. */
+  onMessage(chatId: string, cb: () => void): () => void;
+
+  /** Check-ins by you and friends at places that have a spot on the map. */
+  mapPins(): Promise<CheckIn[]>;
+  /** Friends sharing their location right now. */
+  liveFriends(): Promise<LivePerson[]>;
+  /** Share your spot with friends, or pass null to hide (ghost mode). */
+  shareLocation(at: { lat: number; lon: number } | null): Promise<void>;
 
   activity(): Promise<ActivityEvent[]>;
   watchPrompts(): Promise<WatchPrompt[]>;

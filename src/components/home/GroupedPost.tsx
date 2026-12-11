@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Sticker } from '../fx/Sticker';
 import { Poster } from '../Poster';
+import { Reactions } from '../Reactions';
 import { Text } from '../Text';
 import { Avatar, PressScale, usePop } from '../ui';
 import { useSavedIds, useToggleSave } from '@/hooks/data';
@@ -75,6 +76,7 @@ export const GroupedPost = memo(function GroupedPost({ group, meId }: { group: G
                 </View>
               ) : null}
               {extra ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{extra}</Text> : null}
+              <Reactions checkIn={e} readOnly={me} />
             </View>
           </View>
         );

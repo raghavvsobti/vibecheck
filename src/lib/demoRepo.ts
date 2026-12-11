@@ -10,6 +10,11 @@ import {
   type ActivityEvent,
   type Category,
   type CheckIn,
+  type Chat,
+  type LivePerson,
+  type Message,
+  type Reaction,
+  mapCategories,
   type BookFormat,
   type Birthday,
   type PartyStatus,
@@ -47,7 +52,47 @@ type State = {
   birthday?: Birthday | null;
   parties?: { id: string; kind?: PartyKind; hostId: string; itemId?: string; title: string; place?: string; startsAt: string; note?: string; guests: { id: string; status: PartyStatus }[] }[];
   recs: { id: string; fromId: string; toId: string; itemId: string; message?: string; createdAt: string }[];
+  reactions?: Record<string, Reaction>;
+  chats?: { id: string; isGroup: boolean; name?: string; memberIds: string[]; readAt: string }[];
+  messages?: { id: string; chatId: string; senderId: string; body: string; itemId?: string; createdAt: string }[];
 };
+
+// Demo places get a spot on the map from this table.
+const DEMO_SPOTS: Record<string, [number, number]> = {
+  'place-kyoto': [35.0116, 135.7681],
+  'place-taj-mahal': [27.1751, 78.0421],
+  'place-santorini': [36.3932, 25.4615],
+  'place-petra': [30.3285, 35.4444],
+  'place-jebel-jais': [25.945, 56.128],
+  'place-cappadocia': [38.6431, 34.8289],
+  'place-hunza-valley': [36.3167, 74.65],
+  'place-bali': [-8.4095, 115.1889],
+  'place-lisbon': [38.7223, -9.1393],
+  'place-leh': [34.1526, 77.5771],
+  'place-rameswaram': [9.2876, 79.3129],
+  'place-desert-safari': [24.83, 55.37],
+};
+const withSpot = (i: Item): Item => (i.lat === undefined && DEMO_SPOTS[i.id] ? { ...i, lat: DEMO_SPOTS[i.id][0], lon: DEMO_SPOTS[i.id][1] } : i);
+// Friends "sharing" in the demo, around Dubai.
+const DEMO_LIVE: [string, number, number, number][] = [['aisha', 25.1972, 55.2744, 6], ['omar', 24.4539, 54.3773, 50], ['sara', 25.3463, 55.4209, 140]];
+
+/** The first chats in the demo: one friend and one group. */
+function demoChats(s: State) {
+  if (s.chats) return;
+  const t = (h: number) => new Date(Date.now() - h * HOUR).toISOString();
+  s.chats = [
+    { id: 'chat-aisha', isGroup: false, memberIds: ['aisha'], readAt: t(3) },
+    { id: 'chat-weekend', isGroup: true, name: 'Weekend plans', memberIds: ['aisha', 'omar', 'sara'], readAt: t(30) },
+  ];
+  s.messages = [
+    { id: 'm1', chatId: 'chat-aisha', senderId: 'aisha', body: 'Did you start Panchayat yet?', createdAt: t(4) },
+    { id: 'm2', chatId: 'chat-aisha', senderId: ME, body: 'Tonight. Promise.', createdAt: t(3.5) },
+    { id: 'm3', chatId: 'chat-aisha', senderId: 'aisha', body: 'Season 2 is even better.', createdAt: t(1) },
+    { id: 'm4', chatId: 'chat-weekend', senderId: 'omar', body: 'Jebel Jais on Saturday?', createdAt: t(26) },
+    { id: 'm5', chatId: 'chat-weekend', senderId: 'sara', body: 'In. I drive.', createdAt: t(25) },
+    { id: 'm6', chatId: 'chat-weekend', senderId: 'omar', body: '', itemId: 'place-jebel-jais', createdAt: t(24) },
+  ];
+}
 
 function seed(): State {
   const now = Date.now();
@@ -161,7 +206,10 @@ const relationOf = (s: State, id: string): Relation =>
 const visibleIds = (s: State) => [ME, ...s.friendIds.filter((f) => !s.blocked.includes(f))];
 
 function toCheckIn(s: State, c: StoredCheckIn): CheckIn {
-  return { id: c.id, user: profileOf(s, c.userId), item: itemOf(s, c.itemId), verdict: c.verdict, note: c.note, visibility: c.visibility, createdAt: c.createdAt, inTheatre: c.inTheatre, platform: c.platform, bookFormat: c.bookFormat, filePath: c.filePath, inFeed: c.inFeed !== false, notify: !!c.notify,
+  const mine = s.reactions?.[c.id];
+  // Demo friends "react" to your check-ins in a fixed pattern.
+  const seeded = c.userId === ME ? { same: (c.id.length % 3) + 1, noway: c.id.length % 2 } : { same: c.id.charCodeAt(c.id.length - 1) % 3, noway: 0 };
+  return { reactions: { same: seeded.same + (mine === 'same' ? 1 : 0), noway: seeded.noway + (mine === 'noway' ? 1 : 0), mine }, id: c.id, user: profileOf(s, c.userId), item: itemOf(s, c.itemId), verdict: c.verdict, note: c.note, visibility: c.visibility, createdAt: c.createdAt, inTheatre: c.inTheatre, platform: c.platform, bookFormat: c.bookFormat, filePath: c.filePath, inFeed: c.inFeed !== false, notify: !!c.notify,
     doneOn: c.doneOn, withText: c.withText, withIds: c.withIds ?? [], withPeople: (c.withIds ?? []).length ? (c.withIds ?? []).map((id) => profileOf(s, id)) : undefined };
 }
 
@@ -631,5 +679,127 @@ export const demoRepo: Repo = {
     }
     await save();
     return n;
+  },
+
+  async react(checkInId, kind) {
+    const s = await S();
+    s.reactions = { ...(s.reactions ?? {}) };
+    if (kind) s.reactions[checkInId] = kind;
+    else delete s.reactions[checkInId];
+    await save();
+  },
+
+  async chats() {
+    const s = await S();
+    demoChats(s);
+    return s.chats!
+      .map((c): Chat => {
+        const msgs = (s.messages ?? []).filter((m) => m.chatId === c.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        const last = msgs[msgs.length - 1];
+        return {
+          id: c.id,
+          isGroup: c.isGroup,
+          name: c.name,
+          members: c.memberIds.map((id) => profileOf(s, id)),
+          lastText: last ? last.body || `Sent ${itemOf(s, last.itemId ?? '').title}` : undefined,
+          lastSenderId: last?.senderId,
+          lastAt: last?.createdAt ?? c.readAt,
+          unread: msgs.filter((m) => m.senderId !== ME && m.createdAt > c.readAt).length,
+        };
+      })
+      .sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  },
+  async openDm(userId) {
+    const s = await S();
+    demoChats(s);
+    let c = s.chats!.find((x) => !x.isGroup && x.memberIds[0] === userId);
+    if (!c) {
+      c = { id: `chat-${userId}`, isGroup: false, memberIds: [userId], readAt: new Date().toISOString() };
+      s.chats!.push(c);
+      await save();
+    }
+    return c.id;
+  },
+  async createGroup(name, memberIds) {
+    const s = await S();
+    demoChats(s);
+    const id = `chat-${Date.now()}`;
+    s.chats!.push({ id, isGroup: true, name: name.trim(), memberIds: [...new Set(memberIds)], readAt: new Date().toISOString() });
+    await save();
+    return id;
+  },
+  async messages(chatId) {
+    const s = await S();
+    demoChats(s);
+    return (s.messages ?? [])
+      .filter((m) => m.chatId === chatId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((m): Message => ({ id: m.id, chatId, sender: profileOf(s, m.senderId), mine: m.senderId === ME, body: m.body, item: m.itemId ? itemOf(s, m.itemId) : undefined, createdAt: m.createdAt }));
+  },
+  async sendMessage(chatId, body, item) {
+    const s = await S();
+    demoChats(s);
+    if (item) keep(s, item);
+    const now = new Date().toISOString();
+    s.messages!.push({ id: `m${Date.now()}`, chatId, senderId: ME, body: body.trim().slice(0, 2000), itemId: item?.id, createdAt: now });
+    const c = s.chats!.find((x) => x.id === chatId);
+    if (c) c.readAt = now;
+    await save();
+  },
+  async markRead(chatId) {
+    const s = await S();
+    demoChats(s);
+    const c = s.chats!.find((x) => x.id === chatId);
+    if (c) c.readAt = new Date().toISOString();
+    await save();
+  },
+  async leaveChat(chatId) {
+    const s = await S();
+    demoChats(s);
+    s.chats = s.chats!.filter((c) => c.id !== chatId);
+    s.messages = (s.messages ?? []).filter((m) => m.chatId !== chatId);
+    await save();
+  },
+  async addToGroup(chatId, userId) {
+    const s = await S();
+    demoChats(s);
+    const c = s.chats!.find((x) => x.id === chatId && x.isGroup);
+    if (c && !c.memberIds.includes(userId)) c.memberIds.push(userId);
+    await save();
+  },
+  async renameGroup(chatId, name) {
+    const s = await S();
+    demoChats(s);
+    const c = s.chats!.find((x) => x.id === chatId && x.isGroup);
+    if (c) c.name = name.trim().slice(0, 60);
+    await save();
+  },
+  onMessage() {
+    return () => {};
+  },
+
+  async mapPins() {
+    const s = await S();
+    const visible = visibleIds(s);
+    const real = s.checkIns.filter((c) => visible.includes(c.userId)).map((c) => toCheckIn(s, c));
+    // Demo friends have been around, so the map is not empty.
+    const t = (h: number) => new Date(Date.now() - h * HOUR).toISOString();
+    const extra: [string, string, string, Verdict, number][] = [
+      ['x1', 'aisha', 'place-jebel-jais', 'loved', 30], ['x2', 'sara', 'place-desert-safari', 'liked', 70], ['x3', 'omar', 'place-petra', 'loved', 400],
+      ['x4', 'aisha', 'place-santorini', 'loved', 900], ['x5', 'sara', 'place-kyoto', 'liked', 1500], ['x6', 'omar', 'place-leh', 'timepass', 2000], ['x7', 'aisha', 'place-jebel-jais', 'liked', 2500],
+    ];
+    const demo = extra.filter(([, u]) => visible.includes(u)).map(([id, userId, itemId, verdict, h]): CheckIn => ({ id, user: profileOf(s, userId), item: itemOf(s, itemId), verdict, visibility: 'friends', createdAt: t(h) }));
+    return [...real, ...demo]
+      .map((c) => ({ ...c, item: withSpot(c.item) }))
+      .filter((c) => mapCategories.includes(c.item.category) && c.item.lat !== undefined)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+  async liveFriends() {
+    const s = await S();
+    const visible = visibleIds(s);
+    return DEMO_LIVE.filter(([id]) => visible.includes(id)).map(([id, lat, lon, min]): LivePerson => ({ profile: profileOf(s, id), lat, lon, updatedAt: new Date(Date.now() - min * 60000).toISOString() }));
+  },
+  async shareLocation() {
+    // Nothing leaves the phone in the demo.
   },
 };
