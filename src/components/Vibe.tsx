@@ -66,8 +66,8 @@ export function VibeTypeCard({ profile, isSelf }: { profile: Profile; isSelf: bo
   };
   return (
     <View style={{ gap: 10 }}>
-      <View ref={cardRef} collapsable={false} style={{ borderRadius: 26, overflow: 'hidden', backgroundColor: ink.cobalt }}>
-        <Sunburst color={ink.cobalt} origin={{ x: 0.86, y: 0.1 }} rayOpacity={0.1} />
+      <View ref={cardRef} collapsable={false} style={{ borderRadius: 26, overflow: 'hidden', backgroundColor: colors.wall }}>
+        <Sunburst color={colors.wall} origin={{ x: 0.86, y: 0.1 }} rayOpacity={0.1} />
         <View style={{ padding: 20, gap: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
             <View style={{ flex: 1, gap: 2 }}>

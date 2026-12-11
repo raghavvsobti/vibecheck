@@ -26,6 +26,8 @@ export type Palette = {
   okBg: string;
   ok: string;
   loved: string;
+  /** The solid colour of hero walls: sign-in, the vibe type card, the recap. White text reads on it. */
+  wall: string;
   /** Three brand colours for glow and gradients. */
   glow: [string, string, string];
   verdictBg: Record<Verdict, string>;
@@ -54,6 +56,7 @@ export const light: Palette = {
   okBg: '#DDF5EA',
   ok: '#0E8A55',
   loved: '#E91E63',
+  wall: ink.cobalt,
   glow: [ink.cobalt, ink.magenta, ink.mango],
   verdictBg: { loved: '#FFE0EA', liked: '#FFF1C9', timepass: '#DDF3FF', skip: '#E7E5DE' },
   verdictFg: { loved: '#C2104F', liked: '#8A5A00', timepass: '#0B6A9E', skip: '#5A574E' },
@@ -78,6 +81,7 @@ export const dark: Palette = {
   okBg: '#143A2C',
   ok: '#3DDC97',
   loved: ink.magenta,
+  wall: ink.cobalt,
   glow: [ink.cobalt, ink.magenta, ink.mango],
   verdictBg: { loved: '#4A1530', liked: '#4A3A0F', timepass: '#12384F', skip: '#2B2F4F' },
   verdictFg: { loved: '#FF7FAB', liked: ink.mango, timepass: ink.sky, skip: '#B9B4A6' },

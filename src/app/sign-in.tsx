@@ -62,7 +62,7 @@ export default function SignIn() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '60%', overflow: 'hidden' }}>
-        <Sunburst color={ink.cobalt} origin={{ x: 0.5, y: 0.55 }} spin />
+        <Sunburst color={colors.wall} origin={{ x: 0.5, y: 0.55 }} spin />
         {WALL.map((w, i) => (
           <Animated.View key={w.v} entering={ZoomIn.delay(250 + i * 140).springify().damping(9).stiffness(170)} style={{ position: 'absolute', left: w.x, top: w.y }}>
             <Sticker verdict={w.v} size={w.size} shine={w.v === 'loved'} />

@@ -12,9 +12,9 @@ import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { parseNetflixCsv } from '@/lib/watchSync';
 import { useAuth } from '@/state/auth';
-import { display, useTheme } from '@/theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { dark, display, light, themes, useTheme } from '@/theme';
 
-const modes = ['system', 'light', 'dark'] as const;
 
 function Group({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
@@ -35,7 +35,7 @@ function Row({ label, detail, onPress, danger, right }: { label: string; detail?
 }
 
 export default function Settings() {
-  const { colors, mode, setMode } = useTheme();
+  const { colors, choice, setChoice } = useTheme();
   const insets = useSafeAreaInsets();
   const { profile, saveProfile, signOut, deleteAccount, demo } = useAuth();
   const importer = useImportHistory();
@@ -85,8 +85,13 @@ export default function Settings() {
       </View>
 
       <View>
-        <SectionLabel>Appearance</SectionLabel>
-        <Segmented options={['System', 'Light', 'Dark']} value={modes.indexOf(mode)} onChange={(i) => setMode(modes[i])} />
+        <SectionLabel>Theme</SectionLabel>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 2, paddingBottom: 4 }}>
+          <ThemeSwatch name="Auto" note="Follows your phone" picked={choice === 'system'} onPress={() => setChoice('system')} bg={dark.bg} wall={dark.wall} accent={dark.accent} split={light.bg} />
+          {themes.map((t) => (
+            <ThemeSwatch key={t.id} name={t.name} note={t.note} picked={choice === t.id} onPress={() => setChoice(t.id)} bg={t.colors.bg} wall={t.colors.wall} accent={t.colors.accent} />
+          ))}
+        </ScrollView>
       </View>
 
       <View>
@@ -151,5 +156,28 @@ export default function Settings() {
         <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>{demo ? 'Demo mode' : repo.mode === 'supabase' ? 'Connected' : ''}</Text>
       </View>
     </ScrollView>
+  );
+}
+
+/** A small preview of a theme: its background, a wall block and an action dot. */
+function ThemeSwatch({ name, note, picked, onPress, bg, wall, accent, split }: { name: string; note: string; picked: boolean; onPress: () => void; bg: string; wall: string; accent: string; split?: string }) {
+  const { colors } = useTheme();
+  return (
+    <PressScale onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: picked }} accessibilityLabel={`${name} theme. ${note}`} style={{ width: 124, gap: 8 }}>
+      <View style={{ height: 92, borderRadius: 18, overflow: 'hidden', backgroundColor: bg, borderWidth: 3, borderColor: picked ? colors.accent : colors.sep }}>
+        {split ? <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '50%', backgroundColor: split }} /> : null}
+        <View style={{ margin: 10, height: 34, borderRadius: 10, backgroundColor: wall }} />
+        <View style={{ position: 'absolute', left: 10, bottom: 10, width: 44, height: 16, borderRadius: 8, backgroundColor: accent }} />
+        {picked ? (
+          <View style={{ position: 'absolute', right: 8, bottom: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="checkmark" size={16} color={colors.onAccent} />
+          </View>
+        ) : null}
+      </View>
+      <View>
+        <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{name}</Text>
+        <Text numberOfLines={1} style={{ fontSize: 12, color: colors.muted }}>{note}</Text>
+      </View>
+    </PressScale>
   );
 }

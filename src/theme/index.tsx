@@ -1,26 +1,43 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
-import { dark, light, type Palette } from './colors';
+import type { Palette } from './colors';
+import { themeById, themes, type ThemeId } from './themes';
 
-type Mode = 'system' | 'light' | 'dark';
+/** 'system' follows the phone: Night Show when it is dark, Matinee when it is light. */
+export type ThemeChoice = 'system' | ThemeId;
 
 type ThemeValue = {
   colors: Palette;
   isDark: boolean;
-  mode: Mode;
-  setMode: (m: Mode) => void;
+  choice: ThemeChoice;
+  setChoice: (c: ThemeChoice) => void;
 };
 
+const KEY = 'vibecheck-theme';
 const ThemeContext = createContext<ThemeValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
-  const [mode, setMode] = useState<Mode>('system');
-  const isDark = mode === 'dark' || (mode === 'system' && system === 'dark');
-  const value = useMemo(
-    () => ({ colors: isDark ? dark : light, isDark, mode, setMode }),
-    [isDark, mode],
-  );
+  const [choice, setChoiceState] = useState<ThemeChoice>('system');
+
+  // The pick is saved on the phone and read back on launch.
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((v) => {
+        if (v === 'system' || themeById(v)) setChoiceState(v as ThemeChoice);
+      })
+      .catch(() => {});
+  }, []);
+
+  const value = useMemo(() => {
+    const theme = (choice === 'system' ? undefined : themeById(choice)) ?? themeById(system === 'light' ? 'matinee' : 'night') ?? themes[0];
+    const setChoice = (c: ThemeChoice) => {
+      setChoiceState(c);
+      AsyncStorage.setItem(KEY, c).catch(() => {});
+    };
+    return { colors: theme.colors, isDark: theme.isDark, choice, setChoice };
+  }, [choice, system]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
@@ -31,3 +48,4 @@ export function useTheme() {
 }
 
 export * from './colors';
+export * from './themes';

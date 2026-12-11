@@ -43,7 +43,7 @@ export default function RecapScreen() {
   const [i, setI] = useState(0);
 
   // Each slide is one flat wall colour. Text flips to dark ink on the light walls.
-  const walls = [ink.cobalt, ink.mango, ink.magenta, ink.sky, ink.cobalt];
+  const walls = [colors.wall, ink.mango, ink.magenta, ink.sky, colors.wall];
   const fg = [ '#FFFFFF', ink.black, '#FFFFFF', ink.black, '#FFFFFF' ][i];
   const big = { ...display, fontSize: 120, lineHeight: 118, letterSpacing: -5, color: fg };
   const head = { ...display, fontSize: 36, lineHeight: 38, letterSpacing: -1.2, color: fg };
