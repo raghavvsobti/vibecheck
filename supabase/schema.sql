@@ -654,12 +654,14 @@ do $$ begin alter table public.profiles add constraint profiles_avatar_own check
 ) not valid; exception when duplicate_object then null; end $$;
 
 -- 2. Reactions: "Same" and "No way" on a friend's check-in ---------------------------
+-- The key is its own id. A two-column key would read as a second link between check-ins and profiles.
 create table if not exists public.checkin_reactions (
+  id uuid primary key default gen_random_uuid(),
   checkin_id uuid not null references public.checkins on delete cascade,
   user_id uuid not null references public.profiles on delete cascade,
   kind text not null check (kind in ('same', 'noway')),
   created_at timestamptz not null default now(),
-  primary key (checkin_id, user_id)
+  constraint checkin_reactions_one_each unique (checkin_id, user_id)
 );
 alter table public.checkin_reactions enable row level security;
 -- You see reactions on check-ins you can see. The check-in lookup runs under your own row rules.
