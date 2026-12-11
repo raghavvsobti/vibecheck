@@ -26,7 +26,9 @@ export function AppHeader({ title, right }: { title: string; right?: ReactNode }
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top, backgroundColor: Platform.OS === 'ios' ? 'transparent' : glass, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }}>
       {Platform.OS === 'ios' ? <BlurView intensity={70} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
       <View style={{ height: HEADER_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
-        <AppMark size={26} />
+        <PressScale onPress={() => router.navigate('/')} accessibilityRole="button" accessibilityLabel="Home" hitSlop={8}>
+          <AppMark size={26} />
+        </PressScale>
         <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, color: colors.text }}>{title}</Text>
         {right}
         {!onActivity ? (
