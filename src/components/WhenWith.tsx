@@ -7,6 +7,15 @@ import { avatarColor, initials } from '@/lib/format';
 import type { Profile } from '@/lib/types';
 import { useTheme } from '@/theme';
 
+// Rough answers for people who do not remember the date. Each maps to a date that far back.
+const ROUGH: [string, number][] = [
+  ['Last week', 7],
+  ['Last month', 30],
+  ['A few months ago', 100],
+  ['Last year', 365],
+  ['Long time ago', 1100],
+];
+
 export type WhenWithValue = { doneOn?: string; withIds: string[]; withText?: string };
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -20,6 +29,7 @@ export function WhenWith({ value, onChange, friends }: { value: WhenWithValue; o
   const custom = !!value.doneOn && value.doneOn !== today && value.doneOn !== yesterday;
   const [picking, setPicking] = useState(custom);
   const [open, setOpen] = useState(false);
+  const [rough, setRough] = useState<string | null>(null);
 
   const chip = (label: string, on: boolean, onPress: () => void) => (
     <PressScale key={label} haptic={false} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 38, paddingHorizontal: 16, borderRadius: 19, justifyContent: 'center', borderWidth: 1, borderColor: on ? colors.text : colors.sep, backgroundColor: on ? colors.text : 'transparent' }}>
@@ -32,9 +42,10 @@ export function WhenWith({ value, onChange, friends }: { value: WhenWithValue; o
       <View style={{ gap: 8 }}>
         <SectionLabel>When</SectionLabel>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {chip('Today', !picking && (!value.doneOn || value.doneOn === today), () => { setPicking(false); onChange({ ...value, doneOn: undefined }); })}
-          {chip('Yesterday', !picking && value.doneOn === yesterday, () => { setPicking(false); onChange({ ...value, doneOn: yesterday }); })}
-          {chip('Pick a date', picking, () => { setPicking(true); setOpen(true); })}
+          {chip('Today', !picking && !rough && (!value.doneOn || value.doneOn === today), () => { setPicking(false); setRough(null); onChange({ ...value, doneOn: undefined }); })}
+          {chip('Yesterday', !picking && !rough && value.doneOn === yesterday, () => { setPicking(false); setRough(null); onChange({ ...value, doneOn: yesterday }); })}
+          {ROUGH.map(([label, n]) => chip(label, !picking && rough === label, () => { setPicking(false); setRough(label); onChange({ ...value, doneOn: daysAgo(n) }); }))}
+          {chip('Exact date', picking, () => { setPicking(true); setRough(null); setOpen(true); })}
         </View>
         {picking ? (
           <PickerField label="Date" value={custom && value.doneOn ? dateLabel(new Date(value.doneOn + 'T00:00:00')) : undefined} placeholder="Pick the date" onPress={() => setOpen(true)} />
