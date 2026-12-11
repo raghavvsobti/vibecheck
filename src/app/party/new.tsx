@@ -7,7 +7,7 @@ import { Poster } from '@/components/Poster';
 import { TitlePicker } from '@/components/TitlePicker';
 import { Avatar, EmptyState, PressScale, SectionLabel } from '@/components/ui';
 import { useFriends, usePartyActions } from '@/hooks/data';
-import { daysInMonth } from '@/lib/birthdays';
+import { DateSheet, PickerField, TimeSheet, dateLabel, sameDay, timeLabel } from '@/components/DatePicker';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { categoryLabel, partyKinds, type Category, type Item, type PartyKind } from '@/lib/types';
@@ -114,10 +114,10 @@ export default function NewParty() {
   const [picking, setPicking] = useState(!params.itemId);
   const [title, setTitle] = useState('');
   const days = dayChoices();
-  const [day, setDay] = useState<Date | null>(days[0][1]);
-  const [custom, setCustom] = useState({ d: '', m: '', y: String(new Date().getFullYear()) });
-  const [time, setTime] = useState<[number, number] | null>([19, 30]);
-  const [customTime, setCustomTime] = useState('');
+  const [day, setDay] = useState<Date>(days[0][1]);
+  const [time, setTime] = useState<[number, number]>([19, 30]);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
   const [guests, setGuests] = useState<string[]>(params.invite ? [params.invite] : []);
@@ -143,26 +143,13 @@ export default function NewParty() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.itemId]);
 
-  // Work out the chosen moment.
-  const customDay = (() => {
-    const D = Number(custom.d), M = Number(custom.m), Y = Number(custom.y);
-    if (!D || !M || !Y || M > 12 || D > daysInMonth(M, Y)) return null;
-    return new Date(Y, M - 1, D);
-  })();
-  const date = day ?? customDay;
-  const t = (() => {
-    if (time) return time;
-    const m = customTime.trim().match(/^(\d{1,2})[:.](\d{2})\s*(am|pm)?$/i);
-    if (!m) return null;
-    let h = Number(m[1]);
-    const min = Number(m[2]);
-    if (m[3]) h = (h % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0);
-    return h < 24 && min < 60 ? ([h, min] as [number, number]) : null;
-  })();
+  // The chosen moment.
+  const date = day;
+  const t = time;
   const startsAt = date && t ? new Date(date.getFullYear(), date.getMonth(), date.getDate(), t[0], t[1]) : null;
   const past = !!startsAt && startsAt.getTime() < openedAt - 5 * 60000;
   const canSave = !!title.trim() && !!startsAt && !past && guests.length > 0 && !create.isPending;
-  const hint = !title.trim() ? 'Give it a name.' : !date ? 'Pick a day.' : !t ? 'Pick a time, like 8:30 pm.' : past ? 'That time has passed.' : guests.length === 0 ? 'Invite at least one friend.' : '';
+  const hint = !title.trim() ? 'Give it a name.' : past ? 'That time has passed.' : guests.length === 0 ? 'Invite at least one friend.' : '';
 
   const save = () => {
     if (!canSave || !startsAt) return;
@@ -229,34 +216,17 @@ export default function NewParty() {
             <View style={{ gap: 8 }}>
               <SectionLabel>Day</SectionLabel>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {days.map(([label, d]) => chip(label, !!day && day.getTime() === d.getTime(), () => setDay(d)))}
-                {chip('Other date', !day, () => setDay(null))}
+                {days.map(([label, d]) => chip(label, sameDay(day, d), () => setDay(d)))}
               </View>
-              {!day ? (
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {(['d', 'm', 'y'] as const).map((k) => (
-                    <TextInput
-                      key={k}
-                      value={custom[k]}
-                      onChangeText={(v) => setCustom((c) => ({ ...c, [k]: v.replace(/\D/g, '').slice(0, k === 'y' ? 4 : 2) }))}
-                      placeholder={k === 'd' ? 'DD' : k === 'm' ? 'MM' : 'YYYY'}
-                      placeholderTextColor={colors.muted}
-                      keyboardType="number-pad"
-                      accessibilityLabel={k === 'd' ? 'Day' : k === 'm' ? 'Month' : 'Year'}
-                      style={[box, { width: k === 'y' ? 90 : 66, textAlign: 'center', paddingHorizontal: 8 }]}
-                    />
-                  ))}
-                </View>
-              ) : null}
+              <PickerField label="Day" value={days.some(([, d]) => sameDay(day, d)) ? undefined : dateLabel(day)} placeholder="Pick another date" onPress={() => setDateOpen(true)} />
             </View>
 
             <View style={{ gap: 8 }}>
               <SectionLabel>Time</SectionLabel>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {TIMES.map(([label, h, m]) => chip(label, !!time && time[0] === h && time[1] === m, () => setTime([h, m])))}
-                {chip('Other time', !time, () => setTime(null))}
+                {TIMES.map(([label, h, m]) => chip(label, time[0] === h && time[1] === m, () => setTime([h, m])))}
               </View>
-              {!time ? <TextInput value={customTime} onChangeText={setCustomTime} placeholder="8:45 pm" placeholderTextColor={colors.muted} accessibilityLabel="Time" autoCapitalize="none" style={[box, { width: 140 }]} /> : null}
+              <PickerField label="Time" icon="time-outline" value={TIMES.some(([, h, m]) => time[0] === h && time[1] === m) ? undefined : timeLabel(time[0], time[1])} placeholder="Pick another time" onPress={() => setTimeOpen(true)} />
             </View>
 
             <View style={{ gap: 8 }}>
@@ -298,6 +268,8 @@ export default function NewParty() {
           </>
         )}
       </ScrollView>
+      <DateSheet visible={dateOpen} onClose={() => setDateOpen(false)} value={day} min={new Date()} title="Pick a day" onPick={(d) => setDay(d)} />
+      <TimeSheet visible={timeOpen} onClose={() => setTimeOpen(false)} value={time} title="Pick a time" onPick={(h, m) => setTime([h, m])} />
     </KeyboardAvoidingView>
   );
 }

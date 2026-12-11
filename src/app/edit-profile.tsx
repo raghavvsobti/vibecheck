@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet } from '@/components/ActionSheet';
 import { Avatar, PressScale } from '@/components/ui';
 import { useMyBirthday } from '@/hooks/data';
-import { daysInMonth, monthName } from '@/lib/birthdays';
+import { DateSheet, PickerField } from '@/components/DatePicker';
+import { birthdayLabel, daysInMonth, monthName } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
 import { setNearCity } from '@/lib/near';
 import { repo } from '@/lib/repo';
@@ -48,7 +49,7 @@ function Form({ initial }: { initial: Birthday | null }) {
   const [year, setYear] = useState(initial?.year ? String(initial.year) : '');
   const [showYear, setShowYear] = useState(initial?.showYear ?? false);
   const [photoMenu, setPhotoMenu] = useState(false);
-  const [monthMenu, setMonthMenu] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
   const [busyPhoto, setBusyPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -166,29 +167,8 @@ function Form({ initial }: { initial: Birthday | null }) {
         <View style={{ gap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16 }}>BIRTHDAY</Text>
           <Card>
-            <View style={{ flexDirection: 'row', gap: 10, padding: 12 }}>
-              <TextInput
-                value={day}
-                onChangeText={(t) => setDay(t.replace(/\D/g, '').slice(0, 2))}
-                placeholder="Day"
-                placeholderTextColor={colors.muted}
-                keyboardType="number-pad"
-                accessibilityLabel="Birthday day"
-                style={[input, { width: 70, textAlign: 'center', backgroundColor: colors.fill, borderRadius: 10 }]}
-              />
-              <PressScale onPress={() => setMonthMenu(true)} accessibilityRole="button" accessibilityLabel={`Birthday month, ${month ? monthName(month) : 'not set'}`} style={{ flex: 1, minHeight: 48, borderRadius: 10, backgroundColor: colors.fill, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 }}>
-                <Text style={{ fontSize: 17, color: month ? colors.text : colors.muted }}>{month ? monthName(month) : 'Month'}</Text>
-                <Ionicons name="chevron-down" size={18} color={colors.muted} />
-              </PressScale>
-              <TextInput
-                value={year}
-                onChangeText={(t) => setYear(t.replace(/\D/g, '').slice(0, 4))}
-                placeholder="Year"
-                placeholderTextColor={colors.muted}
-                keyboardType="number-pad"
-                accessibilityLabel="Birthday year, optional"
-                style={[input, { width: 84, textAlign: 'center', backgroundColor: colors.fill, borderRadius: 10 }]}
-              />
+            <View style={{ padding: 12 }}>
+              <PickerField label="Birthday" value={month && day ? birthdayLabel({ month, day: d, year: y }) : undefined} placeholder="Pick your birthday" onPress={() => setDateOpen(true)} />
             </View>
             {bdayError ? <Text style={{ fontSize: 13, color: colors.accent, paddingHorizontal: 16, paddingBottom: 10 }}>{bdayError}</Text> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 0.5, borderTopColor: colors.sep, opacity: year ? 1 : 0.5 }}>
@@ -229,10 +209,20 @@ function Form({ initial }: { initial: Birthday | null }) {
             : []),
         ]}
       />
-      <ActionSheet
-        visible={monthMenu}
-        onClose={() => setMonthMenu(false)}
-        options={Array.from({ length: 12 }, (_, i) => ({ label: monthName(i + 1), icon: month === i + 1 ? ('checkmark' as const) : undefined, onPress: () => setMonth(i + 1) }))}
+      <DateSheet
+        visible={dateOpen}
+        onClose={() => setDateOpen(false)}
+        value={month && day ? new Date(y ?? 2000, month - 1, d) : null}
+        max={new Date()}
+        startView={y ? 'days' : 'years'}
+        allowNoYear
+        title="Your birthday"
+        onPick={(dt, withYear) => {
+          setDay(String(dt.getDate()));
+          setMonth(dt.getMonth() + 1);
+          setYear(withYear ? String(dt.getFullYear()) : '');
+          if (!withYear) setShowYear(false);
+        }}
       />
     </KeyboardAvoidingView>
   );
