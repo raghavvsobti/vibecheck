@@ -73,7 +73,7 @@ export default function SignIn() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
         <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <AppMark size={46} blink />
+            <AppMark size={46} />
             <Text style={[styles.brand, { color: colors.text }]}>VibeCheck</Text>
           </View>
           <Text style={[styles.tagline, { color: colors.text }]}>Loved it or skip it?{'\n'}Your friends already know.</Text>
