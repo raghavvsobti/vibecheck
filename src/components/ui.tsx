@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
   type PressableProps,
@@ -10,6 +9,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Text } from '@/components/Text';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import Animated, {

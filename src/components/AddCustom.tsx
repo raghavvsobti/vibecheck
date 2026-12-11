@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { PressScale } from './ui';
 import { repo } from '@/lib/repo';
 import type { Category, Item } from '@/lib/types';

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { Text } from '@/components/Text';
 import { HeaderButton } from '@/components/AppHeader';
 import { BirthdayBanner } from '@/components/Birthdays';
 import { CompactFeedCard } from '@/components/CompactFeedCard';
@@ -37,6 +38,10 @@ export default function Feed() {
   const [filter, setFilter] = useState(0);
   const [layout, setLayout] = useFeedLayout();
   const compact = layout === 'compact';
+  // Mount a few posts first and add more as you scroll, so a long feed never stalls the first frames.
+  const step = compact ? 14 : 6;
+  const [limit, setLimit] = useState(step);
+  const total = useRef(0);
   const [filtersBy, setFiltersBy] = useState<Record<number, Filters>>({});
   const chipsRef = useRef<ScrollViewInstance>(null);
   const chipX = useRef<number[]>([]);
@@ -53,6 +58,7 @@ export default function Feed() {
     <Screen
       title="Feed"
       onRefresh={refetch}
+      onNearEnd={() => setLimit((n) => (n < total.current ? n + step : n))}
       refreshing={isRefetching}
       headerRight={
         <>
@@ -98,6 +104,9 @@ export default function Feed() {
               const all = pageItems(i);
               const shown = applyFilters(all, f);
               const filtered = shown.length < all.length;
+              // Side pages only show a peek while you swipe. The page fills in once you land on it.
+              const visible = shown.slice(0, i === filter ? Math.max(limit, step) : 2);
+              if (i === filter) total.current = shown.length;
               return (
                 <View style={{ gap: compact ? 10 : 36, paddingHorizontal: 16, minHeight: 480 }}>
                   {shown.length === 0 && filtered ? (
@@ -113,7 +122,7 @@ export default function Feed() {
                       }
                     />
                   ) : (
-                    shown.map((c) =>
+                    visible.map((c) =>
                       compact ? <CompactFeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} /> : <FeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} />,
                     )
                   )}

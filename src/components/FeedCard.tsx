@@ -1,6 +1,8 @@
+import { memo } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/Text';
 import Animated from 'react-native-reanimated';
 import { Poster } from './Poster';
 import { Sticker } from './fx/Sticker';
@@ -11,7 +13,7 @@ import { useSavedIds, useToggleSave } from '@/hooks/data';
 import { display, useTheme } from '@/theme';
 
 /** Feed post: who did what, the art with their verdict sticker slapped on it, then the title and their note. */
-export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: boolean }) {
+export const FeedCard = memo(function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: boolean }) {
   const { colors } = useTheme();
   const { data: savedMap } = useSavedIds();
   const toggle = useToggleSave();
@@ -85,4 +87,4 @@ export function FeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: b
       </View>
     </View>
   );
-}
+});

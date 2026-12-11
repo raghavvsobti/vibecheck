@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Share, Text, View } from 'react-native';
+import { Share, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { Avatar, PressScale, SectionLabel } from './ui';
 import { useFriendBirthdays } from '@/hooks/data';
 import { birthdayLabel, upcoming, whenLabel, type UpcomingBirthday } from '@/lib/birthdays';

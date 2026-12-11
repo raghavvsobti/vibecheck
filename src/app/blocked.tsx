@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/Text';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import { ActionSheet } from '@/components/ActionSheet';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';

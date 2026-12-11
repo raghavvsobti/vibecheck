@@ -1,6 +1,8 @@
+import { memo } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/Text';
 import { Poster } from './Poster';
 import { Avatar, PressScale, VerdictPill } from './ui';
 import { useSavedIds, useToggleSave } from '@/hooks/data';
@@ -9,7 +11,7 @@ import { categoryLabel, howLabel, withLabel, verbFor, type CheckIn } from '@/lib
 import { useTheme } from '@/theme';
 
 /** Small list card: poster on the left, who and what on the right. */
-export function CompactFeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: boolean }) {
+export const CompactFeedCard = memo(function CompactFeedCard({ checkIn, mine = false }: { checkIn: CheckIn; mine?: boolean }) {
   const { colors, isDark } = useTheme();
   const { data: savedMap } = useSavedIds();
   const toggle = useToggleSave();
@@ -73,4 +75,4 @@ export function CompactFeedCard({ checkIn, mine = false }: { checkIn: CheckIn; m
       </View>
     </PressScale>
   );
-}
+});

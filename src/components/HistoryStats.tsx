@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/Text';
 import Svg, { Circle } from 'react-native-svg';
 import { PressScale } from './ui';
 import { useChartMode } from '@/state/prefs';

@@ -1,4 +1,5 @@
-import { ScrollView, Text } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Text } from '@/components/Text';
 import { PressScale } from './ui';
 import type { Item } from '@/lib/types';
 import { useTheme } from '@/theme';

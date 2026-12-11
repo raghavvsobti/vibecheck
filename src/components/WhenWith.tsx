@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import { Avatar, PressScale, SectionLabel } from './ui';
 import { daysInMonth } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';

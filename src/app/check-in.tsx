@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import Animated, { FadeIn, ZoomIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckInDetails, type Details } from '@/components/CheckInDetails';
@@ -163,7 +164,7 @@ export default function CheckInSheet() {
           <Sticker verdict={verdict} size={190} shine />
         </Animated.View>
         <Animated.Text entering={fade(220)} numberOfLines={2} style={{ ...display, fontSize: 30, lineHeight: 33, letterSpacing: -0.8, color: on, textAlign: 'center', marginTop: 10 }}>{item.title}</Animated.Text>
-        <Animated.Text entering={fade(320)} style={{ fontSize: 16, fontWeight: '700', color: on, opacity: 0.8 }}>Vibe checked</Animated.Text>
+        <Animated.Text entering={fade(320)} style={{ fontFamily: 'BodyBold', fontSize: 16, color: on, opacity: 0.8 }}>Vibe checked</Animated.Text>
       </View>
     );
   }

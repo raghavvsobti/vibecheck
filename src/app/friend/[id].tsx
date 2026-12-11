@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { Text } from '@/components/Text';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { HistoryList } from '@/components/HistoryList';

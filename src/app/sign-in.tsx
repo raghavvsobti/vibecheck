@@ -2,14 +2,14 @@ import { AppMark } from '@/components/AppMark';
 import { Sticker } from '@/components/fx/Sticker';
 import { Sunburst } from '@/components/fx/Sunburst';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GoogleButton } from '@/components/GoogleButton';
 import { PressScale } from '@/components/ui';
 import { useAuth } from '@/state/auth';
 import { display, ink, useTheme, type Verdict } from '@/theme';
-import { enter } from '@/theme/motion';
 
 const WALL: { v: Verdict; x: `${number}%`; y: `${number}%`; size: number }[] = [
   { v: 'loved', x: '8%', y: '20%', size: 136 },
@@ -71,14 +71,14 @@ export default function SignIn() {
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
-        <Animated.View entering={enter(2)}>
+        <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <AppMark size={46} />
             <Text style={[styles.brand, { color: colors.text }]}>VibeCheck</Text>
           </View>
           <Text style={[styles.tagline, { color: colors.text }]}>Loved it or skip it?{'\n'}Your friends already know.</Text>
-        </Animated.View>
-        <Animated.View entering={enter(3)} style={{ gap: 10, marginTop: 12 }}>
+        </View>
+        <View style={{ gap: 10, marginTop: 12 }}>
           {demo ? (
             <>
               <PressScale onPress={() => run(startDemo)} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent }]}>
@@ -135,7 +135,7 @@ export default function SignIn() {
           )}
           {linkError && !error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{`That link didn't work: ${linkError}. Send a new one.`}</Text> : null}
           {error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{error}</Text> : null}
-        </Animated.View>
+        </View>
       </KeyboardAvoidingView>
     </View>
   );

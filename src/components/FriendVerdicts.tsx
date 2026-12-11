@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { Text } from '@/components/Text';
 import type { CheckIn, Verdict } from '@/lib/types';
 import { useTheme } from '@/theme';
 

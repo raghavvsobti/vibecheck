@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Switch, View } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import { AddCustom } from '@/components/AddCustom';
 import { Discover } from '@/components/Discover';
 import { FriendsPicks } from '@/components/FriendsPicks';

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, type ImageProps } from 'expo-image';
 import { useState } from 'react';
-import { Text, View, type StyleProp, type ImageStyle } from 'react-native';
+import { View, type StyleProp, type ImageStyle } from 'react-native';
+import { Text } from '@/components/Text';
 import { imageHeaders } from '../../supabase/functions/_shared/freeMedia';
 import { posterColor } from '@/lib/format';
 import type { Item } from '@/lib/types';

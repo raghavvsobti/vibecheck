@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import { Poster } from './Poster';
 import { RowsSkeleton } from './Skeleton';
 import { EmptyState, PressScale, Segmented } from './ui';

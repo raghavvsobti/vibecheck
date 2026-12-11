@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import { PressScale } from './ui';
 import { useNear } from '@/hooks/data';
 import { setNearCity } from '@/lib/near';

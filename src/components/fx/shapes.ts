@@ -54,7 +54,6 @@ export function stickerPath(verdict: Verdict, box: number, r: number): string {
   return polygon(c, r * 0.98, 8, Math.PI / 8);
 }
 
-export const stickerWords: Record<Verdict, [string, string?]> = { loved: ['LOVED', 'IT'], liked: ['LIKED', 'IT'], timepass: ['TIME', 'PASS'], skip: ['SKIP'] };
 export const stickerTilt: Record<Verdict, number> = { loved: -10, liked: 8, timepass: -6, skip: 7 };
 
 /** Wedges fanning out from a point, like a film-poster sunburst. */
