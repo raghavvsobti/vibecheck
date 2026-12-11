@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
@@ -22,6 +23,7 @@ import { NearBar } from '@/components/NearBar';
 import { Bone } from '@/components/Skeleton';
 import { SwipePager } from '@/components/SwipePager';
 import { avatarColor, initials } from '@/lib/format';
+import { cachedItem } from '@/lib/cachedItem';
 import { repo } from '@/lib/repo';
 import { categoryLabel, type Category, type Item } from '@/lib/types';
 import { display, ink, onVerdict, useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
@@ -64,8 +66,13 @@ export default function CheckInSheet() {
   const [loadingEdit, setLoadingEdit] = useState(editing);
   const [whenWith, setWhenWith] = useState<WhenWithValue>({ withIds: [] });
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [kind, setKindRaw] = useState(0);
-  const [item, setItem] = useState<Item | null>(null);
+  // Coming from a card you tapped: the item is already in memory, so the verdict screen opens at once.
+  const qc = useQueryClient();
+  const [item, setItem] = useState<Item | null>(() => cachedItem(qc, params.itemId));
+  const [kind, setKindRaw] = useState(() => Math.max(0, item ? KINDS.findIndex((k) => k.categories.includes(item.category)) : 0));
+  const [itemFailed, setItemFailed] = useState(false);
+  // An item was asked for but is still loading: show a spinner, never the search screen.
+  const waiting = !!params.itemId && !item && !itemFailed;
   const [q, setQ] = useState('');
   const [verdict, setVerdict] = useState<Verdict>('loved');
   const [note, setNote] = useState('');
@@ -94,11 +101,15 @@ export default function CheckInSheet() {
 
   useEffect(() => {
     if (!params.itemId) return;
-    repo.itemDetails(params.itemId).then((d) => {
-      setItem(d.item);
-      const i = KINDS.findIndex((k) => k.categories.includes(d.item.category));
-      if (i >= 0) setKindRaw(i);
-    }).catch(() => {});
+    repo
+      .itemDetails(params.itemId)
+      .then((d) => {
+        // Keep the card you tapped if it is already showing.
+        setItem((had) => had ?? d.item);
+        const i = KINDS.findIndex((k) => k.categories.includes(d.item.category));
+        if (i >= 0) setKindRaw(i);
+      })
+      .catch(() => setItemFailed(true));
   }, [params.itemId]);
 
   // Editing: load your saved check-in and fill the form.
@@ -180,14 +191,14 @@ export default function CheckInSheet() {
         </Pressable>
       </View>
 
-      {loadingEdit ? <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} /> : null}
-      {!item && !editing ? (
+      {loadingEdit || waiting ? <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} /> : null}
+      {!item && !editing && !waiting ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {KINDS.map((k, i) => <Chip key={k.label} label={k.label} active={i === kind} onPress={() => setKind(i)} />)}
         </ScrollView>
       ) : null}
-      {!item && !editing && local ? <NearBar /> : null}
-      {!item && !editing && local ? (
+      {!item && !editing && !waiting && local ? <NearBar /> : null}
+      {!item && !editing && !waiting && local ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {QUICK[KINDS[kind].categories[0] === 'food' ? 'food' : 'fun'].map(([label, icon, query]) => (
             <PressScale key={label} haptic={false} onPress={() => setQ(query)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: q === query ? colors.text : colors.card }}>

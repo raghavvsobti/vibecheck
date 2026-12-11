@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
@@ -106,7 +106,13 @@ function ListRow({ entry }: { entry: ListEntry }) {
   const pop = usePop(on);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.sep, opacity: on ? 0.5 : 1 }}>
-      <PressScale onPress={() => setDone.mutate({ id: item.id, done: !on })} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Mark ${item.title} done`} style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}>
+      <PressScale
+        onPress={() => {
+          setDone.mutate({ id: item.id, done: !on });
+          // Ticking it off means you did it, so go straight to the verdict.
+          if (!on) router.push({ pathname: '/check-in', params: { itemId: item.id } });
+        }}
+        accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Mark ${item.title} done`} style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={[{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? colors.accent : colors.muted, backgroundColor: on ? colors.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }, pop]}>
           {on && <Ionicons name="checkmark" size={14} color={colors.onAccent} />}
         </Animated.View>
