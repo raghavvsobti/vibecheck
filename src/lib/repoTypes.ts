@@ -7,6 +7,7 @@ import type {
   ItemDetails,
   ListEntry,
   ListKind,
+  Match,
   Person,
   Profile,
   ProfileInput,
@@ -80,6 +81,8 @@ export interface Repo {
   recommend(item: Item, toIds: string[], message?: string): Promise<void>;
 
   lists(kind: ListKind): Promise<ListEntry[]>;
+  /** Things both you and a friend saved and have not done yet. */
+  matches(): Promise<Match[]>;
   savedIds(): Promise<Record<string, ListKind>>;
   saveItem(item: Item, recommendedBy?: string): Promise<void>;
   unsaveItem(itemId: string): Promise<void>;

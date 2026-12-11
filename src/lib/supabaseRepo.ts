@@ -507,6 +507,12 @@ export const supabaseRepo: Repo = {
       .filter((r) => items.has(r.item_id))
       .map((r) => ({ item: items.get(r.item_id)!, kind: r.kind as ListKind, recommendedBy: r.recommended_by ? people.get(r.recommended_by) : undefined, doneAt: r.done_at ?? undefined }));
   },
+  async matches() {
+    const rows = check(await sb().rpc('list_matches')) as any[];
+    const items = await itemsByIds(rows.map((r) => r.item_id));
+    const people = await profilesByIds(rows.map((r) => r.friend_id));
+    return rows.filter((r) => items.has(r.item_id) && people.has(r.friend_id)).map((r) => ({ friend: people.get(r.friend_id)!, item: items.get(r.item_id)! }));
+  },
   async savedIds() {
     const me = await uid();
     const rows = check(await sb().from('list_items').select('item_id,kind').eq('user_id', me)) as any[];

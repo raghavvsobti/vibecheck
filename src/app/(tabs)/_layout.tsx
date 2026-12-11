@@ -59,7 +59,7 @@ export default function TabsLayout() {
         tabBarStyle: { position: 'absolute' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Feed', tabBarIcon: icon('home', 'home-outline') }} />
+      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('home', 'home-outline') }} />
       <Tabs.Screen name="search" options={{ title: 'Search', tabBarIcon: icon('search', 'search-outline') }} />
       <Tabs.Screen
         name="add"

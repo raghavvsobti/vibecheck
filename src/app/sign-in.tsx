@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GoogleButton } from '@/components/GoogleButton';
 import { PressScale } from '@/components/ui';
 import { useAuth } from '@/state/auth';
-import { display, ink, useTheme, type Verdict } from '@/theme';
+import { display, useTheme, type Verdict } from '@/theme';
 
 const WALL: { v: Verdict; x: `${number}%`; y: `${number}%`; size: number }[] = [
   { v: 'loved', x: '8%', y: '20%', size: 136 },

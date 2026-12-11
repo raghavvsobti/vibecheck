@@ -105,7 +105,7 @@ function dayChoices(now = new Date()): [string, Date][] {
 export default function NewParty() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ itemId?: string; kind?: PartyKind }>();
+  const params = useLocalSearchParams<{ itemId?: string; kind?: PartyKind; invite?: string }>();
   const [kind, setKind] = useState<PartyKind>(partyKinds.some((k) => k.kind === params.kind) ? (params.kind as PartyKind) : 'watch');
   const friends = useFriends();
   const { create } = usePartyActions();
@@ -120,7 +120,7 @@ export default function NewParty() {
   const [customTime, setCustomTime] = useState('');
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
-  const [guests, setGuests] = useState<string[]>([]);
+  const [guests, setGuests] = useState<string[]>(params.invite ? [params.invite] : []);
   const [error, setError] = useState('');
   const [openedAt] = useState(() => Date.now());
 

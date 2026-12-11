@@ -515,6 +515,17 @@ export const demoRepo: Repo = {
       .filter((l) => l.kind === kind)
       .map((l) => ({ item: itemOf(s, l.itemId), kind: l.kind, recommendedBy: l.recommendedBy ? profileOf(s, l.recommendedBy) : undefined, doneAt: l.doneAt }));
   },
+  // Demo friends have no lists, so a match is anything you saved that a friend loved.
+  async matches() {
+    const s = await S();
+    const out: { friend: Profile; item: Item }[] = [];
+    for (const l of s.list.filter((x) => !x.doneAt)) {
+      const c = s.checkIns.find((k) => k.itemId === l.itemId && k.userId !== ME && k.verdict === 'loved');
+      const item = s.items.find((i) => i.id === l.itemId) ?? s.cache.find((i) => i.id === l.itemId);
+      if (c && item) out.push({ friend: profileOf(s, c.userId), item });
+    }
+    return out;
+  },
   async savedIds() {
     const s = await S();
     return Object.fromEntries(s.list.map((l) => [l.itemId, l.kind]));

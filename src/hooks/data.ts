@@ -22,6 +22,7 @@ export const useActivity = () => useQuery({ queryKey: ['activity'], queryFn: () 
 export const useWatchPrompts = () => useQuery({ queryKey: ['prompts'], queryFn: () => repo.watchPrompts() });
 export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => repo.friends() });
 export const useLists = (kind: ListKind) => useQuery({ queryKey: ['lists', kind], queryFn: () => repo.lists(kind) });
+export const useMatches = () => useQuery({ queryKey: ['matches'], queryFn: () => repo.matches() });
 export const useSavedIds = () => useQuery({ queryKey: ['saved'], queryFn: () => repo.savedIds() });
 export const useItemDetails = (id: string) => useQuery({ queryKey: ['item', id], queryFn: () => repo.itemDetails(id), enabled: !!id });
 export const useProfileView = (id: string) => useQuery({ queryKey: ['profile', id], queryFn: () => repo.profileView(id) });
@@ -79,7 +80,7 @@ export function useToggleSave() {
   return useMutation({
     mutationFn: async (a: { item: Item; saved: boolean; recommendedBy?: string }) =>
       a.saved ? repo.unsaveItem(a.item.id) : repo.saveItem(a.item, a.recommendedBy),
-    onSuccess: () => inv('saved', 'lists'),
+    onSuccess: () => inv('saved', 'lists', 'matches'),
   });
 }
 

@@ -71,6 +71,7 @@ function RootStack() {
           <Stack.Screen name="pick" options={{ presentation: 'modal' }} />
           <Stack.Screen name="send" options={{ presentation: 'modal' }} />
           <Stack.Screen name="recap" options={{ animation: 'fade' }} />
+          <Stack.Screen name="story/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="blocked" options={{ presentation: 'modal' }} />
           <Stack.Screen name="item/[id]" />
           <Stack.Screen name="friend/[id]" />

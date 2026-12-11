@@ -36,3 +36,28 @@ export function useChartMode(): [ChartMode, (m: ChartMode) => void] {
   };
   return [data ?? 'bar', set];
 }
+
+const PASSED_KEY = 'vibecheck-passed';
+
+/** Things you swiped away on the home deck. Saved on the phone so they stay gone. */
+export function usePassed(): [string[], (id: string) => void] {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['pref', PASSED_KEY],
+    queryFn: async () => {
+      try {
+        const v = JSON.parse((await AsyncStorage.getItem(PASSED_KEY)) ?? '[]');
+        return Array.isArray(v) ? (v as string[]) : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: Infinity,
+  });
+  const add = (id: string) => {
+    const next = [...(qc.getQueryData<string[]>(['pref', PASSED_KEY]) ?? []), id].slice(-300);
+    qc.setQueryData(['pref', PASSED_KEY], next);
+    AsyncStorage.setItem(PASSED_KEY, JSON.stringify(next)).catch(() => {});
+  };
+  return [data ?? [], add];
+}

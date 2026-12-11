@@ -166,6 +166,9 @@ export const PLATFORMS = ['Netflix', 'Prime Video', 'JioHotstar', 'SonyLIV', 'ZE
 export type Relation = 'self' | 'friend' | 'requested' | 'incoming' | 'blocked' | 'none';
 export type Person = Profile & { relation: Relation };
 
+/** You and a friend both saved the same thing. */
+export type Match = { friend: Profile; item: Item };
+
 export type ListEntry = { item: Item; kind: ListKind; recommendedBy?: Profile; doneAt?: string };
 
 export type ActivityEvent =

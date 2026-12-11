@@ -1,136 +1,133 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import { Text } from '@/components/Text';
+import { useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { HeaderButton } from '@/components/AppHeader';
 import { BirthdayBanner } from '@/components/Birthdays';
 import { CompactFeedCard } from '@/components/CompactFeedCard';
-import { FeedCard } from '@/components/FeedCard';
 import { FilterBar } from '@/components/FilterSheet';
-import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
+import { Deck } from '@/components/home/Deck';
+import { FriendsRow } from '@/components/home/FriendsRow';
+import { GroupedPost } from '@/components/home/GroupedPost';
+import { MatchBanner } from '@/components/home/MatchBanner';
 import { Screen } from '@/components/Screen';
-import { Chip, EmptyState, PressScale } from '@/components/ui';
-import { useFeed } from '@/hooks/data';
 import { FeedSkeleton } from '@/components/Skeleton';
-import { SwipePager } from '@/components/SwipePager';
-import type { Category } from '@/lib/types';
+import { Text } from '@/components/Text';
+import { Chip, EmptyState, PressScale } from '@/components/ui';
+import { useFeed, useFriendsPicks, useMyItems, useSavedIds, useToggleSave, useTrending } from '@/hooks/data';
+import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
+import { buildDeck, dayWord, defaultIntent, groupByItem, intents, type Group } from '@/lib/home';
 import { useAuth } from '@/state/auth';
-import { useFeedLayout } from '@/state/prefs';
-import { useTheme } from '@/theme';
+import { useFeedLayout, usePassed } from '@/state/prefs';
+import { display, useTheme } from '@/theme';
 
-const FILTERS: [string, Category[] | null][] = [
-  ['All', null],
-  ['Movies', ['movie']],
-  ['TV', ['tv']],
-  ['Books', ['book']],
-  ['Places', ['place']],
-  ['Countries', ['country']],
-  ['Food', ['food']],
-  ['Activities', ['experience']],
-  ['Adventure', ['adventure']],
-  ['Games', ['game']],
-];
-
-export default function Feed() {
+/**
+ * Home answers one question first: what are we doing tonight? Pick a mood and swipe through what
+ * your friends rated well. Below that, friends with something new, then the timeline, one post per thing.
+ */
+export default function Home() {
   const { colors } = useTheme();
   const { profile } = useAuth();
   const { data, isLoading, isRefetching, refetch, error } = useFeed();
-  const [filter, setFilter] = useState(0);
+  const picks = useFriendsPicks();
+  const mine = useMyItems();
+  const saved = useSavedIds();
+  const toggle = useToggleSave();
+  const [passed, pass] = usePassed();
   const [layout, setLayout] = useFeedLayout();
   const compact = layout === 'compact';
-  // Mount a few posts first and add more as you scroll, so a long feed never stalls the first frames.
-  const step = compact ? 14 : 6;
+  // Until you pick a mood yourself, home opens on the one that fits the hour, or the first that has cards.
+  const [picked, setPicked] = useState<number | null>(null);
+  const [gone, setGone] = useState<string[]>([]);
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const step = compact ? 14 : 5;
   const [limit, setLimit] = useState(step);
-  const total = useRef(0);
-  const [filtersBy, setFiltersBy] = useState<Record<number, Filters>>({});
-  const chipsRef = useRef<ScrollViewInstance>(null);
-  const chipX = useRef<number[]>([]);
-  // Keep the active chip in view when a swipe moves past the edge of the row.
-  useEffect(() => {
-    chipsRef.current?.scrollTo({ x: Math.max(0, (chipX.current[filter] ?? 0) - 40), animated: true });
-  }, [filter]);
-  const pageItems = (i: number) => {
-    const cats = FILTERS[i][1];
-    return (data ?? []).filter((c) => !cats || cats.includes(c.item.category));
+
+  const decks = useMemo(() => {
+    const hide = new Set<string>([...(mine.data ?? []).map((m) => m.itemId), ...Object.keys(saved.data ?? {}), ...passed, ...gone]);
+    return intents.map((m) => buildDeck(picks.data ?? [], m.categories, hide));
+  }, [picks.data, mine.data, saved.data, passed, gone]);
+  const [auto] = useState(defaultIntent);
+  const firstFull = decks.findIndex((d) => d.length > 0);
+  const intent = picked ?? (decks[auto].length || firstFull < 0 ? auto : firstFull);
+  // No friend picks for this mood: fall back to what is popular, so the deck is never a dead end.
+  const trending = useTrending(intents[intent].categories);
+  const deck = useMemo(() => {
+    if (decks[intent].length) return decks[intent];
+    const hide = new Set<string>([...(mine.data ?? []).map((m) => m.itemId), ...Object.keys(saved.data ?? {}), ...passed, ...gone]);
+    return (trending.data ?? []).filter((it) => !hide.has(it.id)).slice(0, 12).map((item) => ({ item, entries: [], latest: '', score: 0 }));
+  }, [decks, intent, trending.data, mine.data, saved.data, passed, gone]);
+
+  const rows = useMemo(() => applyFilters(data ?? [], filters), [data, filters]);
+  const groups = useMemo(() => groupByItem(rows), [rows]);
+  const total = compact ? rows.length : groups.length;
+
+  const onSave = (g: Group) => {
+    setGone((x) => [...x, g.item.id]);
+    toggle.mutate({ item: g.item, saved: false, recommendedBy: g.entries[0]?.user.id });
+  };
+  const onPass = (g: Group) => {
+    setGone((x) => [...x, g.item.id]);
+    pass(g.item.id);
   };
 
   return (
     <Screen
-      title="Feed"
-      onRefresh={refetch}
-      onNearEnd={() => setLimit((n) => (n < total.current ? n + step : n))}
+      title="Home"
+      onRefresh={() => {
+        refetch();
+        picks.refetch();
+      }}
       refreshing={isRefetching}
+      onNearEnd={() => setLimit((n) => (n < total ? n + step : n))}
       headerRight={
         <>
           <HeaderButton icon="paper-plane-outline" label="Send a pick to friends" onPress={() => router.push('/send')} />
-          <HeaderButton icon={compact ? 'albums-outline' : 'list-outline'} label={compact ? 'Show big cards' : 'Show compact list'} onPress={() => setLayout(compact ? 'expanded' : 'compact')} />
+          <HeaderButton icon={compact ? 'albums-outline' : 'list-outline'} label={compact ? 'Show big posts' : 'Show compact list'} onPress={() => setLayout(compact ? 'expanded' : 'compact')} />
         </>
       }
     >
-      <View>
-        <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {FILTERS.map(([label], i) => (
-            <View key={label} onLayout={(e) => (chipX.current[i] = e.nativeEvent.layout.x)}>
-              <Chip label={label} active={i === filter} onPress={() => setFilter(i)} />
-            </View>
-          ))}
-        </ScrollView>
-      </View>
+      <Text accessibilityRole="header" style={{ ...display, fontSize: 38, lineHeight: 39, letterSpacing: -1.4, color: colors.text, marginTop: 4 }}>{`What are we doing ${dayWord()}?`}</Text>
 
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+        {intents.map((m, i) => <Chip key={m.key} label={m.label} active={i === intent} onPress={() => setPicked(i)} />)}
+      </ScrollView>
+
+      {picks.isLoading ? <View style={{ height: 380, borderRadius: 28, backgroundColor: colors.card }} /> : <Deck groups={deck} onSave={onSave} onPass={onPass} />}
+
+      <MatchBanner />
       <BirthdayBanner />
 
-      {/* Outside the swipe pager: a horizontal row inside it would steal the swipe and switch tabs. */}
-      {!isLoading && !error ? (
-        <FilterBar rows={pageItems(filter)} value={filtersBy[filter] ?? EMPTY_FILTERS} onChange={(v) => setFiltersBy((m) => ({ ...m, [filter]: v }))} />
-      ) : null}
-
       {isLoading ? (
-        <FeedSkeleton count={3} />
+        <FeedSkeleton count={2} />
       ) : error ? (
         <EmptyState title="Could not load your feed" body="Pull down to try again." />
+      ) : !data?.length ? (
+        <EmptyState
+          title="No friends here yet"
+          body="Add friends in Search, or post your first vibe check."
+          action={
+            <PressScale onPress={() => router.push('/check-in')} style={{ minHeight: 48, paddingHorizontal: 22, borderRadius: 24, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.onAccent }}>Check in</Text>
+            </PressScale>
+          }
+        />
       ) : (
-        <View style={{ marginHorizontal: -16 }}>
-          <SwipePager
-            count={FILTERS.length}
-            index={filter}
-            onIndexChange={setFilter}
-            placeholder={
-              <View style={{ paddingHorizontal: 16 }}>
-                <FeedSkeleton />
-              </View>
-            }
-            renderPage={(i) => {
-              const f = filtersBy[i] ?? EMPTY_FILTERS;
-              const all = pageItems(i);
-              const shown = applyFilters(all, f);
-              const filtered = shown.length < all.length;
-              // Side pages only show a peek while you swipe. The page fills in once you land on it.
-              const visible = shown.slice(0, i === filter ? Math.max(limit, step) : 2);
-              if (i === filter) total.current = shown.length;
-              return (
-                <View style={{ gap: compact ? 10 : 36, paddingHorizontal: 16, minHeight: 480 }}>
-                  {shown.length === 0 && filtered ? (
-                    <EmptyState title="No matches" body="Clear a filter to see everything." />
-                  ) : shown.length === 0 ? (
-                    <EmptyState
-                      title={data?.length ? 'Nothing here yet' : 'Your feed is empty'}
-                      body={data?.length ? 'No check-ins in this category. Swipe for others.' : 'Add friends in Search, or post your first vibe check.'}
-                      action={
-                        <PressScale onPress={() => router.push('/check-in')} style={{ minHeight: 44, paddingHorizontal: 20, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
-                          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>Check in</Text>
-                        </PressScale>
-                      }
-                    />
-                  ) : (
-                    visible.map((c) =>
-                      compact ? <CompactFeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} /> : <FeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} />,
-                    )
-                  )}
-                </View>
-              );
-            }}
-          />
-        </View>
+        <>
+          <Text accessibilityRole="header" style={{ ...display, fontSize: 26, letterSpacing: -0.6, color: colors.text, marginTop: 10 }}>From your friends</Text>
+          <FriendsRow feed={data} meId={profile?.id} />
+          <FilterBar rows={data} value={filters} onChange={setFilters} />
+          {total === 0 ? (
+            <EmptyState title="No matches" body="Clear a filter to see everything." />
+          ) : compact ? (
+            <View style={{ gap: 10 }}>
+              {rows.slice(0, limit).map((c) => <CompactFeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} />)}
+            </View>
+          ) : (
+            <View style={{ gap: 14 }}>
+              {groups.slice(0, limit).map((g) => <GroupedPost key={g.item.id} group={g} meId={profile?.id} />)}
+            </View>
+          )}
+        </>
       )}
     </Screen>
   );
