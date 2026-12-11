@@ -71,3 +71,29 @@ export function RowsSkeleton({ count = 5, round = false }: { count?: number; rou
     </View>
   );
 }
+
+/** Same shape as the home deck: a tall card with a tag, title and faces, then the three buttons. */
+export function DeckSkeleton() {
+  const { colors } = useTheme();
+  return (
+    <View accessibilityLabel="Loading" style={{ gap: 14 }}>
+      <View style={{ height: 380, borderRadius: 28, backgroundColor: colors.card, padding: 16, justifyContent: 'space-between' }}>
+        <Bone w={92} h={28} r={12} />
+        <View style={{ gap: 10 }}>
+          <Bone w="78%" h={34} r={10} />
+          <Bone w="52%" h={34} r={10} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+            <Bone w={30} h={30} r={15} />
+            <Bone w={30} h={30} r={15} style={{ marginLeft: -16 }} />
+            <Bone w="46%" h={14} />
+          </View>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+        <Bone w={60} h={60} r={30} />
+        <Bone w={150} h={60} r={30} />
+        <Bone w={60} h={60} r={30} />
+      </View>
+    </View>
+  );
+}

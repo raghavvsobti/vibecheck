@@ -7,6 +7,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Sticker } from '../fx/Sticker';
+import { DeckSkeleton } from '../Skeleton';
 import { Poster } from '../Poster';
 import { Text } from '../Text';
 import { Avatar, PressScale } from '../ui';
@@ -114,14 +115,7 @@ export function Deck({ groups, onSave, onPass }: Props) {
   const saveTag = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [20, THROW], [0, 1], Extrapolation.CLAMP) }));
   const passTag = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [-THROW, -20], [1, 0], Extrapolation.CLAMP) }));
 
-  if (!top) {
-    return (
-      <View style={{ height: 150, borderRadius: 28, borderWidth: 1.5, borderColor: colors.sep, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 4 }}>
-        <Text style={{ ...display, fontSize: 20, color: colors.text, textAlign: 'center' }}>Nothing left for this mood</Text>
-        <Text style={{ fontSize: 14, color: colors.muted, textAlign: 'center' }}>Try another one, or wait for your friends to check more in.</Text>
-      </View>
-    );
-  }
+  if (!top) return <DeckSkeleton />;
 
   const tag = { position: 'absolute' as const, top: 22, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 3 };
   return (

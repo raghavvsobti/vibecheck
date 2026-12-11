@@ -10,7 +10,7 @@ import { FriendsRow } from '@/components/home/FriendsRow';
 import { GroupedPost } from '@/components/home/GroupedPost';
 import { MatchBanner } from '@/components/home/MatchBanner';
 import { Screen } from '@/components/Screen';
-import { FeedSkeleton } from '@/components/Skeleton';
+import { DeckSkeleton, FeedSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
 import { Chip, EmptyState, PressScale } from '@/components/ui';
 import { useFeed, useFriendsPicks, useMyItems, useSavedIds, useToggleSave, useTrending } from '@/hooks/data';
@@ -92,7 +92,7 @@ export default function Home() {
         {intents.map((m, i) => <Chip key={m.key} label={m.label} active={i === intent} onPress={() => setPicked(i)} />)}
       </ScrollView>
 
-      {picks.isLoading ? <View style={{ height: 380, borderRadius: 28, backgroundColor: colors.card }} /> : <Deck groups={deck} onSave={onSave} onPass={onPass} />}
+      {picks.isLoading ? <DeckSkeleton /> : <Deck groups={deck} onSave={onSave} onPass={onPass} />}
 
       <MatchBanner />
       <BirthdayBanner />
