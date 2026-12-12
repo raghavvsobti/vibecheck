@@ -14,7 +14,9 @@ import { useShareLocation } from '@/state/location';
 import { parseNetflixCsv } from '@/lib/watchSync';
 import { useAuth } from '@/state/auth';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { dark, display, light, themes, useTheme } from '@/theme';
+import { stickerTilt } from '@/components/fx/shapes';
+import { dark, display, light, themes, useTheme, verdictPacks, verdicts } from '@/theme';
+import { Image } from 'expo-image';
 
 
 function Group({ children }: { children: ReactNode }) {
@@ -36,7 +38,7 @@ function Row({ label, detail, onPress, danger, right }: { label: string; detail?
 }
 
 export default function Settings() {
-  const { colors, choice, setChoice } = useTheme();
+  const { colors, choice, setChoice, verdictPack, setVerdictPack } = useTheme();
   const insets = useSafeAreaInsets();
   const { profile, saveProfile, signOut, deleteAccount, demo } = useAuth();
   const importer = useImportHistory();
@@ -94,6 +96,34 @@ export default function Settings() {
             <ThemeSwatch key={t.id} name={t.name} note={t.note} picked={choice === t.id} onPress={() => setChoice(t.id)} bg={t.colors.bg} wall={t.colors.wall} accent={t.colors.accent} />
           ))}
         </ScrollView>
+      </View>
+
+      <View>
+        <SectionLabel>Verdict style</SectionLabel>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 2, paddingBottom: 4 }}>
+          {verdictPacks.map((p) => {
+            const picked = p.id === verdictPack;
+            return (
+              <PressScale key={p.id} onPress={() => setVerdictPack(p.id)} accessibilityRole="radio" accessibilityState={{ selected: picked }} accessibilityLabel={`${p.name} verdicts. ${verdicts.map((v) => p.label[v]).join(', ')}`} style={{ width: 168, gap: 8 }}>
+                <View style={{ height: 92, borderRadius: 18, backgroundColor: colors.card, borderWidth: 3, borderColor: picked ? colors.accent : colors.sep, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                  {verdicts.map((v) => (
+                    <Image key={v} source={p.art[v]} style={{ width: 38, height: 38, transform: [{ rotate: `${stickerTilt[v]}deg` }] }} contentFit="contain" />
+                  ))}
+                  {picked ? (
+                    <View style={{ position: 'absolute', right: 6, bottom: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name="checkmark" size={15} color={colors.onAccent} />
+                    </View>
+                  ) : null}
+                </View>
+                <View>
+                  <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{p.name}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 12, color: colors.muted }}>{p.note}</Text>
+                </View>
+              </PressScale>
+            );
+          })}
+        </ScrollView>
+        <Text style={{ fontSize: 13, color: colors.muted, paddingTop: 6, paddingHorizontal: 2 }}>Changes the words and stickers on your phone. Friends see your check-ins in their own style.</Text>
       </View>
 
       <View>

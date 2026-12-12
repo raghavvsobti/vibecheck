@@ -1,9 +1,8 @@
 import { Text } from '@/components/Text';
 import type { CheckIn, Verdict } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { useTheme, verdictSaid } from '@/theme';
 
 const ORDER: Verdict[] = ['loved', 'liked', 'timepass', 'skip'];
-const VERB: Record<Verdict, string> = { loved: 'loved it', liked: 'liked it', timepass: 'timepass', skip: 'say skip' };
 
 /** "Aisha, Omar loved it · Sara says skip", in verdict colours. Nothing when no friend checked it in. */
 export function FriendVerdicts({ picks }: { picks?: CheckIn[] }) {
@@ -17,7 +16,7 @@ export function FriendVerdicts({ picks }: { picks?: CheckIn[] }) {
       {parts.map(([v, names], i) => (
         <Text key={v}>
           {i ? <Text style={{ color: colors.muted }}>{'  ·  '}</Text> : null}
-          <Text style={{ color: colors.verdictFg[v] }}>{`${names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ')} ${v === 'skip' && names.length === 1 ? 'says skip' : VERB[v]}`}</Text>
+          <Text style={{ color: colors.verdictFg[v] }}>{`${names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ')} ${names.length > 1 ? verdictSaid[v].replace(/^says /, 'say ').replace(/^calls /, 'call ') : verdictSaid[v]}`}</Text>
         </Text>
       ))}
     </Text>

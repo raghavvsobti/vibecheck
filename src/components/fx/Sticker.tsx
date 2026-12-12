@@ -4,8 +4,8 @@ import { memo, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { Easing, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { stickerPath, stickerTilt } from './shapes';
-import { ART_PAD, ART_SCALE, stickerArt } from './stickerArt';
-import { verdictLabel, type Verdict } from '@/theme';
+import { ART_PAD, ART_SCALE } from './stickerArt';
+import { stickerArt, useTheme, verdictLabel, type Verdict } from '@/theme';
 
 type Props = { verdict: Verdict; size?: number; /** A light band sweeps across, like foil. */ shine?: boolean; dim?: boolean };
 
@@ -34,6 +34,8 @@ function Foil({ verdict, size }: { verdict: Verdict; size: number }) {
 
 /** A die-cut verdict sticker: its own shape per verdict, a chalk edge and a hard shadow. */
 export const Sticker = memo(function Sticker({ verdict, size = 84, shine = false, dim = false }: Props) {
+  // Reading the style here makes the sticker redraw when it changes, even inside memo.
+  useTheme();
   const box = size * ART_SCALE;
   return (
     <View style={{ width: size, height: size, opacity: dim ? 0.45 : 1, transform: [{ rotate: `${stickerTilt[verdict]}deg` }] }}>

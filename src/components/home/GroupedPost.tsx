@@ -12,9 +12,8 @@ import { useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
 import type { Group } from '@/lib/home';
 import { categoryLabel, saveLabel, withLabel } from '@/lib/types';
-import { display, useTheme, verdictLabel } from '@/theme';
+import { display, useTheme, verdictLabel, verdictSaid } from '@/theme';
 
-const SAID = { loved: 'loved it', liked: 'liked it', timepass: 'says timepass', skip: 'says skip' } as const;
 
 /** One post per thing. Every friend's sticker sits on the art, and their notes read like a chat under it. */
 export const GroupedPost = memo(function GroupedPost({ group, meId }: { group: Group; meId?: string }) {
@@ -67,7 +66,7 @@ export const GroupedPost = memo(function GroupedPost({ group, meId }: { group: G
             <View style={{ flex: 1, gap: 5 }}>
               <Text numberOfLines={1} style={{ fontSize: 14, color: colors.muted }}>
                 <Text style={{ fontWeight: '700', color: colors.text }}>{me ? 'You' : e.user.displayName.split(' ')[0]}</Text>
-                <Text style={{ fontWeight: '700', color: colors.verdictFg[e.verdict] }}>{` ${me ? verdictLabel[e.verdict].toLowerCase() : SAID[e.verdict]}`}</Text>
+                <Text style={{ fontWeight: '700', color: colors.verdictFg[e.verdict] }}>{` ${me ? verdictLabel[e.verdict].toLowerCase() : verdictSaid[e.verdict]}`}</Text>
                 {`  ${timeAgo(e.createdAt)}`}
               </Text>
               {e.note ? (

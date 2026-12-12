@@ -1,12 +1,5 @@
 export type Verdict = 'loved' | 'liked' | 'timepass' | 'skip';
 
-export const verdictLabel: Record<Verdict, string> = {
-  loved: 'Loved it',
-  liked: 'Liked it',
-  timepass: 'Timepass',
-  skip: 'Skip',
-};
-
 export const verdicts: Verdict[] = ['loved', 'liked', 'timepass', 'skip'];
 
 export type Palette = {
