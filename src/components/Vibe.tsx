@@ -116,6 +116,13 @@ export function VibeTypeCard({ profile, isSelf }: { profile: Profile; isSelf: bo
   );
 }
 
+/** Your match with a friend as a percent, or null when you share no check-ins (or it is still loading). */
+export function useVibeMatch(friendId: string, enabled = true): number | null {
+  const mine = useAllHistory('me', enabled);
+  const theirs = useAllHistory(friendId, enabled);
+  return useMemo(() => (enabled && !mine.isLoading && !theirs.isLoading ? compare(mine.data, theirs.data).pct : null), [enabled, mine.isLoading, theirs.isLoading, mine.data, theirs.data]);
+}
+
 /** How your verdicts line up with a friend's: a match score, what you both loved and where you clash. */
 export function VibeMatchCard({ friend }: { friend: Profile }) {
   const { colors } = useTheme();

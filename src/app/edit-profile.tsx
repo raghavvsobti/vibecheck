@@ -165,7 +165,7 @@ function Form({ initial }: { initial: Birthday | null }) {
         </Card>
 
         <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16 }}>BIRTHDAY</Text>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16 }}>Birthday</Text>
           <Card>
             <View style={{ padding: 12 }}>
               <PickerField label="Birthday" value={month && day ? birthdayLabel({ month, day: d, year: y }) : undefined} placeholder="Pick your birthday" onPress={() => setDateOpen(true)} />

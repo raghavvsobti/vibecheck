@@ -15,7 +15,9 @@ import { useTheme } from '@/theme';
 export default function Pick() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { category } = useLocalSearchParams<{ category: Category }>();
+  const params = useLocalSearchParams<{ category?: Category }>();
+  // Opened without a category (a stale link, say): fall back to movies instead of crashing.
+  const category: Category = params.category && params.category in categoryLabel ? params.category : 'movie';
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

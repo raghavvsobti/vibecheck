@@ -9,9 +9,9 @@ import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { HistoryList } from '@/components/HistoryList';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
-import { VibeMatchCard, VibeTypeCard } from '@/components/Vibe';
+import { useVibeMatch, VibeMatchCard, VibeTypeCard } from '@/components/Vibe';
 import { Avatar, Chip, EmptyState, PressScale } from '@/components/ui';
-import { useBlockActions, useFriendActions, useFriendBirthdays, useHighlights, useHistory, useProfileView, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
+import { useBlockActions, useFriendActions, useFriendBirthdays, useHighlights, useHistory, useProfileView, useSavedIds, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
 import { birthdayLabel, upcoming } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
 import { COUNTRIES, flagEmoji } from '../../../supabase/functions/_shared/countries';
@@ -28,6 +28,9 @@ export default function FriendProfile() {
   const canSee = view.data?.canSee ?? false;
   const isSelf = view.data?.relation === 'self';
   const list = useTopTen(id, category);
+  const { data: savedMap } = useSavedIds();
+  // One number everywhere: the same score the match card below shows.
+  const match = useVibeMatch(id, view.data?.relation === 'friend');
   const taste = useTasteMatch(id, category, !!view.data && !isSelf && canSee);
   const setTop = useSetTopTen();
   const { request, accept, remove } = useFriendActions();
@@ -127,7 +130,11 @@ export default function FriendProfile() {
             <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, paddingVertical: 14 }}>
               <Stat value={String(view.data.checkinCount)} label="Check-ins" />
               <Stat value={String(view.data.friendCount)} label="Friends" divider onPress={relation === 'self' || relation === 'friend' ? () => router.push(`/friends/${id}`) : undefined} />
-              <Stat value={taste.data ? `${taste.data}%` : '-'} label="Vibe match" highlight />
+              {isSelf ? (
+                <Stat value={String(Object.keys(savedMap ?? {}).length)} label="Saved" onPress={() => router.push('/lists')} />
+              ) : (
+                <Stat value={match !== null ? `${match}%` : taste.data && relation !== 'friend' ? `${taste.data}%` : '-'} label="Vibe match" highlight />
+              )}
             </View>
 
             <VibeTypeCard profile={profile} isSelf={isSelf} />

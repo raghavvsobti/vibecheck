@@ -3,7 +3,7 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
-import Animated, { LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { FriendVerdicts, picksByItem } from '@/components/FriendVerdicts';
@@ -12,7 +12,7 @@ import { SwipePager } from '@/components/SwipePager';
 import { Chip, EmptyState, PressScale, SectionLabel, usePop } from '@/components/ui';
 import { useFriendsPicks, useLists, useMediaSearch, useSavedIds, useSetDone, useToggleSave } from '@/hooks/data';
 import { categoryLabel, type Category, type ListEntry, type ListKind } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 
 /** Tabs on Lists. Places, Food, Activities and Adventure all live in the Visit list, split by category here. */
 const TABS: { label: string; kind: ListKind; cats: Category[]; hint: string }[] = [
@@ -79,6 +79,10 @@ function ListPage({ kind, cats }: { kind: ListKind; cats: Category[] }) {
   const { colors } = useTheme();
   const { data, isLoading } = useLists(kind);
   const rows = (data ?? []).filter((r) => cats.includes(r.item.category));
+  const todo = rows.filter((r) => !r.doneAt);
+  const done = rows.filter((r) => !!r.doneAt);
+  const [lucky, setLucky] = useState<string | null>(null);
+  const pick = todo.find((r) => r.item.id === lucky);
   return (
     <View style={{ paddingHorizontal: 16, minHeight: 420 }}>
       {isLoading ? (
@@ -87,11 +91,45 @@ function ListPage({ kind, cats }: { kind: ListKind; cats: Category[] }) {
         <EmptyState title="Nothing saved yet" body="Search above to add something, or tap Add to list on a friend's pick." />
       ) : (
         <>
-          <SectionLabel>{`${rows.length} saved`}</SectionLabel>
-          <Animated.View layout={LinearTransition} style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
-            {rows.map((r) => <ListRow key={r.item.id} entry={r} />)}
-          </Animated.View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <SectionLabel>{`${todo.length} to go${done.length ? `, ${done.length} done` : ''}`}</SectionLabel>
+            {todo.length > 1 ? (
+              <PressScale onPress={() => setLucky(todo[Math.floor(Math.random() * todo.length)].item.id)} accessibilityRole="button" accessibilityLabel="Pick one for me" style={{ minHeight: 34, paddingHorizontal: 12, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.fill, marginBottom: 8 }}>
+                <Ionicons name="dice-outline" size={16} color={colors.text} />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>Pick one</Text>
+              </PressScale>
+            ) : null}
+          </View>
+          {pick ? (
+            <Animated.View key={pick.item.id} entering={FadeInDown.duration(220)} style={{ marginBottom: 10 }}>
+              <Link href={`/item/${pick.item.id}`} asChild>
+                <PressScale haptic={false} accessibilityLabel={`Your pick: ${pick.item.title}. Open it.`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: colors.accent }}>
+                  <Poster item={pick.item} width={46} height={62} radius={8} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.onAccent, opacity: 0.75 }}>Go with this one</Text>
+                    <Text numberOfLines={2} style={{ ...display, fontSize: 20, lineHeight: 23, color: colors.onAccent }}>{pick.item.title}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color={colors.onAccent} />
+                </PressScale>
+              </Link>
+            </Animated.View>
+          ) : null}
+          {todo.length ? (
+            <Animated.View layout={LinearTransition} style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
+              {todo.map((r) => <ListRow key={r.item.id} entry={r} />)}
+            </Animated.View>
+          ) : (
+            <Text style={{ fontSize: 15, color: colors.muted, paddingVertical: 8 }}>All done. Add something new from Search.</Text>
+          )}
           <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, paddingTop: 8 }}>Tick an item when you finish it.</Text>
+          {done.length ? (
+            <View style={{ marginTop: 18 }}>
+              <SectionLabel>Done</SectionLabel>
+              <Animated.View layout={LinearTransition} style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
+                {done.map((r) => <ListRow key={r.item.id} entry={r} />)}
+              </Animated.View>
+            </View>
+          ) : null}
         </>
       )}
     </View>

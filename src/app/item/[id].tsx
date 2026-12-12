@@ -16,13 +16,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { imgSource, NetImage, Poster } from '@/components/Poster';
+import { Sticker } from '@/components/fx/Sticker';
 import { VibeCheckHeader } from '@/components/Vibe';
 import { TrailerPlayer } from '@/components/TrailerPlayer';
 import { Avatar, PressScale, Separator, usePop } from '@/components/ui';
 import { useItemDetails, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, deviceRegion, initials } from '@/lib/format';
 import { categoryLabel, type Item, type ItemInfo, type Provider } from '@/lib/types';
-import { DUR, ease, enter, fade } from '@/theme/motion';
+import { DUR, ease, fade } from '@/theme/motion';
 import { display, useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -84,38 +85,36 @@ export default function ItemDetail() {
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.title} ${item.subtitle ?? ''}`)}`;
   const checkIn = () => router.push({ pathname: '/check-in', params: { itemId: item.id } });
 
-  const primary: { label: string; icon: IconName; onPress: () => void } = trailer
-    ? { label: playing ? 'Close Trailer' : 'Play Trailer', icon: playing ? 'close' : 'play', onPress: () => setPlaying((p) => !p) }
-    : isPlace
-      ? { label: 'Open in Maps', icon: 'map', onPress: () => Linking.openURL(mapUrl) }
-      : { label: DONE[item.category], icon: 'checkmark-circle', onPress: checkIn };
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false}>
         <Hero item={item} info={info} y={y} />
 
         <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 18 }}>
-          <Animated.View entering={enter(2)} style={{ gap: 12 }}>
+          <View style={{ gap: 12 }}>
             <MetaLine info={info} />
-            <PressScale onPress={primary.onPress} accessibilityRole="button" style={{ minHeight: 50, borderRadius: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip }}>
-              <Ionicons name={primary.icon} size={20} color={colors.onChip} />
-              <Text style={{ fontSize: 17, fontWeight: '700', color: colors.onChip }}>{primary.label}</Text>
+            {/* The verdict is the point of the app, so it is the main button. */}
+            <PressScale onPress={checkIn} accessibilityRole="button" accessibilityLabel={data.myVerdict ? `You said ${verdictLabel[data.myVerdict]}. Change it.` : DONE[item.category]} style={{ minHeight: 54, borderRadius: 27, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: data.myVerdict ? colors.card : colors.accent }}>
+              {data.myVerdict ? <Sticker verdict={data.myVerdict} size={36} /> : <Ionicons name="add-circle" size={22} color={colors.onAccent} />}
+              <Text style={{ fontSize: 17, fontWeight: '800', color: data.myVerdict ? colors.text : colors.onAccent }}>{data.myVerdict ? `You said ${verdictLabel[data.myVerdict]}` : DONE[item.category]}</Text>
+              {data.myVerdict ? <Text style={{ fontSize: 14, fontWeight: '600', color: colors.link }}>Change</Text> : null}
             </PressScale>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-              <IconAction icon={on ? 'checkmark' : 'add'} label="My List" active={on} onPress={() => toggle.mutate({ item, saved: on })} />
-              <IconAction icon={data.myVerdict ? 'star' : 'star-outline'} label={data.myVerdict ? verdictLabel[data.myVerdict] : 'Rate'} active={!!data.myVerdict} onPress={checkIn} />
-              <IconAction icon="paper-plane-outline" label="Send" onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })} />
-              {item.category === 'movie' || item.category === 'tv' ? <IconAction icon="people-outline" label="Party" onPress={() => router.push({ pathname: '/party/new', params: { itemId: item.id } })} /> : null}
-              {isPlace && trailer ? <IconAction icon="map-outline" label="Map" onPress={() => Linking.openURL(mapUrl)} /> : null}
-            </View>
-          </Animated.View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} style={{ marginHorizontal: -16 }}>
+              <PillAction icon={on ? 'checkmark' : 'bookmark-outline'} label={on ? 'Saved' : 'Save'} active={on} onPress={() => toggle.mutate({ item, saved: on })} />
+              {trailer ? <PillAction icon={playing ? 'close' : 'play'} label={playing ? 'Close trailer' : 'Trailer'} onPress={() => setPlaying((p) => !p)} /> : null}
+              {isPlace ? <PillAction icon="navigate-outline" label="Directions" onPress={() => Linking.openURL(mapUrl)} /> : null}
+              <PillAction icon="paper-plane-outline" label="Send" onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })} />
+              {item.category === 'movie' || item.category === 'tv' ? <PillAction icon="people-outline" label="Watch party" onPress={() => router.push({ pathname: '/party/new', params: { itemId: item.id } })} /> : null}
+            </ScrollView>
+          </View>
 
           {playing && trailer ? (
             <Animated.View entering={fade()}>
               <TrailerPlayer youtube={trailer.youtube} url={trailer.url} />
             </Animated.View>
           ) : null}
+
+          <Verdicts data={data} />
 
           {data.providers.length > 0 ? (
             <Card title={`Where to watch${data.providers.some((p) => p.logoUrl) ? ` in ${deviceRegion()}` : ''}`}>
@@ -135,7 +134,7 @@ export default function ItemDetail() {
               <View style={{ paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
                 {info.facts.map((f) => (
                   <View key={f.label} style={{ width: f.value.length > 26 ? '100%' : '50%', paddingRight: 8 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 }}>{f.label}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{f.label}</Text>
                     <Text style={{ fontSize: 15, color: colors.text, marginTop: 3 }}>{f.value}</Text>
                   </View>
                 ))}
@@ -185,8 +184,6 @@ export default function ItemDetail() {
               </ScrollView>
             </View>
           ) : null}
-
-          <Verdicts data={data} />
 
           {info.links.length > 0 || info.credit ? (
             <View style={{ gap: 8, alignItems: 'center' }}>
@@ -244,15 +241,17 @@ function Hero({ item, info, y }: { item: Item; info: ItemInfo; y: { value: numbe
         </Animated.View>
       ) : null}
 
-      <Animated.View entering={enter(1)} style={{ position: 'absolute', left: 20, right: 20, bottom: 14, gap: 4, alignItems: posterStyle ? 'center' : 'flex-start' }}>
-        <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1, color: colors.muted }}>{categoryLabel[item.category].toUpperCase()}</Text>
-        <Text numberOfLines={3} style={{ fontSize: posterStyle ? 30 : 38, fontWeight: '800', letterSpacing: -1, color: colors.text, textAlign: posterStyle ? 'center' : 'left' }}>
+      <View style={{ position: 'absolute', left: 20, right: 20, bottom: 14, gap: 6, alignItems: posterStyle ? 'center' : 'flex-start' }}>
+        <View style={{ paddingHorizontal: 10, height: 26, borderRadius: 13, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>{categoryLabel[item.category]}</Text>
+        </View>
+        <Text accessibilityRole="header" numberOfLines={3} style={{ ...display, fontSize: posterStyle ? 30 : 38, lineHeight: posterStyle ? 34 : 42, letterSpacing: -1, color: colors.text, textAlign: posterStyle ? 'center' : 'left' }}>
           {item.title}
         </Text>
         {item.subtitle || info.tagline ? (
           <Text numberOfLines={2} style={{ fontSize: 14, color: colors.text2, textAlign: posterStyle ? 'center' : 'left' }}>{info.tagline && info.tagline !== item.subtitle ? info.tagline : item.subtitle}</Text>
         ) : null}
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -278,16 +277,16 @@ function MetaLine({ info }: { info: ItemInfo }) {
   );
 }
 
-function IconAction({ icon, label, onPress, active }: { icon: IconName; label: string; onPress: () => void; active?: boolean }) {
+function PillAction({ icon, label, onPress, active }: { icon: IconName; label: string; onPress: () => void; active?: boolean }) {
   const { colors } = useTheme();
   const pop = usePop(active);
   return (
-    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={{ alignItems: 'center', gap: 4, minWidth: 72, paddingVertical: 6 }}>
-      <Animated.View style={pop}>
-        <Ionicons name={icon} size={26} color={active ? colors.accent : colors.text} />
-      </Animated.View>
-      <Text style={{ fontSize: 12, color: colors.muted }}>{label}</Text>
-    </PressScale>
+    <Animated.View style={pop}>
+      <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!active }} style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: active ? colors.chip : colors.card }}>
+        <Ionicons name={icon} size={18} color={active ? colors.onChip : colors.text} />
+        <Text style={{ fontSize: 15, fontWeight: '700', color: active ? colors.onChip : colors.text }}>{label}</Text>
+      </PressScale>
+    </Animated.View>
   );
 }
 
@@ -300,7 +299,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
-      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{title}</Text>
+      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>{title}</Text>
       {children}
     </View>
   );
@@ -342,7 +341,7 @@ function Verdicts({ data }: { data: NonNullable<ReturnType<typeof useItemDetails
   const { colors } = useTheme();
   const total = verdicts.reduce((n, v) => n + data.counts[v], 0);
   return (
-    <Animated.View entering={enter(3)} style={{ backgroundColor: colors.card, borderRadius: 26, padding: 18, gap: 14 }}>
+    <View style={{ backgroundColor: colors.card, borderRadius: 26, padding: 18, gap: 14 }}>
       <VibeCheckHeader counts={data.counts} />
       {total === 0 ? null : verdicts.map((v, i) => <Bar key={v} v={v} index={i} count={data.counts[v]} total={total} />)}
       {data.notes.map((n) => (
@@ -352,12 +351,12 @@ function Verdicts({ data }: { data: NonNullable<ReturnType<typeof useItemDetails
             <Avatar initials={initials(n.user.displayName)} color={avatarColor(n.user.id)} uri={n.user.avatarUrl} size={34} />
             <Text style={{ flex: 1, fontSize: 15, lineHeight: 22, color: colors.text2 }}>
               <Text style={{ fontWeight: '600', color: colors.text }}>{n.user.displayName.split(' ')[0]}</Text>
-              {` · ${verdictLabel[n.verdict]}\n${n.note ?? ''}`}
+              {`, ${verdictLabel[n.verdict]}\n${n.note ?? ''}`}
             </Text>
           </View>
         </View>
       ))}
-    </Animated.View>
+    </View>
   );
 }
 

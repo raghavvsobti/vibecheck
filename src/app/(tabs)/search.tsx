@@ -15,6 +15,7 @@ import { Avatar, Chip, EmptyState, PressScale, SectionLabel } from '@/components
 import { useFriendActions, useFriends, useFriendsPicks, useMediaSearch, useNear, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Category, type Person } from '@/lib/types';
+import { useRecentSearches } from '@/state/prefs';
 import { useTheme } from '@/theme';
 
 const SCOPES: [string, Category[] | 'people' | null][] = [
@@ -41,6 +42,7 @@ export default function Search() {
   const wantsMedia = s !== 'people';
   const mediaScope = Array.isArray(s) ? s : undefined;
   const near = useNear();
+  const { recent, remember, clear } = useRecentSearches();
 
   const people = usePeopleSearch(wantsPeople && !picks ? q : '');
   const media = useMediaSearch(wantsMedia && !picks ? q : '', mediaScope);
@@ -70,6 +72,8 @@ export default function Search() {
           style={{ flex: 1, fontSize: 17, color: colors.text }}
           selectionColor={colors.accent}
           returnKeyType="search"
+          onSubmitEditing={() => remember(q)}
+          onBlur={() => remember(q)}
         />
         {loading ? <ActivityIndicator size="small" color={colors.muted} /> : null}
         {q ? (
@@ -100,6 +104,25 @@ export default function Search() {
           {scopes.map(([label], i) => <Chip key={label} label={label} active={i === scope} onPress={() => setScope(i)} />)}
         </ScrollView>
       </View>
+
+      {!picks && !q && recent.length ? (
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: colors.muted }}>Recent</Text>
+            <PressScale haptic={false} onPress={clear} accessibilityRole="button" accessibilityLabel="Clear recent searches" hitSlop={10}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: colors.link }}>Clear</Text>
+            </PressScale>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+            {recent.map((r) => (
+              <PressScale key={r} haptic={false} onPress={() => setQ(r)} accessibilityRole="button" accessibilityLabel={`Search ${r} again`} style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.card }}>
+                <Ionicons name="time-outline" size={15} color={colors.muted} />
+                <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: colors.text, maxWidth: 160 }}>{r}</Text>
+              </PressScale>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
 
       {!picks && Array.isArray(s) && s.some((c) => c === 'food' || c === 'experience') ? <NearBar /> : null}
 

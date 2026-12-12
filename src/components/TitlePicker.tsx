@@ -24,6 +24,8 @@ type Row = { item: Item; sub?: string; color?: string };
 export function TitlePicker({ onPick, sources = SOURCES, searchCats }: { onPick: (item: Item) => void; sources?: Source[]; searchCats?: Category[] }) {
   const { colors } = useTheme();
   const [tab, setTab] = useState(0);
+  // Until you pick a tab yourself, skip past empty ones so the sheet opens on something useful.
+  const [touched, setTouched] = useState(false);
   const [q, setQ] = useState('');
   const src = sources[tab];
   const searching = q.trim().length >= 2;
@@ -43,6 +45,7 @@ export function TitlePicker({ onPick, sources = SOURCES, searchCats }: { onPick:
   }, [src, list.data, h1.data, h2.data, colors.verdictFg]);
 
   const loading = src.kind === 'list' ? list.isLoading : h1.isLoading || (src.cats.length > 1 && h2.isLoading);
+  if (!touched && !loading && rows.length === 0 && tab < sources.length - 1) setTab(tab + 1);
   const shown: Row[] = searching ? (search.data ?? []).map((item) => ({ item })) : rows;
 
   return (
@@ -57,7 +60,7 @@ export function TitlePicker({ onPick, sources = SOURCES, searchCats }: { onPick:
           </PressScale>
         ) : null}
       </View>
-      {!searching ? <Segmented options={sources.map((s) => s.label)} value={tab} onChange={setTab} /> : null}
+      {!searching ? <Segmented options={sources.map((s) => s.label)} value={tab} onChange={(i) => { setTouched(true); setTab(i); }} /> : null}
 
       {loading && !searching ? (
         <RowsSkeleton count={5} />

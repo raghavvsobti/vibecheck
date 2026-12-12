@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PressScale, Rise } from '@/components/ui';
+import { Avatar, PressScale, Rise } from '@/components/ui';
 import { useDebounced } from '@/hooks/data';
-import { slug, validHandle } from '@/lib/format';
+import { avatarColor, initials, slug, validHandle } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { useAuth } from '@/state/auth';
 import { display, useTheme } from '@/theme';
@@ -59,6 +59,14 @@ export default function Onboarding() {
           <Text style={{ ...display, fontSize: 34, letterSpacing: -0.6, color: colors.text }}>Set up your profile</Text>
           <Text style={{ fontSize: 16, color: colors.muted, marginTop: 6 }}>Friends find you by name or handle.</Text>
         </Rise>
+        {/* A live preview of how friends will see you. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: 20, padding: 14 }}>
+          <Avatar initials={initials(name.trim() || '?')} color={avatarColor(handle || 'you')} size={56} />
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ ...display, fontSize: 21, color: name.trim() ? colors.text : colors.muted }}>{name.trim() || 'Your name'}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 15, color: colors.muted }}>{`@${handle || 'handle'}${city.trim() ? `, ${city.trim()}` : ''}`}</Text>
+          </View>
+        </View>
         <Rise index={1} style={{ gap: 10 }}>
           <TextInput value={name} onChangeText={onName} placeholder="Display name" placeholderTextColor={colors.muted} autoComplete="name" style={field} />
           <TextInput
@@ -88,7 +96,7 @@ export default function Onboarding() {
         {error ? <Text style={{ color: colors.accent, fontSize: 14 }}>{error}</Text> : null}
         <Rise index={3}>
           <PressScale onPress={submit} disabled={!ok || busy} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.accent, opacity: ok ? 1 : 0.5 }]}>
-            {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ fontSize: 17, fontWeight: '600', color: colors.onAccent }}>Continue</Text>}
+            {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ fontSize: 17, fontWeight: '800', color: colors.onAccent }}>Continue</Text>}
           </PressScale>
         </Rise>
       </ScrollView>
@@ -98,5 +106,5 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   input: { minHeight: 52, borderRadius: 14, paddingHorizontal: 16, fontSize: 17 },
-  btn: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  btn: { minHeight: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
 });

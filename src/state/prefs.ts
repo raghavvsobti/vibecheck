@@ -61,3 +61,35 @@ export function usePassed(): [string[], (id: string) => void] {
   };
   return [data ?? [], add];
 }
+
+const RECENT_KEY = 'vibecheck-recent-searches';
+
+/** Your last few searches, newest first. Saved on the phone only. */
+export function useRecentSearches(): { recent: string[]; remember: (q: string) => void; clear: () => void } {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['pref', RECENT_KEY],
+    queryFn: async () => {
+      try {
+        const v = JSON.parse((await AsyncStorage.getItem(RECENT_KEY)) ?? '[]');
+        return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 8) : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: Infinity,
+  });
+  const write = (next: string[]) => {
+    qc.setQueryData(['pref', RECENT_KEY], next);
+    AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {});
+  };
+  return {
+    recent: data ?? [],
+    remember: (q) => {
+      const t = q.trim().slice(0, 60);
+      if (t.length < 2) return;
+      write([t, ...(data ?? []).filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 8));
+    },
+    clear: () => write([]),
+  };
+}
