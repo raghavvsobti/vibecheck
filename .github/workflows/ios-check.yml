@@ -33,7 +33,16 @@ jobs:
           node-version: 22
           cache: npm
 
-X
+      # Expo SDK 58 builds with Xcode 26.2. Xcode 26.3's Swift is stricter and rejects code inside Expo itself.
+      # Use 26.2 when the runner has it, else the newest 26.0 or 26.1, else the newest installed.
+      - name: Pick Xcode
+        run: |
+          ls -d /Applications/Xcode_*.app
+          x=$(ls -d /Applications/Xcode_26.2*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || x=$(ls -d /Applications/Xcode_26.[01]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $x"
+          sudo xcode-select -s "$x"
           xcodebuild -version
 
       - name: Install dependencies
