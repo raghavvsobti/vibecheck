@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['app.json', 'package.json', 'package-lock.json', '.github/workflows/ios-check.yml']
+    paths: ['app.json', 'package.json', 'package-lock.json', 'src/app/_layout.tsx', '.github/workflows/ios-check.yml']
 
 permissions:
   contents: read
