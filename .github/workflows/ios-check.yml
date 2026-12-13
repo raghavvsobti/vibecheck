@@ -1,0 +1,87 @@
+name: iOS check
+
+# Builds VibeCheck for the iPhone simulator on a Mac, opens it, waits, and takes a screenshot.
+# Proves the app compiles and starts on iOS. No Apple account needed: simulator builds are not signed.
+# The screenshot and the simulator app are attached to the run (Summary > Artifacts).
+# Putting the app on a real iPhone needs an Apple Developer account and EAS (see docs/ios.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app.json', 'package.json', 'package-lock.json', '.github/workflows/ios-check.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-check
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate the native iOS project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build for the simulator
+        run: |
+          ws=$(ls -d ios/*.xcworkspace | head -1)
+          scheme=$(basename "$ws" .xcworkspace)
+          echo "SCHEME=$scheme" >> "$GITHUB_ENV"
+          set -o pipefail
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tail -40
+          app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          [ -d "$app" ] || { echo "::error::No .app was built."; exit 1; }
+          echo "APP=$app" >> "$GITHUB_ENV"
+
+      - name: Open it in a simulator and take a screenshot
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("^iPhone"))][0].udid')
+          name=$(xcrun simctl list devices available -j | jq -r --arg u "$udid" '.devices[][] | select(.udid == $u) | .name')
+          echo "Using $name"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$APP"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl launch "$udid" "$bundle"
+          sleep 25
+          mkdir -p shots
+          xcrun simctl io "$udid" screenshot shots/ios-launch.png
+          # Still running after 25 seconds means it did not crash on start.
+          if xcrun simctl spawn "$udid" launchctl list | grep -q "$bundle"; then
+            echo "App is running on $name."
+          else
+            echo "::error::The app is not running 25 seconds after launch. It probably crashed."
+            xcrun simctl spawn "$udid" log show --last 2m --predicate "process == \"$SCHEME\"" --style compact | tail -80 || true
+            exit 1
+          fi
+
+      - name: Pack the simulator app
+        if: always()
+        run: |
+          [ -n "${APP:-}" ] && [ -d "$APP" ] && ditto -c -k --keepParent "$APP" shots/VibeCheck-simulator.zip || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-check
+          path: shots/
+          retention-days: 14

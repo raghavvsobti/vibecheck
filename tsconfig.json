@@ -18,6 +18,7 @@
   "exclude": [
     "supabase/functions",
     "node_modules",
-    "scripts"
+    "scripts",
+    "web"
   ]
 }

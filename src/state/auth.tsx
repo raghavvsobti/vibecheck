@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { repo } from '@/lib/repo';
 import { supabase } from '@/lib/supabase';
@@ -110,6 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const fromLink = async (url: string | null) => {
       if (!url) return;
       const r = await signInFromLink(url);
+      // On the website the sign-in tokens sit in the address bar. Take them out of it and out of the history.
+      if (r !== 'none' && Platform.OS === 'web' && typeof window !== 'undefined') window.history.replaceState(null, '', '/');
       if (!alive) return;
       if (r === 'ok') {
         setLinkError('');
@@ -153,6 +156,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async signInWithGoogle() {
         if (!supabase) return;
+        if (Platform.OS === 'web') {
+          // On the website, go to Google in the same tab and come back to /auth-callback.
+          // A popup gets blocked by browsers and breaks in iPhone Safari.
+          const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: AUTH_REDIRECT } });
+          if (error) throw new Error(error.message);
+          return;
+        }
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
           options: { redirectTo: AUTH_REDIRECT, skipBrowserRedirect: true },

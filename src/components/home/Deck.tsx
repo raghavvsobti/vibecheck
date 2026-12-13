@@ -2,7 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Platform, View, useWindowDimensions } from 'react-native';
+import { Platform, View } from 'react-native';
+import { useAppWidth } from '@/lib/frame';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -65,7 +66,7 @@ type Props = { groups: Group[]; onSave: (g: Group) => void; onPass: (g: Group) =
  */
 export function Deck({ groups, onSave, onPass }: Props) {
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
   const top = groups[0];
   const next = groups[1];
   const x = useSharedValue(0);

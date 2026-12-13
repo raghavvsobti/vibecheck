@@ -1,0 +1,78 @@
+name: Website
+
+# Builds the VibeCheck website (the same app, for browsers) and pushes it to the web-deploy branch.
+# Render watches that branch and redeploys on every push. Render only installs Express and starts web/server.mjs,
+# so the heavy build happens here and the free Render plan is enough.
+# Supabase keys come from the same repo secrets as the APK. Without them the site runs in demo mode.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'supabase/migrations/**', 'supabase/*.sql', 'supabase/functions/media/**', 'scripts/**', 'supabase/*.toml', '.github/workflows/android-apk.yml', '.github/workflows/ios-check.yml', '.github/workflows/supabase-*.yml', '.github/workflows/media-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-deploy
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the website
+        run: npx expo export --platform web --output-dir web/dist
+
+      # The server reads this to allow exactly your Supabase host in its security policy.
+      - name: Write the server config
+        run: |
+          jq -n --arg u "${EXPO_PUBLIC_SUPABASE_URL:-}" '{supabaseUrl: $u}' > web/config.json
+
+      - name: Check the server starts and serves the app
+        working-directory: web
+        run: |
+          npm ci --omit=dev
+          PORT=8080 node server.mjs &
+          for i in $(seq 1 20); do curl -fsS localhost:8080/healthz >/dev/null 2>&1 && break; sleep 0.5; done
+          curl -fsS localhost:8080/healthz
+          curl -fsS localhost:8080/ | grep -q '<div id="root">'
+          curl -fsS -o /dev/null localhost:8080/friend/anyone
+          curl -fsSI localhost:8080/ | grep -qi 'content-security-policy'
+          echo "Server OK"
+
+      - name: Push the site to the web-deploy branch
+        run: |
+          out=$(mktemp -d)
+          cp web/server.mjs web/package.json web/package-lock.json web/render.yaml web/config.json "$out"/
+          cp -r web/dist "$out"/dist
+          printf 'node_modules/\n' > "$out"/.gitignore
+          cat > "$out"/README.md <<EOF
+          # VibeCheck website (built)
+
+          Built by the Website workflow from ${GITHUB_SHA::7} on main. Do not edit this branch: every push to main replaces it.
+          Render deploys it with render.yaml.
+          EOF
+          cd "$out"
+          git init -q -b web-deploy
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Website build from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" web-deploy
+          echo "Pushed to web-deploy. Render picks it up from there."

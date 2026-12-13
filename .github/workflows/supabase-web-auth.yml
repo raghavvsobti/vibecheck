@@ -1,0 +1,47 @@
+name: Allow website sign-in
+
+# Lets the website use Google sign-in and email links: adds https://<your site>/auth-callback
+# to Supabase's allowed redirect URLs (adds it, never removes others).
+# Run it from the Actions tab and paste your Render address, for example https://vibecheck-web.onrender.com
+# Needs the repo secrets SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: 'Website address, like https://vibecheck-web.onrender.com'
+        required: true
+
+jobs:
+  allow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SITE: ${{ inputs.site }}
+    steps:
+      - name: Check the address and secrets
+        run: |
+          [ -n "$TOKEN" ] && [ -n "$REF" ] || { echo "::error::Add the repo secrets SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF first."; exit 1; }
+          # Only a plain https origin, no path, no spaces or commas (the allow list is comma separated).
+          site="${SITE%/}"
+          if ! printf '%s' "$site" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?$'; then
+            echo "::error::Use the site address only, like https://vibecheck-web.onrender.com"
+            exit 1
+          fi
+          echo "CALLBACK=$site/auth-callback" >> "$GITHUB_ENV"
+
+      - name: Add the website to the allowed redirect URLs
+        run: |
+          code=$(curl -sS -o current.json -w '%{http_code}' "https://api.supabase.com/v1/projects/$REF/config/auth" -H "Authorization: Bearer $TOKEN")
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ] || { echo "::error::Could not read Supabase auth settings (HTTP $code)."; exit 1; }
+          allow=$(jq -r --arg u "$CALLBACK" '
+            (.uri_allow_list // "") | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))
+            | if index($u) then . else . + [$u] end | join(",")' current.json)
+          body=$(jq -n --arg allow "$allow" '{uri_allow_list: $allow}')
+          code=$(printf '%s' "$body" | curl -sS -o out.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @-)
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ] || { echo "::error::Supabase refused the change (HTTP $code): $(jq -r '.message // "no message"' out.json 2>/dev/null)"; exit 1; }
+          rm -f current.json out.json
+          echo "Allowed: $CALLBACK"
+          echo "Google sign-in also needs the Google side to allow it: nothing to add there, Supabase handles the Google redirect."

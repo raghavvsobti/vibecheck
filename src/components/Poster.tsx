@@ -1,14 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, type ImageProps } from 'expo-image';
 import { useState } from 'react';
-import { View, type StyleProp, type ImageStyle } from 'react-native';
+import { Platform, View, type StyleProp, type ImageStyle } from 'react-native';
 import { Text } from '@/components/Text';
 import { imageHeaders } from '../../supabase/functions/_shared/freeMedia';
 import { posterColor } from '@/lib/format';
 import type { Item } from '@/lib/types';
 
-/** expo-image source with the headers some hosts require (Wikimedia refuses Android's default client name). */
-export const imgSource = (uri: string) => ({ uri, headers: imageHeaders(uri) });
+/**
+ * expo-image source with the headers some hosts require (Wikimedia refuses Android's default client name).
+ * Browsers send their own client name and cannot change it, so the website loads images as plain images.
+ */
+export const imgSource = (uri: string) => (Platform.OS === 'web' ? { uri } : { uri, headers: imageHeaders(uri) });
 
 /** Remote image that quietly falls back to a colour block when it fails. */
 export function NetImage({ uri, style, fallback = '#2A2A2A', ...rest }: { uri?: string; style?: StyleProp<ImageStyle>; fallback?: string } & Omit<ImageProps, 'source' | 'style'>) {

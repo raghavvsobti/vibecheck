@@ -1,3 +1,4 @@
+import { FRAME_MAX } from '@/lib/frame';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -67,7 +68,7 @@ export function FilterSheet({ visible, onClose, rows, value, onChange, people = 
         <Animated.View
           entering={SlideInDown.duration(280).easing(ease)}
           exiting={SlideOutDown.duration(200).easing(ease)}
-          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: height * 0.85, backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 8 }}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: height * 0.85, maxWidth: FRAME_MAX, marginHorizontal: 'auto', backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 8 }}
         >
           <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 }}>
