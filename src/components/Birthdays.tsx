@@ -1,6 +1,7 @@
+import { shareText } from '@/lib/share';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '@/components/Text';
 import { Avatar, PressScale, SectionLabel } from './ui';
 import { useFriendBirthdays } from '@/hooks/data';
@@ -11,7 +12,7 @@ import { useTheme } from '@/theme';
 const first = (b: UpcomingBirthday) => b.profile.displayName.split(' ')[0];
 
 export function wish(b: UpcomingBirthday) {
-  Share.share({ message: `Happy birthday ${first(b)}! Have a great one.` }).catch(() => {});
+  shareText(`Happy birthday ${first(b)}! Have a great one.`);
 }
 
 /** Today's and this week's friend birthdays, for the Activity tab. */

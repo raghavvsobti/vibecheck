@@ -1,9 +1,10 @@
+import { shareText } from '@/lib/share';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Platform, ScrollView, Share, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { Text } from '@/components/Text';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
@@ -61,7 +62,7 @@ export function VibeTypeCard({ profile, isSelf }: { profile: Profile; isSelf: bo
       const uri = await captureRef(cardRef, { format: 'png', quality: 0.95, result: 'tmpfile', handleGLSurfaceViewOnAndroid: true });
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'My vibe card', UTI: 'public.png' });
     } catch {
-      await Share.share({ message: text }).catch(() => {});
+      await shareText(text);
     }
   };
   return (

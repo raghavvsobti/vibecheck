@@ -138,6 +138,8 @@ export default function Settings() {
         <Segmented options={['Big cards', 'Compact list']} value={layout === 'compact' ? 1 : 0} onChange={(i) => setLayout(i ? 'compact' : 'expanded')} />
       </View>
 
+      {/* Reminders are phone notifications. Browsers get nothing from them, so the website hides the switch. */}
+      {Platform.OS !== 'web' ? (
       <View>
         <SectionLabel>Notifications</SectionLabel>
         <Group>
@@ -158,6 +160,7 @@ export default function Settings() {
           />
         </Group>
       </View>
+      ) : null}
 
       <View>
         <SectionLabel>Privacy</SectionLabel>

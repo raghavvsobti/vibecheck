@@ -12,7 +12,7 @@ import { MatchBanner } from '@/components/home/MatchBanner';
 import { Screen } from '@/components/Screen';
 import { DeckSkeleton, FeedSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
-import { Chip, EmptyState, PressScale } from '@/components/ui';
+import { Chip, EmptyState, PressScale, RetryButton } from '@/components/ui';
 import { useFeed, useFriendsPicks, useMyItems, useSavedIds, useToggleSave, useTrending } from '@/hooks/data';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { buildDeck, dayWord, defaultIntent, groupByItem, intents, type Group } from '@/lib/home';
@@ -100,7 +100,7 @@ export default function Home() {
       {isLoading ? (
         <FeedSkeleton count={2} />
       ) : error ? (
-        <EmptyState title="Could not load your feed" body="Pull down to try again." />
+        <EmptyState title="Could not load your feed" body="Check your connection." action={<RetryButton onPress={() => refetch()} />} />
       ) : !data?.length ? (
         <EmptyState
           title="No friends here yet"

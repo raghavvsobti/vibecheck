@@ -169,6 +169,14 @@ export default function ChatScreen() {
           multiline
           maxLength={2000}
           accessibilityLabel="Message"
+          // On a computer, Enter sends and Shift+Enter starts a new line.
+          onKeyPress={(e) => {
+            const k = e.nativeEvent as { key?: string; shiftKey?: boolean };
+            if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey) {
+              (e as unknown as { preventDefault?: () => void }).preventDefault?.();
+              submit();
+            }
+          }}
           style={{ flex: 1, minHeight: 44, maxHeight: 120, fontSize: 16, color: colors.text, backgroundColor: colors.card, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11 }}
         />
         {text.trim() ? (

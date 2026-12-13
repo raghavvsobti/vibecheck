@@ -4,7 +4,7 @@ import { FlatList, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatAvatar, chatTitle } from '@/components/ChatBits';
 import { Text } from '@/components/Text';
-import { EmptyState, PressScale } from '@/components/ui';
+import { EmptyState, PressScale, RetryButton } from '@/components/ui';
 import { useChats } from '@/hooks/data';
 import { timeAgo } from '@/lib/format';
 import type { Chat } from '@/lib/types';
@@ -60,7 +60,7 @@ export default function Chats() {
         contentContainerStyle={{ paddingTop: 6, paddingBottom: insets.bottom + 24 }}
         ListEmptyComponent={
           chats.isLoading ? undefined : chats.isError ? (
-            <EmptyState title="Chats did not load" body="Pull down to try again." />
+            <EmptyState title="Chats did not load" body="Check your connection." action={<RetryButton onPress={() => chats.refetch()} />} />
           ) : (
             <EmptyState
               title="No chats yet"

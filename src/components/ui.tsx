@@ -180,6 +180,16 @@ const styles = StyleSheet.create({
   thumbShadow: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
 });
 
+/** "Try again" under an error. A button, since browsers have no pull-to-refresh. */
+export function RetryButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <PressScale onPress={onPress} accessibilityRole="button" style={{ minHeight: 46, paddingHorizontal: 22, borderRadius: 23, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
+      <Text style={{ fontSize: 16, fontWeight: '800', color: colors.onAccent }}>Try again</Text>
+    </PressScale>
+  );
+}
+
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
   const { colors } = useTheme();
   return (

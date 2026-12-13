@@ -1,7 +1,8 @@
+import { shareText } from '@/lib/share';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Share, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '@/components/Text';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -114,7 +115,7 @@ export default function RecapScreen() {
           <Text style={{ ...head, fontSize: 48, lineHeight: 50 }}>{r.persona.title}</Text>
           <Text style={body}>{r.persona.tone}</Text>
           <PressScale
-            onPress={() => Share.share({ message: `My ${year} on VibeCheck: ${r.total} things checked, ${r.loved} loved, ${r.countries.length} countries. Vibe type: ${r.persona.title}.` }).catch(() => {})}
+            onPress={() => shareText(`My ${year} on VibeCheck: ${r.total} things checked, ${r.loved} loved, ${r.countries.length} countries. Vibe type: ${r.persona.title}.`)}
             accessibilityRole="button"
             style={{ minHeight: 52, paddingHorizontal: 26, borderRadius: 26, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: ink.mango, marginTop: 14 }}
           >

@@ -1,8 +1,9 @@
+import { shareText as shareLine } from '@/lib/share';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Linking, Platform, Share, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { captureRef } from 'react-native-view-shot';
 import { ActionSheet } from './ActionSheet';
@@ -76,10 +77,10 @@ function PartyCard({ party: p }: { party: Party }) {
       const uri = await captureRef(cardRef, { format: 'png', quality: 0.95, result: 'tmpfile' });
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: p.title, UTI: 'public.png' });
     } catch {
-      await Share.share({ message: text }).catch(() => {});
+      await shareLine(text);
     }
   };
-  const shareText = () => Share.share({ message: text }).catch(() => {});
+  const shareText = () => shareLine(text);
   const going = p.guests.filter((g) => g.status === 'going');
   const waiting = p.guests.filter((g) => g.status === 'invited');
   const who = p.me === 'host' ? 'You' : first(p.host.displayName);
