@@ -70,7 +70,7 @@ export default function SignIn() {
         ))}
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.bottom, { bottom: insets.bottom + 24 }]}>
         <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <AppMark size={46} />
