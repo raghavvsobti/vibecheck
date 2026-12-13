@@ -7,7 +7,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'supabase/migrations/**', 'supabase/*.sql', 'supabase/functions/media/**', 'scripts/**', 'supabase/*.toml', '.github/workflows/android-apk.yml', '.github/workflows/ios-check.yml', '.github/workflows/supabase-*.yml', '.github/workflows/media-check.yml']
+    paths-ignore: ['**.md', 'supabase/migrations/**', 'supabase/*.sql', 'supabase/functions/media/**', 'scripts/**', 'supabase/*.toml', '.github/workflows/android-apk.yml', '.github/workflows/ios-check.yml', '.maestro/**', '.github/workflows/supabase-*.yml', '.github/workflows/media-check.yml']
   workflow_dispatch:
 
 permissions:

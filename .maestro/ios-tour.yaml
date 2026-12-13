@@ -1,0 +1,72 @@
+# Taps through the main screens of the demo and takes a screenshot of each.
+# Run by the iOS check workflow on a simulator. Steps are optional so one missed tap does not hide the rest.
+appId: com.raghavvsobti.vibecheck
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 60000
+- takeScreenshot: shots/01-sign-in
+- tapOn: "Try the demo"
+- tapOn: "Display name"
+- inputText: "Raghav Sobti"
+- hideKeyboard
+- takeScreenshot: shots/02-onboarding
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Search"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: shots/03-home
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: shots/04-home-feed
+- tapOn:
+    text: "Search"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/05-search
+- tapOn:
+    text: "Lists"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/06-lists
+- tapOn:
+    text: "Activity.*"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/07-activity
+- tapOn:
+    text: "Your profile"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/08-profile
+- tapOn:
+    text: "Settings"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/09-settings
+- tapOn:
+    text: "Done"
+    optional: true
+- tapOn:
+    text: "Home"
+    index: 0
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    text: "I did this"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/10-check-in
+- tapOn:
+    text: "Loved it"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/11-verdict
+- tapOn:
+    text: "Post"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/12-vibe-checked

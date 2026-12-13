@@ -69,7 +69,7 @@ export default function Onboarding() {
           </View>
         </View>
         <Rise index={1} style={{ gap: 10 }}>
-          <TextInput value={name} onChangeText={onName} placeholder="Display name" placeholderTextColor={colors.muted} autoComplete="name" style={field} />
+          <TextInput value={name} onChangeText={onName} placeholder="Display name" accessibilityLabel="Display name" placeholderTextColor={colors.muted} autoComplete="name" style={field} />
           <TextInput
             value={handle}
             onChangeText={(t) => {
