@@ -33,11 +33,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Expo needs a recent Xcode. Use the newest one on the runner.
-      - name: Pick the newest Xcode
-        run: |
-          x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
-          sudo xcode-select -s "$x"
+X
           xcodebuild -version
 
       - name: Install dependencies
