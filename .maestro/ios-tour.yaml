@@ -11,7 +11,8 @@ appId: com.raghavvsobti.vibecheck
 - tapOn: "Try the demo"
 - tapOn: "Display name"
 - inputText: "Raghav Sobti"
-- hideKeyboard
+# Return closes the keyboard on a one-line field.
+- pressKey: Enter
 - takeScreenshot: shots/02-onboarding
 - tapOn: "Continue"
 - extendedWaitUntil:

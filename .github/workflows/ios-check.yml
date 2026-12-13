@@ -106,9 +106,11 @@ jobs:
           export PATH="$PATH:$HOME/.maestro/bin"
           # The iOS driver can take a few minutes to start on a cold runner.
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000 MAESTRO_CLI_NO_ANALYTICS=1
+          # Screenshot folders must exist before Maestro writes to them.
+          mkdir -p shots .maestro/shots
           maestro --device "$UDID" test .maestro/ios-tour.yaml --format junit --output shots/tour.xml || true
-          # Maestro saves screenshots next to the flow file.
-          cp .maestro/shots/*.png shots/ 2>/dev/null || true
+          # Collect the tour screenshots wherever Maestro put them.
+          find . ~/.maestro -path ./node_modules -prune -o -path ./ios -prune -o -name '[0-9][0-9]-*.png' -print 2>/dev/null | while read f; do cp "$f" shots/; done
           ls shots
 
       # Screenshots go on a rolling "ios-check" pre-release, so they can be viewed and downloaded without unzipping.
