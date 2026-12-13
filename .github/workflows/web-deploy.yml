@@ -37,7 +37,7 @@ jobs:
         run: npm ci
 
       - name: Build the website
-        run: npx expo export --platform web --output-dir web/dist
+        run: npm run build:web
 
       # The server reads this to allow exactly your Supabase host in its security policy.
       - name: Write the server config

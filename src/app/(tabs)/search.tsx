@@ -1,7 +1,8 @@
+import { Toggle } from '@/components/Toggle';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, Switch, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import { AddCustom } from '@/components/AddCustom';
 import { Discover } from '@/components/Discover';
@@ -88,7 +89,7 @@ export default function Search() {
           <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{"Friends' picks"}</Text>
           <Text style={{ fontSize: 13, color: colors.muted }}>Search what your friends checked in</Text>
         </View>
-        <Switch
+        <Toggle
           value={picks}
           onValueChange={(v) => {
             setPicks(v);

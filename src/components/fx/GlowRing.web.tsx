@@ -1,15 +1,11 @@
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
-import { useTheme } from '@/theme';
+import { lazy, Suspense } from 'react';
+import { useSkiaReady } from '@/lib/skiaWeb';
+import { GlowRing as Plain } from './GlowRingPlain';
 
-type Props = { value: number; size?: number; stroke?: number; colors?: string[]; delay?: number; children?: ReactNode };
+const Real = lazy(() => import('./GlowRingSkia').then((m) => ({ default: m.GlowRing })));
 
-/** Web stand-in for the Skia ring: a plain coloured circle. */
-export function GlowRing({ value, size = 96, stroke = 9, children }: Props) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: stroke, borderColor: value > 0 ? colors.glow[0] : colors.fill, alignItems: 'center', justifyContent: 'center' }}>
-      {children}
-    </View>
-  );
+/** Same Skia GlowRing as the phone app once Skia has loaded in the browser. */
+export function GlowRing(props: Parameters<typeof Plain>[0]) {
+  const plain = <Plain {...props} />;
+  return useSkiaReady() ? <Suspense fallback={plain}><Real {...props} /></Suspense> : plain;
 }

@@ -188,8 +188,8 @@ export default function ChatScreen() {
         options={outside.slice(0, 12).map((f) => ({ label: f.displayName, icon: 'person-add-outline' as const, onPress: () => run(repo.addToGroup(id, f.id)) }))}
       />
 
-      <Modal visible={picking} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPicking(false)}>
-        <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Platform.OS === 'android' ? insets.top + 8 : 16, paddingHorizontal: 16, gap: 12 }}>
+      <Modal visible={picking} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setPicking(false)}>
+        <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 8, paddingHorizontal: 16, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ ...display, fontSize: 22, color: colors.text }}>Send a pick</Text>
             <PressScale onPress={() => setPicking(false)} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>

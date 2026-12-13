@@ -1,8 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMark } from './AppMark';
@@ -23,8 +22,7 @@ export function AppHeader({ title, right }: { title: string; right?: ReactNode }
   const glass = colors.bg;
 
   return (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top, backgroundColor: Platform.OS === 'ios' ? 'transparent' : glass, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }}>
-      {Platform.OS === 'ios' ? <BlurView intensity={70} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top, backgroundColor: glass, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }}>
       <View style={{ height: HEADER_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 }}>
         <PressScale onPress={() => router.navigate('/')} accessibilityRole="button" accessibilityLabel="Home" hitSlop={8}>
           <AppMark size={26} />

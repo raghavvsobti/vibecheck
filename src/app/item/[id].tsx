@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, View } from 'react-native';
 import { Text } from '@/components/Text';
 import Animated, {
   interpolate,
@@ -81,7 +81,7 @@ export default function ItemDetail() {
   const isPlace = isPlaceCat(item.category);
   const trailer = info.trailer ?? (item.trailerKey ? { youtube: item.trailerKey } : undefined);
   const mapUrl = info.coords
-    ? Platform.select({ ios: `http://maps.apple.com/?ll=${info.coords.lat},${info.coords.lon}&q=${encodeURIComponent(item.title)}`, default: `https://www.google.com/maps/search/?api=1&query=${info.coords.lat},${info.coords.lon}` })
+    ? `https://www.google.com/maps/search/?api=1&query=${info.coords.lat},${info.coords.lon}`
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.title} ${item.subtitle ?? ''}`)}`;
   const checkIn = () => router.push({ pathname: '/check-in', params: { itemId: item.id } });
 

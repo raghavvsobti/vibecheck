@@ -1,5 +1,6 @@
+import { Toggle } from '@/components/Toggle';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Rise } from '@/components/ui';
@@ -90,7 +91,7 @@ export default function Onboarding() {
               <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>Public profile</Text>
               <Text style={{ fontSize: 14, color: colors.muted, marginTop: 2 }}>{isPublic ? 'Anyone can see your Top 10 lists.' : 'Only friends see your Top 10 lists and check-ins.'}</Text>
             </View>
-            <Switch value={isPublic} onValueChange={setIsPublic} trackColor={{ true: colors.accent }} />
+            <Toggle value={isPublic} onValueChange={setIsPublic} trackColor={{ true: colors.accent }} />
           </View>
         </Rise>
         {error ? <Text style={{ color: colors.accent, fontSize: 14 }}>{error}</Text> : null}

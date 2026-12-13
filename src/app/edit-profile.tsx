@@ -1,9 +1,10 @@
+import { Toggle } from '@/components/Toggle';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Switch, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet } from '@/components/ActionSheet';
@@ -176,7 +177,7 @@ function Form({ initial }: { initial: Birthday | null }) {
                 <Text style={{ fontSize: 16, color: colors.text }}>Show my age to friends</Text>
                 <Text style={{ fontSize: 13, color: colors.muted }}>Off: friends see only the day and month.</Text>
               </View>
-              <Switch value={!!year && showYear} disabled={!year} onValueChange={setShowYear} trackColor={{ true: colors.accent }} thumbColor="#FFFFFF" accessibilityLabel="Show my age to friends" />
+              <Toggle value={!!year && showYear} disabled={!year} onValueChange={setShowYear} trackColor={{ true: colors.accent }} thumbColor="#FFFFFF" accessibilityLabel="Show my age to friends" />
             </View>
             {month || day || year ? (
               <PressScale

@@ -7,19 +7,36 @@ import { InstrumentSans_700Bold } from '@expo-google-fonts/instrument-sans/700Bo
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { enableFreeze } from 'react-native-screens';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { useLocationBeacon } from '@/state/location';
 import { FRAME_MAX, framed } from '@/lib/frame';
+import { loadSkiaWeb } from '@/lib/skiaWeb';
 import { display, ink, ThemeProvider, useTheme } from '@/theme';
 
 // Screens you are not looking at stop re-rendering, which keeps scrolling smooth on the one you are.
 enableFreeze(true);
+
+// A full-screen sheet that slides up, the same on Android and iPhone.
+const MODAL = { presentation: 'fullScreenModal', animation: 'slide_from_bottom' } as const;
+
+/**
+ * Full-screen sheets start below the status bar and the iPhone notch. The safe area measures the real overlap,
+ * so a screen that already sits below the status bar gets no extra space.
+ */
+function ModalFrame({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <SafeAreaView testID="modal-frame" edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
+      {children}
+    </SafeAreaView>
+  );
+}
 
 function RootStack() {
   const { colors, isDark } = useTheme();
@@ -57,7 +74,10 @@ function RootStack() {
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      {/* Spelled out so Android and iPhone move the same way. iPhone would otherwise use its own sheets and slides. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}
+        screenLayout={({ children, options }) => (options.presentation === 'fullScreenModal' ? <ModalFrame>{children}</ModalFrame> : children)}
+      >
         <Stack.Screen name="auth-callback" options={{ animation: 'fade' }} />
         <Stack.Protected guard={status === 'signedOut'}>
           <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
@@ -67,18 +87,18 @@ function RootStack() {
         </Stack.Protected>
         <Stack.Protected guard={status === 'ready'}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-          <Stack.Screen name="check-in" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="party/new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="pick" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="send" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="check-in" options={MODAL} />
+          <Stack.Screen name="settings" options={MODAL} />
+          <Stack.Screen name="edit-profile" options={MODAL} />
+          <Stack.Screen name="party/new" options={MODAL} />
+          <Stack.Screen name="pick" options={MODAL} />
+          <Stack.Screen name="send" options={MODAL} />
           <Stack.Screen name="recap" options={{ animation: 'fade' }} />
           <Stack.Screen name="story/[id]" options={{ animation: 'fade' }} />
-          <Stack.Screen name="blocked" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="blocked" options={MODAL} />
           <Stack.Screen name="chats/index" />
           <Stack.Screen name="chats/[id]" />
-          <Stack.Screen name="chats/new" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="chats/new" options={MODAL} />
           <Stack.Screen name="map" options={{ animation: 'fade' }} />
           <Stack.Screen name="item/[id]" />
           <Stack.Screen name="friend/[id]" />
@@ -114,6 +134,10 @@ function WebFrame({ children }: { children: ReactNode }) {
 }
 
 export default function RootLayout() {
+  // The website loads Skia once the first screen is up, so the effects match the phone app.
+  useEffect(() => {
+    if (Platform.OS === 'web') loadSkiaWeb();
+  }, []);
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 20_000, retry: 1 } } }));
   // Titles and stickers use the display face. If it fails to load, the app still opens with the system font.
   const [fontsReady, fontError] = useFonts({ Bricolage: BricolageGrotesque_800ExtraBold, Body: InstrumentSans_400Regular, BodyMedium: InstrumentSans_500Medium, BodySemi: InstrumentSans_600SemiBold, BodyBold: InstrumentSans_700Bold });

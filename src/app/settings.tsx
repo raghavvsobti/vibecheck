@@ -1,7 +1,9 @@
+import { ask, tell } from '@/lib/dialog';
+import { Toggle } from '@/components/Toggle';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Segmented, SectionLabel } from '@/components/ui';
@@ -72,13 +74,18 @@ export default function Settings() {
   };
 
   const confirmDelete = () =>
-    Alert.alert('Delete account?', 'This removes your profile, check-ins and lists for good.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteAccount().catch(() => Alert.alert('Could not delete. Try again.')) },
-    ]);
+    ask('Delete account?', 'This removes your profile, check-ins and lists for good.', 'Delete', () => deleteAccount().catch(() => tell('Could not delete', 'Try again.')));
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: 24, paddingBottom: insets.bottom + 40, gap: 22 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {/* Android has a back gesture, iPhone and the web do not. Every full-screen sheet gets a visible way out. */}
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 }}>
+      <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>Settings</Text>
+      <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ minHeight: 44, minWidth: 60, alignItems: 'flex-end', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: colors.link }}>Done</Text>
+      </Pressable>
+    </View>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 22 }}>
       <View style={{ alignItems: 'center', gap: 8 }}>
         <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} uri={profile.avatarUrl} size={72} />
         <Text style={{ ...display, fontSize: 22, color: colors.text }}>{profile.displayName}</Text>
@@ -138,7 +145,7 @@ export default function Settings() {
             label="Birthday reminders"
             detail="A reminder at 9 am on each friend's birthday."
             right={
-              <Switch
+              <Toggle
                 value={reminders}
                 onValueChange={(v) => {
                   setReminders(v);
@@ -158,17 +165,17 @@ export default function Settings() {
           <Row
             label="Public profile"
             detail={profile.isPublic ? 'Anyone can see your Top 10 lists.' : 'Only friends can see your lists and check-ins.'}
-            right={<Switch value={profile.isPublic} onValueChange={(v) => saveProfile({ handle: profile.handle, displayName: profile.displayName, city: profile.city, isPublic: v })} trackColor={{ true: colors.accent }} />}
+            right={<Toggle value={profile.isPublic} onValueChange={(v) => saveProfile({ handle: profile.handle, displayName: profile.displayName, city: profile.city, isPublic: v })} trackColor={{ true: colors.accent }} />}
           />
           <Row
             label="Share my location with friends"
             detail={sharing ? 'Friends see the area you are in on the map, while the app is open. It hides 8 hours after you close it.' : 'Off. Nobody sees where you are (ghost mode).'}
             right={
-              <Switch
+              <Toggle
                 value={sharing}
                 onValueChange={(v) =>
                   setSharing(v).then((ok) => {
-                    if (!ok) Alert.alert('Location is off', 'Allow location for VibeCheck in your phone settings, then turn this on.');
+                    if (!ok) tell('Location is off', Platform.OS === 'web' ? 'Allow location for this site in your browser, then turn this on.' : 'Allow location for VibeCheck in your phone settings, then turn this on.');
                   })
                 }
                 trackColor={{ true: colors.accent }}
@@ -204,6 +211,7 @@ export default function Settings() {
         <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>{demo ? 'Demo mode' : repo.mode === 'supabase' ? 'Connected' : ''}</Text>
       </View>
     </ScrollView>
+    </View>
   );
 }
 

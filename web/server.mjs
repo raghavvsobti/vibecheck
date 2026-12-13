@@ -54,7 +54,8 @@ const connect = [
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // 'wasm-unsafe-eval' lets the page start WebAssembly (Skia draws the effects with it). It does not allow eval of text.
+  "script-src 'self' 'wasm-unsafe-eval'",
   // react-native-web writes its styles into the page at run time.
   "style-src 'self' 'unsafe-inline'",
   // Posters, avatars and place photos come from many hosts, all over https.

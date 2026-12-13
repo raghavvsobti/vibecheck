@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Sticker } from '@/components/fx/Sticker';
@@ -60,7 +60,7 @@ function PinCard({ pin }: { pin: Pin }) {
           </PressScale>
         ) : null}
         <PressScale
-          onPress={() => Linking.openURL(Platform.OS === 'ios' ? `http://maps.apple.com/?ll=${pin.lat},${pin.lon}&q=${encodeURIComponent(pin.item.title)}` : `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lon}`).catch(() => {})}
+          onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lon}`).catch(() => {})}
           accessibilityRole="button"
           style={{ flex: 1, minHeight: 48, borderRadius: 24, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}
         >

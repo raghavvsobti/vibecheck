@@ -1,9 +1,11 @@
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { ink } from '@/theme';
+import { lazy, Suspense } from 'react';
+import { useSkiaReady } from '@/lib/skiaWeb';
+import { Sunburst as Plain } from './SunburstPlain';
 
-type Props = { color?: string; rays?: string; rayOpacity?: number; origin?: { x: number; y: number }; spin?: boolean; grain?: boolean; style?: StyleProp<ViewStyle> };
+const Real = lazy(() => import('./SunburstSkia').then((m) => ({ default: m.Sunburst })));
 
-/** Web stand-in for the Skia sunburst: the flat wall colour. */
-export function Sunburst({ color = ink.cobalt, style }: Props) {
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color }, style]} />;
+/** Same Skia Sunburst as the phone app once Skia has loaded in the browser. */
+export function Sunburst(props: Parameters<typeof Plain>[0]) {
+  const plain = <Plain {...props} />;
+  return useSkiaReady() ? <Suspense fallback={plain}><Real {...props} /></Suspense> : plain;
 }

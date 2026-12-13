@@ -32,6 +32,6 @@ Email codes work without this step.
 ## Run it on your computer
 
 ```bash
-npx expo export --platform web --output-dir web/dist
+npm run build:web
 cd web && npm install && npm start   # http://localhost:10000
 ```

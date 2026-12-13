@@ -1,9 +1,10 @@
+import { Toggle } from '@/components/Toggle';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import Animated, { FadeIn, ZoomIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -281,7 +282,7 @@ export default function CheckInSheet() {
             <Separator />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, minHeight: 48 }}>
               <Text style={{ fontSize: 17, color: colors.text }}>Share publicly</Text>
-              <Switch disabled={!canPublic} value={isPublic && canPublic} onValueChange={setPublic} trackColor={{ true: colors.accent }} accessibilityLabel="Share publicly" />
+              <Toggle disabled={!canPublic} value={isPublic && canPublic} onValueChange={setPublic} trackColor={{ true: colors.accent }} accessibilityLabel="Share publicly" />
             </View>
             <Separator />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56, paddingVertical: 8 }}>
@@ -289,7 +290,7 @@ export default function CheckInSheet() {
                 <Text style={{ fontSize: 17, color: colors.text }}>Show in Feed</Text>
                 <Text style={{ fontSize: 13, color: colors.muted }}>{inFeed ? 'Friends see it in their Feed.' : 'Only in your history and profile.'}</Text>
               </View>
-              <Switch value={inFeed} onValueChange={(v) => { setInFeed(v); if (!v) setNotify(false); }} trackColor={{ true: colors.accent }} accessibilityLabel="Show in Feed" />
+              <Toggle value={inFeed} onValueChange={(v) => { setInFeed(v); if (!v) setNotify(false); }} trackColor={{ true: colors.accent }} accessibilityLabel="Show in Feed" />
             </View>
             <Separator />
             {editing ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56, paddingVertical: 8, opacity: inFeed ? 1 : 0.5 }}>
@@ -297,7 +298,7 @@ export default function CheckInSheet() {
                 <Text style={{ fontSize: 17, color: colors.text }}>Notify friends</Text>
                 <Text style={{ fontSize: 13, color: colors.muted }}>{notify ? 'Friends get an alert in Activity.' : 'No alert. It just shows in the Feed.'}</Text>
               </View>
-              <Switch value={notify && inFeed} disabled={!inFeed} onValueChange={setNotify} trackColor={{ true: colors.accent }} accessibilityLabel="Notify friends" />
+              <Toggle value={notify && inFeed} disabled={!inFeed} onValueChange={setNotify} trackColor={{ true: colors.accent }} accessibilityLabel="Notify friends" />
             </View>}
           </View>
           <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, marginTop: -10 }}>

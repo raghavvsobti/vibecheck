@@ -33,6 +33,13 @@ jobs:
           node-version: 22
           cache: npm
 
+      # Expo needs a recent Xcode. Use the newest one on the runner.
+      - name: Pick the newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+
       - name: Install dependencies
         run: npm ci
 
@@ -44,10 +51,17 @@ jobs:
           ws=$(ls -d ios/*.xcworkspace | head -1)
           scheme=$(basename "$ws" .xcworkspace)
           echo "SCHEME=$scheme" >> "$GITHUB_ENV"
-          set -o pipefail
-          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
+          mkdir -p shots
+          # The full log goes to a file (attached to the run). On failure, print the real errors.
+          if ! xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tail -40
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build > shots/xcodebuild.log 2>&1; then
+            grep -nE "error:|Error:|ERROR|failed|Command PhaseScriptExecution" shots/xcodebuild.log | grep -v "^.*note:" | head -60
+            echo "----- last lines -----"
+            tail -60 shots/xcodebuild.log
+            exit 1
+          fi
+          tail -5 shots/xcodebuild.log
           app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
           [ -d "$app" ] || { echo "::error::No .app was built."; exit 1; }
           echo "APP=$app" >> "$GITHUB_ENV"

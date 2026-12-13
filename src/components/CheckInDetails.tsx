@@ -1,8 +1,9 @@
+import { Toggle } from '@/components/Toggle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useMemo, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { PressScale, SectionLabel, Segmented } from './ui';
@@ -64,7 +65,7 @@ export function CheckInDetails({ item, value, onChange }: { item: Item; value: D
           <View style={{ backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 16, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Ionicons name="film-outline" size={20} color={colors.text} />
             <Text style={{ flex: 1, fontSize: 17, color: colors.text }}>Watched in a theatre</Text>
-            <Switch value={!!value.inTheatre} onValueChange={(v) => onChange({ ...value, inTheatre: v, platform: v ? undefined : value.platform })} trackColor={{ true: colors.accent }} accessibilityLabel="Watched in a theatre" />
+            <Toggle value={!!value.inTheatre} onValueChange={(v) => onChange({ ...value, inTheatre: v, platform: v ? undefined : value.platform })} trackColor={{ true: colors.accent }} accessibilityLabel="Watched in a theatre" />
           </View>
         ) : null}
         {!value.inTheatre ? (

@@ -43,3 +43,6 @@ yarn-error.*
 # env
 .env
 .env.local
+
+# Copied in by npm run build:web
+public/canvaskit.wasm
