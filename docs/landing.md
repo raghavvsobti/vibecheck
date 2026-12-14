@@ -1,7 +1,7 @@
 # The landing page
 
 `landing/index.html` is the one-page marketing site. It is a single file with no build step.
-Movie, show, game and book pictures load from Wikipedia when the page opens. A card keeps its colour if no picture comes back.
+Every sample title has a drawn poster built into the page, so no card is ever blank. Real pictures load over them when the page opens: TVMaze for shows, Open Library for books, Wikipedia for the rest. If a picture fails, the drawn poster stays.
 
 ## Deploy on GitHub Pages (free)
 
