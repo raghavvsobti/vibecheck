@@ -114,6 +114,7 @@ export default function ChatScreen() {
         { label: 'Leave group', icon: 'exit-outline', destructive: true, onPress: () => run(repo.leaveChat(id), () => router.back()), confirm: { title: 'Leave this group?', message: 'You stop getting its messages. A member can add you back.', action: 'Leave' } },
       ]
     : [
+        ...(chat?.members[0] ? [{ label: 'Blend: what to do together', icon: 'color-filter-outline' as const, onPress: () => router.push(`/blend/${chat.members[0].id}`) }] : []),
         ...(chat?.members[0] ? [{ label: 'Open profile', icon: 'person-outline' as const, onPress: () => router.push(`/friend/${chat.members[0].id}`) }] : []),
         { label: 'Delete chat for me', icon: 'trash-outline', destructive: true, onPress: () => run(repo.leaveChat(id), () => router.back()), confirm: { title: 'Delete this chat?', message: 'It leaves your list. Your friend keeps their copy.', action: 'Delete' } },
       ];

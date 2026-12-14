@@ -55,3 +55,66 @@ export function names(entries: CheckIn[]): string {
   if (n.length <= 2) return n.join(' and ');
   return `${n[0]}, ${n[1]} and ${n.length - 2} more`;
 }
+
+const isGood = (v: Verdict) => v === 'loved' || v === 'liked';
+
+/** A hot take: at least two friends agree, and this person went the other way. */
+export function isHotTake(entries: CheckIn[], e: CheckIn): boolean {
+  const others = entries.filter((x) => x.id !== e.id);
+  if (others.length < 2) return false;
+  const good = others.filter((x) => isGood(x.verdict)).length;
+  const most = good >= others.length * (2 / 3) ? true : good <= others.length / 3 ? false : null;
+  return most !== null && isGood(e.verdict) !== most && e.verdict !== 'timepass';
+}
+
+/** Rounds for Guess the vibe: one friend's verdict on one thing, in a shuffled order. */
+export function guessRounds(picks: CheckIn[], meId: string | undefined): CheckIn[] {
+  const seen = new Set<string>();
+  const pool = picks.filter((p) => {
+    const k = `${p.user.id}:${p.item.id}`;
+    if (p.user.id === meId || p.user.id === 'me' || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 20);
+}
+
+/** "3 months ago", "2 years ago" for a throwback. */
+export function longAgo(iso: string, now = Date.now()): string {
+  const days = Math.floor((now - new Date(iso).getTime()) / 86400000);
+  if (days >= 365) return `${Math.floor(days / 365)} ${days >= 730 ? 'years' : 'year'} ago`;
+  const m = Math.max(1, Math.floor(days / 30));
+  return `${m} ${m === 1 ? 'month' : 'months'} ago`;
+}
+
+/** One thing you loved at least two months back. Changes daily. */
+export function throwback(mine: CheckIn[], now = Date.now()): CheckIn | null {
+  const old = mine.filter((c) => c.verdict === 'loved' && now - new Date(c.doneOn ?? c.createdAt).getTime() > 60 * 86400000);
+  if (!old.length) return null;
+  old.sort((a, b) => a.id.localeCompare(b.id));
+  return old[Math.floor(now / 86400000) % old.length];
+}
+
+export type Blend = { together: Item[]; fromThem: CheckIn[]; fromMe: CheckIn[]; again: Item[] };
+
+/** What two friends could do together, from both histories and what both saved. */
+export function blend(mine: CheckIn[], theirs: CheckIn[], bothSaved: Item[]): Blend {
+  const last = (list: CheckIn[]) => {
+    const m = new Map<string, CheckIn>();
+    for (const c of [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) m.set(c.item.id, c);
+    return m;
+  };
+  const me = last(mine);
+  const them = last(theirs);
+  const rank = (a: CheckIn, b: CheckIn) => POINTS[b.verdict] - POINTS[a.verdict] || b.createdAt.localeCompare(a.createdAt);
+  return {
+    together: bothSaved.filter((i) => !me.has(i.id) && !them.has(i.id)),
+    fromThem: [...them.values()].filter((c) => isGood(c.verdict) && !me.has(c.item.id)).sort(rank).slice(0, 12),
+    fromMe: [...me.values()].filter((c) => isGood(c.verdict) && !them.has(c.item.id)).sort(rank).slice(0, 12),
+    again: [...them.values()].filter((c) => c.verdict === 'loved' && me.get(c.item.id)?.verdict === 'loved').map((c) => c.item).slice(0, 8),
+  };
+}

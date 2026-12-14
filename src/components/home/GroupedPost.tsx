@@ -10,9 +10,9 @@ import { Text } from '../Text';
 import { Avatar, PressScale, usePop } from '../ui';
 import { useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
-import type { Group } from '@/lib/home';
+import { isHotTake, type Group } from '@/lib/home';
 import { categoryLabel, saveLabel, withLabel } from '@/lib/types';
-import { display, useTheme, verdictLabel, verdictSaid } from '@/theme';
+import { display, ink, useTheme, verdictLabel, verdictSaid } from '@/theme';
 
 
 /** One post per thing. Every friend's sticker sits on the art, and their notes read like a chat under it. */
@@ -69,6 +69,12 @@ export const GroupedPost = memo(function GroupedPost({ group, meId }: { group: G
                 <Text style={{ fontWeight: '700', color: colors.verdictFg[e.verdict] }}>{` ${me ? verdictLabel[e.verdict].toLowerCase() : verdictSaid[e.verdict]}`}</Text>
                 {`  ${timeAgo(e.createdAt)}`}
               </Text>
+              {isHotTake(entries, e) ? (
+                <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, height: 24, borderRadius: 12, backgroundColor: ink.magenta, transform: [{ rotate: '-2deg' }] }}>
+                  <Ionicons name="flame" size={13} color="#FFFFFF" />
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Hot take</Text>
+                </View>
+              ) : null}
               {e.note ? (
                 <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderTopLeftRadius: 4, backgroundColor: colors.fill }}>
                   <Text numberOfLines={4} style={{ fontSize: 15, lineHeight: 20, color: colors.text }}>{e.note}</Text>

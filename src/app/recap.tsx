@@ -51,7 +51,7 @@ export default function RecapScreen() {
   const body = { fontSize: 18, lineHeight: 25, fontWeight: '600' as const, color: fg, opacity: 0.85 };
   const eyebrow = { fontSize: 15, fontWeight: '700' as const, color: fg, opacity: 0.8 };
 
-  const slides: { node: ReactNode }[] = [
+  const all5: { node: ReactNode }[] = [
     {
       node: (
         <>
@@ -126,6 +126,24 @@ export default function RecapScreen() {
       ),
     },
   ];
+  // Nothing checked in this year: one slide that says so, not five slides of zeros.
+  const slides: { node: ReactNode }[] =
+    r.total > 0 || all.isLoading
+      ? all5
+      : [
+          {
+            node: (
+              <>
+                <Text style={eyebrow}>{`Your ${year} vibe`}</Text>
+                <Text style={head}>Your story starts with one check-in</Text>
+                <Text style={body}>Rate a movie, a meal or a place. Your recap fills in as you go.</Text>
+                <PressScale onPress={() => router.replace('/check-in')} accessibilityRole="button" style={{ minHeight: 52, paddingHorizontal: 24, borderRadius: 26, justifyContent: 'center', backgroundColor: ink.mango, marginTop: 10 }}>
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: ink.black }}>Check in now</Text>
+                </PressScale>
+              </>
+            ),
+          },
+        ];
   const last = slides.length - 1;
   const slide = slides[i];
 
@@ -142,8 +160,12 @@ export default function RecapScreen() {
         </Animated.View>
       )}
       {/* Tap left to go back, right to go on. Kept clear of the share button on the last slide. */}
-      <Pressable accessibilityLabel="Previous" onPress={() => setI((n) => Math.max(0, n - 1))} style={{ position: 'absolute', left: 0, top: 100, bottom: i === last ? 260 : 0, width: '32%' }} />
-      <Pressable accessibilityLabel="Next" onPress={() => (i === last ? router.back() : setI((n) => n + 1))} style={{ position: 'absolute', right: 0, top: 100, bottom: i === last ? 260 : 0, width: '68%' }} />
+      {slides.length > 1 ? (
+        <>
+        <Pressable accessibilityLabel="Previous" onPress={() => setI((n) => Math.max(0, n - 1))} style={{ position: 'absolute', left: 0, top: 100, bottom: i === last ? 260 : 0, width: '32%' }} />
+        <Pressable accessibilityLabel="Next" onPress={() => (i === last ? router.back() : setI((n) => n + 1))} style={{ position: 'absolute', right: 0, top: 100, bottom: i === last ? 260 : 0, width: '68%' }} />
+        </>
+      ) : null}
       <View style={{ position: 'absolute', top: insets.top + 10, left: 16, right: 16, gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 5 }}>
           {slides.map((_, k) => <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: fg, opacity: k <= i ? 1 : 0.3 }} />)}

@@ -93,3 +93,32 @@ export function useRecentSearches(): { recent: string[]; remember: (q: string) =
     clear: () => write([]),
   };
 }
+
+const GUESS_KEY = 'vibecheck-guess';
+export type GuessStats = { right: number; total: number; streak: number; best: number };
+const NO_GUESSES: GuessStats = { right: 0, total: 0, streak: 0, best: 0 };
+
+/** Your Guess the vibe score. Saved on the phone only. */
+export function useGuessStats(): [GuessStats, (correct: boolean) => void] {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['pref', GUESS_KEY],
+    queryFn: async () => {
+      try {
+        const v = JSON.parse((await AsyncStorage.getItem(GUESS_KEY)) ?? 'null');
+        return v && typeof v.total === 'number' ? ({ ...NO_GUESSES, ...v } as GuessStats) : NO_GUESSES;
+      } catch {
+        return NO_GUESSES;
+      }
+    },
+    staleTime: Infinity,
+  });
+  const s = data ?? NO_GUESSES;
+  const add = (correct: boolean) => {
+    const streak = correct ? s.streak + 1 : 0;
+    const next = { right: s.right + (correct ? 1 : 0), total: s.total + 1, streak, best: Math.max(s.best, streak) };
+    qc.setQueryData(['pref', GUESS_KEY], next);
+    AsyncStorage.setItem(GUESS_KEY, JSON.stringify(next)).catch(() => {});
+  };
+  return [s, add];
+}

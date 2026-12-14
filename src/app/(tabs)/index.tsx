@@ -8,6 +8,8 @@ import { FilterBar } from '@/components/FilterSheet';
 import { Deck } from '@/components/home/Deck';
 import { FriendsRow } from '@/components/home/FriendsRow';
 import { GroupedPost } from '@/components/home/GroupedPost';
+import { GuessVibe } from '@/components/home/GuessVibe';
+import { Throwback } from '@/components/home/Throwback';
 import { MatchBanner } from '@/components/home/MatchBanner';
 import { Screen } from '@/components/Screen';
 import { DeckSkeleton, FeedSkeleton } from '@/components/Skeleton';
@@ -96,6 +98,8 @@ export default function Home() {
 
       <MatchBanner />
       <BirthdayBanner />
+      {picks.data ? <GuessVibe picks={picks.data} meId={profile?.id} /> : null}
+      <Throwback enabled={!isLoading} />
 
       {isLoading ? (
         <FeedSkeleton count={2} />

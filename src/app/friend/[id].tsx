@@ -245,6 +245,7 @@ function Actions({ relation, profile, onRequest, onAccept, onRemove, onUnblock }
         <>
           {btn('Friends', () => setSheet(true), false, 'chevron-down')}
           {btn('Message', () => repo.openDm(profile.id).then((cid) => router.push(`/chats/${cid}`)).catch(() => router.push('/chats')), true)}
+          {btn('Blend', () => router.push(`/blend/${profile.id}`))}
         </>
       ) : relation === 'incoming' ? (
         <>
