@@ -364,7 +364,7 @@ packs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retu
   $$('#vrow .stk').forEach((s,i)=>s.animate([{scale:.6,rotate:'-30deg'},{scale:1.15},{scale:1}],{duration:450,delay:i*60,easing:'cubic-bezier(.3,1.6,.5,1)'}))});
 
 /* posters: one Wikipedia request for every sample title, the same free source the app uses. A card keeps its colour if no picture comes back. */
-const WIKI={'Panchayat':'Panchayat (TV series)','Dune: Part Two':'Dune: Part Two','Past Lives':'Past Lives (film)','Elden Ring':'Elden Ring','Hades':'Hades (video game)','Project Hail Mary':'Project Hail Mary','Tomorrow, and Tomorrow, and Tomorrow':'Tomorrow, and Tomorrow, and Tomorrow','Jebel Jais':'Jebel Jais','Desert safari':'Dubai Desert Conservation Reserve','Bu Qtair':'Emirati cuisine','Ravi Restaurant':'Biryani','Airport sushi':'Sushi','The office party':'Office Christmas Party'};
+const WIKI={'Kota Factory':'Kota Factory','Dune: Part Two':'Dune: Part Two','Past Lives':'Past Lives (film)','Elden Ring':'Elden Ring','Hades':'Hades (video game)','Project Hail Mary':'Project Hail Mary','Tomorrow, and Tomorrow, and Tomorrow':'Tomorrow, and Tomorrow, and Tomorrow','Jebel Jais':'Jebel Jais','Desert safari':'Dubai Desert Conservation Reserve','Bu Qtair':'Emirati cuisine','Ravi Restaurant':'Biryani','Airport sushi':'Sushi','The office party':'Office Christmas Party'};
 const ART=new Map();
 function paint(){$$('.dcard').forEach(c=>{const u=ART.get($('h3',c).textContent);if(u&&!c.classList.contains('has')){c.style.setProperty('--art',`url("${u}")`);c.classList.add('has')}});
   const g=$('#gart'),u=g&&ART.get($('#gitem').textContent);if(g){g.classList.toggle('has',!!u);g.style.backgroundImage=u?`url("${u}")`:''}}
@@ -374,7 +374,7 @@ fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion
       for(const [k,v] of Object.entries(WIKI))if(v===want||v===p.title)ART.set(k,src)}paint()}).catch(()=>{});
 
 /* swipe deck */
-const DECK={Watch:[['Panchayat','TV show, Comedy','Aisha and Omar','loved','#B4532A'],['Dune: Part Two','Movie, Sci-fi','Omar','loved','#8A5A2B'],['Past Lives','Movie, Drama','Sara','liked','#31628F']],
+const DECK={Watch:[['Kota Factory','TV show, Comedy','Aisha and Omar','loved','#B4532A'],['Dune: Part Two','Movie, Sci-fi','Omar','loved','#8A5A2B'],['Past Lives','Movie, Drama','Sara','liked','#31628F']],
  Eat:[['Bu Qtair','Seafood, Dubai','Sara','loved','#0B6A9E'],['Ravi Restaurant','Pakistani, Satwa','Omar','liked','#7A3B8F']],
  'Go out':[['Jebel Jais','Mountain, Ras Al Khaimah','Aisha','loved','#2E7D5B'],['Desert safari','Activity, Dubai','Sara','liked','#B5792A']],
  Play:[['Elden Ring','Game, Action RPG','Omar','loved','#5B4A1F'],['Hades','Game, Roguelike','Aisha','liked','#8F2D3A']],
@@ -417,7 +417,7 @@ if(fine)$$('.fcard').forEach(c=>{c.addEventListener('pointermove',e=>{const b=c.
   c.addEventListener('pointerleave',()=>{c.style.transition='transform .5s';c.style.transform='';setTimeout(()=>c.style.transition='',500)})});
 
 /* guess the vibe */
-const G=[['Aisha','AK','#FF3D7F','Panchayat','loved'],['Omar','OR','#0B6A9E','The office party','skip'],['Sara','SM','#2E7D5B','Jebel Jais','liked'],['Omar','OR','#0B6A9E','Elden Ring','loved'],['Aisha','AK','#FF3D7F','Airport sushi','timepass'],['Sara','SM','#2E7D5B','Dune: Part Two','liked']];
+const G=[['Aisha','AK','#FF3D7F','Kota Factory','loved'],['Omar','OR','#0B6A9E','The office party','skip'],['Sara','SM','#2E7D5B','Jebel Jais','liked'],['Omar','OR','#0B6A9E','Elden Ring','loved'],['Aisha','AK','#FF3D7F','Airport sushi','timepass'],['Sara','SM','#2E7D5B','Dune: Part Two','liked']];
 let gi=0,streak=0,locked=false;const gopts=$('#gopts'),gmsg=$('#gmsg');
 function round(){const [who,ini,col,item]=G[gi%G.length];locked=false;$('#gav').textContent=ini;$('#gav').style.background=col;$('#gwho').textContent=`What did ${who} say about`;$('#gitem').textContent=item;
   gopts.innerHTML=V.map(v=>`<button data-v="${v}" aria-label="Guess ${word(v)}">${stk(v)}</button>`).join('');paint()}
