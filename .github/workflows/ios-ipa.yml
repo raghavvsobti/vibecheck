@@ -1,0 +1,91 @@
+name: iOS IPA (unsigned)
+
+# Builds an unsigned .ipa for real iPhones, with the real Supabase keys.
+# An iPhone only installs signed apps, so sign it on your computer before installing:
+# Sideloadly (free, Mac or Windows) signs it with your Apple ID. See docs/ios.md.
+# The .ipa is attached to a release named ipa-<run number>.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ios-ipa.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+
+      # Expo SDK 58 builds with Xcode 26.2.
+      - name: Pick Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_26.2*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || x=$(ls -d /Applications/Xcode_26.[01]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate the native iOS project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build for iPhone (unsigned)
+        run: |
+          ws=$(ls -d ios/*.xcworkspace | head -1)
+          scheme=$(basename "$ws" .xcworkspace)
+          mkdir -p out
+          if ! xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" COMPILER_INDEX_STORE_ENABLE=NO \
+            build > out/xcodebuild.log 2>&1; then
+            grep -nE "error:|Command PhaseScriptExecution" out/xcodebuild.log | head -60
+            tail -60 out/xcodebuild.log
+            exit 1
+          fi
+          app=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          [ -d "$app" ] || { echo "::error::No .app was built."; exit 1; }
+          echo "APP=$app" >> "$GITHUB_ENV"
+
+      - name: Pack the .ipa
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          name="VibeCheck-${version}-${GITHUB_RUN_NUMBER}-unsigned.ipa"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry "out/$name" Payload
+          ls -la out
+          echo "IPA=out/$name" >> "$GITHUB_ENV"
+
+      - name: Publish the .ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ipa-${GITHUB_RUN_NUMBER}" "$IPA" --prerelease \
+            --title "VibeCheck for iPhone (unsigned) ${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigned build from ${GITHUB_SHA::7}. Sign it with Sideloadly (your Apple ID) before installing. See docs/ios.md."
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-ipa-log
+          path: out/xcodebuild.log
+          retention-days: 7
