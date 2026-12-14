@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VibeCheck feature tour</title>
-<meta name="claude:search" content="A one-page website that presents VibeCheck, an app where friends rate movies, shows, books, games, food and places with four verdict stickers. Visitors scroll through every feature and play with small demos: a swipe deck, a guessing game, verdict styles and colour themes. Dark navy page with one mango accent, sticker shapes, a choice of pointer effects such as sparkles and a comet tail and scroll animations. Also called a landing page or product site.">
+<meta name="claude:search" content="A one-page website that presents VibeCheck, an app where friends rate movies, shows, books, games, food and places with four verdict stickers. Visitors scroll through every feature and play with small demos: a swipe deck, a guessing game, verdict styles and colour themes. Dark navy page with one mango accent, sticker shapes, a sparkle trail behind the pointer and scroll animations. Also called a landing page or product site.">
 <link rel="icon" href="favicon.png">
 <meta name="description" content="VibeCheck: your friends rate what they watch, read, play, eat and visit. One sticker each.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -104,7 +104,7 @@ nav .pill{min-height:40px;padding:0 16px;font-size:15px;white-space:nowrap}
       <span class="stk liked" style="--s:126px;left:calc(2% + 150px);top:30px"><span class="e"><span class="f">Liked<br>it</span></span></span>
       <span class="stk timepass" style="--s:150px;left:calc(2% + 280px);top:6px"><span class="e"><span class="f">Time<br>pass</span></span></span>
       <span class="stk skip" style="--s:112px;left:calc(2% + 440px);top:44px"><span class="e"><span class="f">Skip</span></span></span>
-      <span class="hint"><svg viewBox="0 0 54 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M50 34C38 36 20 30 9 9"/><path d="M5 20 8 7l12 5"/></svg>Drag these. Pick a pointer style at the bottom left.</span>
+      <span class="hint"><svg viewBox="0 0 54 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M50 34C38 36 20 30 9 9"/><path d="M5 20 8 7l12 5"/></svg>Drag these around.</span>
     </div>
   </div>
 </header>
@@ -455,13 +455,12 @@ function rain(count=26){for(let i=0;i<count;i++){const d=document.createElement(
 let typed='',taps=0;addEventListener('keydown',e=>{typed=(typed+e.key).slice(-4).toLowerCase();if(typed==='vibe')rain()});
 $('#logo').addEventListener('click',()=>{if(++taps%5===0)rain()});
 
-/* pointer styles: ring, sparkles, comet, bubbles, stickers or the plain system pointer */
+/* The pointer leaves sparkles. The other styles stay in the code, switched off: add class "show" to #ptr to bring the picker back. */
 if(fine){const root=document.documentElement,ptr=$('#ptr'),cv=$('#fx'),cx=cv.getContext('2d');let mode='sparkles',P=[],tail=[],px=0,py=0,last=0;
   const MODES=['Ring','Sparkles','Comet','Bubbles','Stickers','Plain'];
-  try{const m=localStorage.getItem('vc-pointer');if(m&&MODES.map(x=>x.toLowerCase()).includes(m))mode=m}catch{}
-  ptr.classList.add('show');ptr.insertAdjacentHTML('beforeend',MODES.map(m=>`<button data-m="${m.toLowerCase()}">${m}</button>`).join(''));
+  ptr.insertAdjacentHTML('beforeend',MODES.map(m=>`<button data-m="${m.toLowerCase()}">${m}</button>`).join(''));
   const fit=()=>{const d=Math.min(2,devicePixelRatio||1);cv.width=innerWidth*d;cv.height=innerHeight*d;cx.setTransform(d,0,0,d,0,0)};fit();addEventListener('resize',fit);
-  const set=m=>{mode=m;P=[];tail=[];root.classList.toggle('fine',m!=='plain');root.classList.toggle('cm-ring',m==='ring');$$('button',ptr).forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));try{localStorage.setItem('vc-pointer',m)}catch{}};
+  const set=m=>{mode=m;P=[];tail=[];root.classList.toggle('fine',m!=='plain');root.classList.toggle('cm-ring',m==='ring');$$('button',ptr).forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));};
   ptr.addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(b.dataset.m)});set(mode);
   const col=()=>{const c=getComputedStyle(root);return [c.getPropertyValue('--accent').trim(),c.getPropertyValue('--chalk').trim(),'#FF3D7F','#5CC8FF']};let C=col();setInterval(()=>C=col(),1500);
   addEventListener('pointermove',e=>{const x=e.clientX,y=e.clientY,d=Math.hypot(x-px,y-py);
