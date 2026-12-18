@@ -11,6 +11,7 @@ import { GroupedPost } from '@/components/home/GroupedPost';
 import { GuessVibe } from '@/components/home/GuessVibe';
 import { Throwback } from '@/components/home/Throwback';
 import { MatchBanner } from '@/components/home/MatchBanner';
+import { UpdateCard } from '@/components/UpdateCard';
 import { Screen } from '@/components/Screen';
 import { DeckSkeleton, FeedSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
@@ -96,6 +97,7 @@ export default function Home() {
 
       {picks.isLoading ? <DeckSkeleton /> : <Deck groups={deck} onSave={onSave} onPass={onPass} />}
 
+      <UpdateCard />
       <MatchBanner />
       <BirthdayBanner />
       {picks.data ? <GuessVibe picks={picks.data} meId={profile?.id} /> : null}

@@ -58,7 +58,8 @@
           "isIosBackgroundLocationEnabled": false
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/with-apk-updates.js"
     ]
   }
 }

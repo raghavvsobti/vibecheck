@@ -19,6 +19,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { stickerTilt } from '@/components/fx/shapes';
 import { dark, display, light, themes, useTheme, verdictPacks, verdicts } from '@/theme';
 import { Image } from 'expo-image';
+import { BUILD, checkForUpdate, installUpdate, updatesSupported, useAppUpdate } from '@/lib/appUpdate';
 
 
 function Group({ children }: { children: ReactNode }) {
@@ -206,6 +207,8 @@ export default function Settings() {
         </Group>
       </View>
 
+      {updatesSupported ? <UpdateRow /> : null}
+
       <View style={{ gap: 6 }}>
         <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
         <PressScale onPress={() => Linking.openURL('https://www.themoviedb.org')} style={{ alignItems: 'center', minHeight: 32, justifyContent: 'center' }}>
@@ -238,5 +241,39 @@ function ThemeSwatch({ name, note, picked, onPress, bg, wall, accent, split }: {
         <Text numberOfLines={1} style={{ fontSize: 12, color: colors.muted }}>{note}</Text>
       </View>
     </PressScale>
+  );
+}
+
+/** App version, with a check for a newer build. Tapping it installs one when there is. */
+function UpdateRow() {
+  const { colors } = useTheme();
+  const { state } = useAppUpdate();
+  const ready = state.phase === 'available' || state.phase === 'failed';
+  const detail =
+    state.phase === 'checking'
+      ? 'Checking for updates'
+      : state.phase === 'current'
+        ? "You're on the latest build. Tap to check again."
+        : state.phase === 'offline'
+          ? "Couldn't reach GitHub. Tap to try again."
+          : state.phase === 'downloading'
+            ? `Downloading build ${state.release.build}, ${Math.round(state.progress * 100)}%`
+            : state.phase === 'installing'
+              ? 'Opening the installer'
+              : ready
+                ? `Build ${state.release.build} is ready. Tap to update.`
+                : 'Tap to check for updates.';
+  return (
+    <View>
+      <SectionLabel>App</SectionLabel>
+      <Group>
+        <Row
+          label={`Build ${BUILD}`}
+          detail={detail}
+          onPress={() => (ready ? installUpdate() : checkForUpdate(true))}
+          right={ready ? <View style={{ paddingHorizontal: 12, minHeight: 30, borderRadius: 15, justifyContent: 'center', backgroundColor: colors.accent }}><Text style={{ fontSize: 14, fontWeight: '700', color: colors.onAccent }}>Update</Text></View> : null}
+        />
+      </Group>
+    </View>
   );
 }

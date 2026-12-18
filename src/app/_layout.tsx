@@ -17,6 +17,7 @@ import { AuthProvider, useAuth } from '@/state/auth';
 import { useLocationBeacon } from '@/state/location';
 import { FRAME_MAX, framed } from '@/lib/frame';
 import { loadSkiaWeb } from '@/lib/skiaWeb';
+import { useUpdateWatcher } from '@/lib/appUpdate';
 import { display, ink, ThemeProvider, useTheme } from '@/theme';
 
 // Screens you are not looking at stop re-rendering, which keeps scrolling smooth on the one you are.
@@ -134,6 +135,7 @@ function WebFrame({ children }: { children: ReactNode }) {
 }
 
 export default function RootLayout() {
+  useUpdateWatcher();
   // The website loads Skia once the first screen is up, so the effects match the phone app.
   useEffect(() => {
     if (Platform.OS === 'web') loadSkiaWeb();
