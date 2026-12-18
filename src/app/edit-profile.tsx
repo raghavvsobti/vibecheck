@@ -4,8 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
+import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet } from '@/components/ActionSheet';
 import { Avatar, PressScale } from '@/components/ui';
@@ -123,7 +124,7 @@ function Form({ initial }: { initial: Birthday | null }) {
   const input = { fontSize: 17, color: colors.text, paddingVertical: 12 } as const;
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
         <PressScale onPress={() => router.back()} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ fontSize: 17, color: colors.link }}>Cancel</Text>
@@ -225,7 +226,7 @@ function Form({ initial }: { initial: Birthday | null }) {
           if (!withYear) setShowYear(false);
         }}
       />
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }
 

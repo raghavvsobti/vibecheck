@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
+import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';
@@ -29,7 +30,8 @@ export default function FriendsOf() {
   const mutual = self ? 0 : (list.data ?? []).filter((p) => myIds.has(p.id)).length;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 14 }}>
+    <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <PressScale onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
           <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -67,5 +69,6 @@ export default function FriendsOf() {
         </View>
       )}
     </ScrollView>
+    </KeyboardSafe>
   );
 }

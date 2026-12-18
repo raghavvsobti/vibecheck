@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
+import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Poster } from '@/components/Poster';
 import { TitlePicker } from '@/components/TitlePicker';
@@ -186,7 +187,7 @@ export default function NewParty() {
   );
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 18 }}>
         <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
         {header}
@@ -270,6 +271,6 @@ export default function NewParty() {
       </ScrollView>
       <DateSheet visible={dateOpen} onClose={() => setDateOpen(false)} value={day} min={new Date()} title="Pick a day" onPick={(d) => setDay(d)} />
       <TimeSheet visible={timeOpen} onClose={() => setTimeOpen(false)} value={time} title="Pick a time" onPick={(h, m) => setTime([h, m])} />
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }

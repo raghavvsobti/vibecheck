@@ -2,8 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
+import { KeyboardSafe, useKeyboardOpen } from '@/components/KeyboardSafe';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Poster } from '@/components/Poster';
@@ -19,6 +20,7 @@ import { DUR, ease, fade } from '@/theme/motion';
 export default function Send() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const kbOpen = useKeyboardOpen();
   const params = useLocalSearchParams<{ itemId?: string; to?: string }>();
   // Opened without a title: pick one first, from what you watched and read.
   const [chosen, setChosen] = useState<Item | null>(null);
@@ -89,7 +91,7 @@ export default function Send() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 14 }}>
         <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -133,7 +135,7 @@ export default function Send() {
         )}
       </ScrollView>
 
-      <View style={{ padding: 16, paddingBottom: insets.bottom + 12, gap: 10, borderTopWidth: 0.5, borderTopColor: colors.sep, backgroundColor: colors.bg }}>
+      <View style={{ padding: 16, paddingBottom: (kbOpen ? 0 : insets.bottom) + 12, gap: 10, borderTopWidth: 0.5, borderTopColor: colors.sep, backgroundColor: colors.bg }}>
         {picked.length > 0 ? (
           <Animated.View entering={FadeIn.duration(200)}>
             <TextInput value={note} onChangeText={setNote} placeholder="Write a message (optional)" placeholderTextColor={colors.muted} maxLength={300} style={{ minHeight: 44, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, color: colors.text, backgroundColor: colors.card }} />
@@ -148,7 +150,7 @@ export default function Send() {
           )}
         </PressScale>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }
 

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
+import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Poster } from '@/components/Poster';
 import { PressScale } from '@/components/ui';
@@ -48,7 +49,8 @@ export default function Pick() {
   };
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 30, gap: 14 }}>
+    <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 30, gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.back()} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontSize: 17, color: colors.link }}>Cancel</Text></Pressable>
         <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{`Top 10 ${categoryLabel[category]}s`}</Text>
@@ -75,5 +77,6 @@ export default function Pick() {
         </View>
       ) : null}
     </ScrollView>
+    </KeyboardSafe>
   );
 }

@@ -2,13 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Platform, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { ChatAvatar, chatTitle } from '@/components/ChatBits';
 import { Poster } from '@/components/Poster';
 import { Text, TextInput } from '@/components/Text';
+import { KeyboardSafe, useKeyboardOpen } from '@/components/KeyboardSafe';
 import { TitlePicker } from '@/components/TitlePicker';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';
 import { useChats, useFriends, useMessages, useSendMessage } from '@/hooks/data';
@@ -68,6 +69,7 @@ function Bubble({ m, showName, showFace, startsDay }: { m: Message; showName: bo
 export default function ChatScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const kbOpen = useKeyboardOpen();
   const qc = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
   const chats = useChats();
@@ -120,7 +122,7 @@ export default function ChatScreen() {
       ];
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+    <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, borderBottomWidth: 0.5, borderBottomColor: colors.sep }}>
         <PressScale onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="chevron-back" size={26} color={colors.text} />
@@ -158,7 +160,7 @@ export default function ChatScreen() {
       />
 
       {error ? <Text style={{ fontSize: 13, color: colors.accent, paddingHorizontal: 16, paddingBottom: 4 }}>{error}</Text> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 10, paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 10, paddingTop: 8, paddingBottom: (kbOpen ? 0 : insets.bottom) + 8 }}>
         <PressScale onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel="Send a pick" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
           <Ionicons name="add" size={24} color={colors.text} />
         </PressScale>
@@ -230,6 +232,6 @@ export default function ChatScreen() {
           </View>
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }

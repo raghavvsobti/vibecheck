@@ -1,7 +1,8 @@
 import { Toggle } from '@/components/Toggle';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
+import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Rise } from '@/components/ui';
 import { useDebounced } from '@/hooks/data';
@@ -54,7 +55,7 @@ export default function Onboarding() {
 
   const field = [styles.input, { backgroundColor: colors.card, color: colors.text }];
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 40, paddingBottom: insets.bottom + 30, paddingHorizontal: 24, gap: 18 }}>
         <Rise>
           <Text style={{ ...display, fontSize: 34, letterSpacing: -0.6, color: colors.text }}>Set up your profile</Text>
@@ -101,7 +102,7 @@ export default function Onboarding() {
           </PressScale>
         </Rise>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }
 
