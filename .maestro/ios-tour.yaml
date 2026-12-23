@@ -15,6 +15,17 @@ appId: com.raghavvsobti.vibecheck
 - pressKey: Enter
 - takeScreenshot: shots/02-onboarding
 - tapOn: "Continue"
+# The quick start opens first, then the invite page.
+- extendedWaitUntil:
+    visible: "What do you like to watch.*"
+    timeout: 30000
+- takeScreenshot: shots/02b-quick-start
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Share your link"
+    timeout: 15000
+- takeScreenshot: shots/02c-invite
+- tapOn: "Later"
 - extendedWaitUntil:
     visible: "Search"
     timeout: 30000
