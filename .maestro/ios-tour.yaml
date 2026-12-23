@@ -31,6 +31,40 @@ appId: com.raghavvsobti.vibecheck
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: shots/03-home
+# The map: the planet, a friend down in the city, and back out to the planet.
+- tapOn:
+    text: "Friends map"
+    optional: true
+- extendedWaitUntil:
+    visible: ".*on this side"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: shots/20-map-planet
+- tapOn:
+    text: "Aisha Khan.*Show on the map"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: shots/21-map-city
+- tapOn:
+    text: "See the whole planet"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: shots/22-map-back
+- swipe:
+    start: 30%, 40%
+    end: 75%, 45%
+    duration: 300
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: shots/23-map-turned
+- tapOn:
+    text: "Back"
+    optional: true
+- waitForAnimationToEnd
 - scroll
 - waitForAnimationToEnd
 - takeScreenshot: shots/04-home-feed
