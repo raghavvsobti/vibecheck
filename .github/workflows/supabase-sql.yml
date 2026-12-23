@@ -40,7 +40,7 @@ jobs:
       # A free project pauses after a quiet week, and a restarting one refuses connections for a while.
       - name: Wait for the database
         run: |
-          for i in $(seq 1 4); do
+          for i in $(seq 1 20); do
             status=$(curl -sS "https://api.supabase.com/v1/projects/$REF" -H "Authorization: Bearer $TOKEN" | jq -r '.status // "unknown"')
             echo "Project status: $status"
             if [ "$status" = "INACTIVE" ]; then
