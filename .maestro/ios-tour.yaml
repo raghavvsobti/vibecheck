@@ -19,12 +19,14 @@ appId: com.raghavvsobti.vibecheck
 - extendedWaitUntil:
     visible: "What do you like to watch.*"
     timeout: 30000
-- takeScreenshot: shots/02b-quick-start
+- waitForAnimationToEnd
+- takeScreenshot: shots/13-quick-start
 - tapOn: "Skip"
 - extendedWaitUntil:
-    visible: "Share your link"
+    # The icon is part of the label on iPhone, so match the headline instead.
+    visible: "Whose taste do you trust.*"
     timeout: 15000
-- takeScreenshot: shots/02c-invite
+- takeScreenshot: shots/14-invite
 - tapOn: "Later"
 - extendedWaitUntil:
     visible: "Search"
@@ -102,7 +104,7 @@ appId: com.raghavvsobti.vibecheck
     optional: true
 - waitForAnimationToEnd
 - tapOn:
-    text: "I did this"
+    text: ".*I did this"
     optional: true
 - waitForAnimationToEnd
 - takeScreenshot: shots/10-check-in

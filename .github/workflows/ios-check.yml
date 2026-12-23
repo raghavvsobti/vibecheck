@@ -108,7 +108,9 @@ jobs:
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000 MAESTRO_CLI_NO_ANALYTICS=1
           # Screenshot folders must exist before Maestro writes to them.
           mkdir -p shots .maestro/shots
-          maestro --device "$UDID" test .maestro/ios-tour.yaml --format junit --output shots/tour.xml || true
+          maestro --device "$UDID" test .maestro/ios-tour.yaml --format junit --output shots/tour.xml || echo "::warning::The screen tour stopped early. See shots/tour.xml and 99-stopped.png"
+          # Where it stopped, if it did.
+          find ~/.maestro/tests -name 'screenshot-*.png' 2>/dev/null | tail -1 | while read -r f; do cp "$f" shots/99-stopped.png; done
           # Collect the tour screenshots wherever Maestro put them.
           find . ~/.maestro -path ./node_modules -prune -o -path ./ios -prune -o -name '[0-9][0-9]-*.png' -print 2>/dev/null | while read f; do cp "$f" shots/; done
           ls shots
