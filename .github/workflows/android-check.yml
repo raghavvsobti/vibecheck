@@ -1,0 +1,100 @@
+name: Android check
+
+# Builds the demo app, opens it in an Android emulator, taps through the main screens and keeps a screenshot of each.
+# It never publishes an APK. The screenshots are in the "android-check" artifact of the run.
+on:
+  push:
+    branches: [main]
+    paths: ['app.json', 'package.json', 'package-lock.json', 'src/app/_layout.tsx', 'src/app/map.tsx', 'src/components/map/**', '.maestro/**', '.github/workflows/android-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-check
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    # Built without the Supabase keys, so the app runs its demo and the tour needs no account.
+    env:
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Most of the build time is C++ for the native libraries. ccache keeps the compiled objects
+      # between runs, so only what changed is compiled again.
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: android-x86_64-v1
+          max-size: 2G
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      # Speed: Gradle build cache and parallel work, more memory, and no release lint pass.
+      - name: Tune the Gradle build
+        run: |
+          # The file may not end with a newline. Start on a fresh line so the last property is not corrupted.
+          {
+            echo ""
+            echo "org.gradle.caching=true"
+            echo "org.gradle.parallel=true"
+            echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          } >> android/gradle.properties
+          printf '\nandroid { lint { checkReleaseBuilds = false } }\n' >> android/app/build.gradle
+
+      # Release build signed with the debug key: installable by sideloading, not for the Play Store.
+      # x86_64 is what the emulator runs.
+      - name: Build APK
+        working-directory: android
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_BASEDIR: ${{ github.workspace }}
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+          ccache -s || true
+
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Tour the main screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 4096
+          script: bash scripts/android-tour.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-check
+          path: shots/
+          retention-days: 14
