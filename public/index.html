@@ -31,6 +31,11 @@
         -webkit-tap-highlight-color: transparent;
         overscroll-behavior: none;
       }
+      /* The boxes round the fields show where you type. The browser's own ring sits inside them and looks broken. */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
       #root {
         display: flex;
         height: 100%;
