@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { cachedItem } from '@/lib/cachedItem';
-import { forYou } from '@/lib/forYou';
+import { recommend } from '@/lib/recommend';
+import { usePassed } from '@/state/prefs';
 import { getNear, onNearChange, type NearPlace } from '@/lib/near';
 import { repo } from '@/lib/repo';
 import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
 import { useAuth } from '@/state/auth';
-import { listKindFor, type Category, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Provider, Item, ListKind, PartyInput, type Reaction, WatchEventInput } from '@/lib/types';
+import { listKindFor, type Category, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Provider, Item, ListKind, PartyInput, type Reaction, type Taste, WatchEventInput } from '@/lib/types';
 
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -193,15 +194,69 @@ export const useFriendsOf = (id: string) => useQuery({ queryKey: ['friends-of', 
 export const useHot = (categories?: Category[]) =>
   useQuery({ queryKey: ['hot', categories?.join(',') ?? 'all'], queryFn: () => repo.hot(categories), staleTime: 10 * 60 * 1000 });
 
-/** Titles friends liked that you have not tried, ranked by your taste. */
-export function useForYou(categories?: Category[]) {
+export const useTaste = () => useQuery({ queryKey: ['my-taste'], queryFn: () => repo.myTaste(), staleTime: 60 * 60 * 1000 });
+export function useSaveTaste() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (t: Taste) => repo.saveTaste(t), onSuccess: (_d, t) => qc.setQueryData(['my-taste'], t) });
+}
+
+const SUGGESTS = new Set<Category>(['movie', 'tv', 'food']);
+/**
+ * What to try next in these categories, ranked for you: friends you agree with, your taste, titles like ones you
+ * loved, what is popular, and for restaurants how close they are.
+ */
+export function useRecommendations(categories: Category[], { limit = 20, without }: { limit?: number; without?: string[] } = {}) {
+  const key = categories.join(',');
+  const near = useNear();
   const picks = useFriendsPicks();
-  const mine = useQuery({ queryKey: ['my-items'], queryFn: () => repo.myItems(), staleTime: 5 * 60 * 1000 });
-  const data = useMemo(
-    () => (picks.data && mine.data ? forYou(picks.data.filter((p) => !categories?.length || categories.includes(p.item.category)), mine.data) : undefined),
-    [picks.data, mine.data, categories],
-  );
-  return { data, isLoading: picks.isLoading || mine.isLoading };
+  const mine = useMyItems();
+  const taste = useTaste();
+  const saved = useSavedIds();
+  const [passed] = usePassed();
+  const popular = useTrending(categories);
+
+  const t = taste.data ?? null;
+  // The last few things you loved here lead to similar ones.
+  const seeds = useMemo(() => (mine.data ?? []).filter((m) => m.verdict === 'loved' && m.category && key.split(',').includes(m.category)).slice(0, 3).map((m) => m.itemId), [mine.data, key]);
+  const useful = categories.some((c) => SUGGESTS.has(c)) && (seeds.length > 0 || !!(t && (t.genres.length || t.cuisines.length || t.langs.length)));
+  const more = useQuery({
+    queryKey: ['suggest', key, seeds.join(','), t ? [...t.genres, ...t.cuisines, ...t.langs].join(',') : '', local(categories) ? (near?.label ?? '') : ''],
+    queryFn: () => repo.suggest({ categories: key.split(',') as Category[], genres: t?.genres ?? [], cuisines: t?.cuisines ?? [], langs: t?.langs ?? [], seeds }),
+    enabled: useful && !mine.isLoading && !taste.isLoading,
+    staleTime: 6 * 60 * 60 * 1000,
+    placeholderData: (old, q0) => (q0?.queryKey[1] === key ? old : undefined),
+  });
+
+  const data = useMemo(() => {
+    const cats = new Set(key.split(','));
+    const mineIn = mine.data ?? [];
+    const seen = new Map<string, Item>();
+    for (const i of [...(picks.data ?? []).map((p) => p.item), ...(popular.data ?? []), ...(more.data ?? []).map((x) => x.item)]) seen.set(i.id, i);
+    const known = (ids: string[]) => ids.map((id) => seen.get(id)).filter((i): i is Item => !!i);
+    const savedIds = Object.keys(saved.data ?? {});
+    return recommend(
+      {
+        friends: (picks.data ?? []).filter((p) => cats.has(p.item.category)),
+        mine: mineIn,
+        taste: t,
+        saved: known(savedIds),
+        passed: known(passed),
+        suggestions: more.data,
+        popular: popular.data,
+        hide: new Set([...savedIds, ...passed, ...(without ?? [])]),
+        near,
+      },
+      limit,
+    );
+  }, [key, picks.data, mine.data, t, saved.data, passed, more.data, popular.data, without, near, limit]);
+  return { data, isLoading: picks.isLoading || mine.isLoading || (data.length === 0 && (more.isLoading || popular.isLoading)) };
+}
+
+export const useInvite = () => useQuery({ queryKey: ['invite'], queryFn: () => repo.myInvite(), staleTime: 60 * 60 * 1000 });
+export const useInviteFrom = (code: string, enabled: boolean) => useQuery({ queryKey: ['invite-from', code], queryFn: () => repo.inviteFrom(code), enabled: enabled && !!code });
+export function useAcceptInvite() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (code: string) => repo.acceptInvite(code), onSuccess: () => inv('people', 'friends', 'profile', 'activity', 'feed', 'picks', 'invite-from') });
 }
 
 export const useParties = () => useQuery({ queryKey: ['parties'], queryFn: () => repo.parties() });

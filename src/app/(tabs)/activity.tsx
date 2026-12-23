@@ -154,6 +154,9 @@ function EventRow({ event }: { event: ActivityEvent }) {
     sub = `${verdictLabel[event.verdict]}${event.note ? ` · "${event.note}"` : ''} · ${sub}`;
     subColor = colors.verdictFg[event.verdict];
     href = `/item/${event.item.id}`;
+  } else if (event.type === 'joined') {
+    title = <><B>{first}</B> accepted your invite. You are friends now.</>;
+    href = `/friend/${event.from.id}`;
   } else {
     title = <><B>{first}</B> {state === 'accepted' ? 'is now your friend' : state === 'deleted' ? 'request removed' : 'wants to be friends'}</>;
     href = `/friend/${event.from.id}`;

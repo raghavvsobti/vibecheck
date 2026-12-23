@@ -7,7 +7,8 @@
 // A key upgrades that category: TMDB adds trailers and where to watch, Google Places adds live place photos.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { goodEnough, matchScore, spellSuggest } from '../_shared/smartSearch.ts';
-import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, normGenres, stripHtml, type MediaInfo } from '../_shared/freeMedia.ts';
+import { cuisineTags, LANGS } from '../_shared/taste.ts';
+import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, nearbyCuisines, normGenres, stripHtml, type MediaInfo } from '../_shared/freeMedia.ts';
 
 // deno-lint-ignore no-explicit-any
 type Admin = ReturnType<typeof createClient<any>>;
@@ -269,6 +270,103 @@ async function trending(admin: Admin, categories: Category[], country: string, n
   return persist(admin, rows.slice(0, 24));
 }
 
+// Suggestions ----------------------------------------------------------------
+
+// App genre names back to TMDB ids. TV merges some of them.
+const GENRE_IDS: Record<'movie' | 'tv', Record<string, number>> = {
+  movie: { Action: 28, Adventure: 12, Animation: 16, Comedy: 35, Crime: 80, Documentary: 99, Drama: 18, Family: 10751, Fantasy: 14, History: 36, Horror: 27, Music: 10402, Mystery: 9648, Romance: 10749, 'Science Fiction': 878, Thriller: 53 },
+  tv: { Action: 10759, Adventure: 10759, Animation: 16, Comedy: 35, Crime: 80, Documentary: 99, Drama: 18, Family: 10751, Fantasy: 10765, Mystery: 9648, 'Science Fiction': 10765 },
+};
+
+const tmdbRow = (r: any, kind: 'movie' | 'tv'): Row => {
+  const date: string = r.release_date ?? r.first_air_date ?? '';
+  return {
+    category: kind,
+    source: 'tmdb',
+    external_id: `${kind}:${r.id}`,
+    title: r.title ?? r.name,
+    subtitle: date ? date.slice(0, 4) : null,
+    image_url: r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : null,
+    backdrop_url: r.backdrop_path ? `https://image.tmdb.org/t/p/w780${r.backdrop_path}` : null,
+    genres: tmdbGenres(r.genre_ids, kind),
+  };
+};
+
+async function tmdbList(path: string, kind: 'movie' | 'tv', max: number): Promise<Row[]> {
+  const d = await getJson(`${TMDB}/${path}`, { headers: tmdbHeaders() });
+  return ((d.results ?? []) as any[]).filter((r) => r.poster_path && !r.adult).slice(0, max).map((r) => tmdbRow(r, kind));
+}
+
+const settledRows = async (jobs: Promise<Row[]>[]) =>
+  (await Promise.allSettled(jobs)).map((s) => {
+    if (s.status === 'rejected') console.error(String(s.reason));
+    return s.status === 'fulfilled' ? s.value : [];
+  });
+/** One from each list in turn, without repeats, so no single source fills the top. */
+function weave(lists: Row[][], max: number): Row[] {
+  const seen = new Set<string>();
+  const out: Row[] = [];
+  for (let i = 0; i < Math.max(0, ...lists.map((l) => l.length)); i++)
+    for (const l of lists) {
+      const r = l[i];
+      const k = r && `${r.source}:${r.external_id}`;
+      if (!r || seen.has(k)) continue;
+      seen.add(k);
+      out.push(Object.fromEntries(Object.entries(r).filter(([, v]) => v != null)) as Row);
+    }
+  return out.slice(0, max);
+}
+
+/** Famous movies and shows in your languages, for "have you seen these". Most voted on TMDB means most people know them. */
+async function starter(admin: Admin, langs: string[], genres: string[], country: string) {
+  if (!env('TMDB_READ_TOKEN')) return trending(admin, ['movie', 'tv'], country);
+  const jobs = (langs.length ? langs : ['en', 'hi']).slice(0, 4).flatMap((lang) =>
+    (['movie', 'tv'] as const).map((kind) => {
+      const ids = [...new Set(genres.map((g) => GENRE_IDS[kind][g]).filter(Boolean))];
+      const g = ids.length ? `&with_genres=${ids.join('%7C')}` : '';
+      return tmdbList(`discover/${kind}?include_adult=false&sort_by=vote_count.desc&with_original_language=${lang}${g}`, kind, 14);
+    }),
+  );
+  return persist(admin, weave(await settledRows(jobs), 30));
+}
+
+type SuggestInput = { categories: Category[]; genres: string[]; cuisines: string[]; langs: string[]; seeds: string[]; country: string; near?: Near };
+
+/**
+ * Things you may like that no friend has mentioned: titles TMDB pairs with ones you loved, well-rated titles in your
+ * genres and languages, and restaurants nearby that serve your cuisines. `because` names the title behind a suggestion.
+ */
+async function suggest(admin: Admin, a: SuggestInput) {
+  const lists: Row[][] = [];
+  const because = new Map<string, string>();
+  const kinds = a.categories.filter((c): c is 'movie' | 'tv' => c === 'movie' || c === 'tv');
+  if (kinds.length && env('TMDB_READ_TOKEN')) {
+    const { data: seeds } = a.seeds.length ? await admin.from('items').select('id,title,source,external_id').in('id', a.seeds).eq('source', 'tmdb') : { data: [] };
+    const fromSeeds = ((seeds ?? []) as any[]).map(async (s) => {
+      const [kind, id] = String(s.external_id).split(':') as ['movie' | 'tv', string];
+      if (!/^\d+$/.test(id ?? '') || (kind !== 'movie' && kind !== 'tv')) return [];
+      const rows = await tmdbList(`${kind}/${id}/recommendations`, kind, 10);
+      for (const r of rows) if (!because.has(`${r.source}:${r.external_id}`)) because.set(`${r.source}:${r.external_id}`, s.title);
+      return rows;
+    });
+    const discover = kinds.flatMap((kind) => {
+      const ids = [...new Set(a.genres.map((g) => GENRE_IDS[kind][g]).filter(Boolean))];
+      if (!ids.length && !a.langs.length) return [];
+      return (a.langs.length ? a.langs.slice(0, 3) : ['']).map((lang) =>
+        tmdbList(
+          `discover/${kind}?include_adult=false&sort_by=popularity.desc&vote_average.gte=6.8&vote_count.gte=${lang === 'en' || !lang ? 300 : 40}${ids.length ? `&with_genres=${ids.join('%7C')}` : ''}${lang ? `&with_original_language=${lang}` : ''}`,
+          kind,
+          14,
+        ),
+      );
+    });
+    lists.push(...(await settledRows([...fromSeeds, ...discover])));
+  }
+  if (a.categories.includes('food') && a.near && a.cuisines.length) lists.push(...(await settledRows([nearbyCuisines(cuisineTags(a.cuisines), a.near) as Promise<Row[]>])));
+  const items = await persist(admin, weave(lists, 45));
+  return items.map((it: any) => ({ item: it, because: because.get(`${it.source}:${it.external_id}`) }));
+}
+
 async function details(admin: Admin, itemId: string, country: string) {
   const { data: item, error } = await admin.from('items').select('*').eq('id', itemId).single();
   if (error || !item) throw new Error('Item not found');
@@ -446,6 +544,17 @@ Deno.serve(async (req) => {
       const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
       const cats = (Array.isArray(body.categories) ? body.categories : ['movie']).filter((c: Category) => CATS.includes(c)).slice(0, 3);
       return json({ items: await trending(admin, cats, country, nearOf(body.near)) });
+    }
+    if (body.action === 'starter' || body.action === 'suggest') {
+      const country = /^[A-Z]{2}$/.test(String(body.country)) ? String(body.country) : 'US';
+      const words = (v: unknown, max: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && x.length <= 40).slice(0, max);
+      const known = LANGS.map((l) => l.code);
+      const langs = words(body.langs, 10).filter((l) => known.includes(l));
+      const genres = words(body.genres, 15);
+      if (body.action === 'starter') return json({ items: await starter(admin, langs, genres, country) });
+      const seeds = words(body.seeds, 4).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+      const categories = words(body.categories, 3).filter((c) => CATS.includes(c as Category)) as Category[];
+      return json({ suggestions: await suggest(admin, { categories, genres, cuisines: words(body.cuisines, 17), langs, seeds, country, near: nearOf(body.near) }) });
     }
     if (body.action === 'search') {
       const q = String(body.q ?? '').trim().slice(0, 100);

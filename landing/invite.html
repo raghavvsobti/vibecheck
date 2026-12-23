@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You're invited to VibeCheck</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="See what your friend loved and what to skip.">
+<meta property="og:title" content="You're invited to VibeCheck">
+<meta property="og:description" content="See what your friend loved and what to skip.">
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:#0F1226;color:#F6F1E4;font:400 17px/1.5 "Instrument Sans",system-ui,sans-serif;display:grid;place-items:center;padding:28px 20px}
+main{width:min(440px,100%);display:grid;gap:22px}
+h1{font:800 clamp(40px,12vw,56px)/.96 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance}
+p{color:#A9ADCB}
+.stickers{display:flex;gap:4px}
+.s{width:104px;height:104px;display:grid;place-items:center;text-align:center;font:800 19px/.95 "Bricolage Grotesque",sans-serif;color:#14110A;background:#FFC83D;border:5px solid #F6F1E4;border-radius:50%;rotate:-7deg}
+.s+.s{background:#FF3D7F;color:#fff;border-radius:26px;rotate:6deg;margin-left:-14px;margin-top:14px}
+a,button{font:700 17px/1 "Instrument Sans",sans-serif}
+.go{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:28px;text-decoration:none;background:#FFC83D;color:#14110A;border:0;width:100%;cursor:pointer}
+.go.alt{background:transparent;color:#F6F1E4;box-shadow:inset 0 0 0 2px rgba(246,241,228,.25)}
+:focus-visible{outline:3px solid #5CC8FF;outline-offset:3px}
+ol{list-style:none;padding:0;display:grid;gap:14px}
+li{background:#191D3A;border-radius:22px;padding:18px;display:grid;gap:12px}
+li b{font-size:18px}
+.code{display:flex;gap:8px;align-items:center;background:#0F1226;border-radius:14px;padding:6px 6px 6px 16px;font-weight:700;letter-spacing:.06em}
+.code span{flex:1;overflow-wrap:anywhere}
+.code button{min-height:42px;padding:0 18px;border-radius:21px;border:0;background:#F6F1E4;color:#14110A;cursor:pointer;font-size:15px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="stickers" aria-hidden="true"><div class="s">Liked<br>it</div><div class="s">Loved<br>it</div></div>
+  <h1 id="h">You're invited to VibeCheck</h1>
+  <p>Friends rate what they watch, eat, read and play with one sticker. No star ratings, no strangers.</p>
+  <ol id="steps">
+    <li><b>Got the app?</b><a class="go" id="open" href="#">Open the invite</a></li>
+    <li id="android"><b>New here? Two steps.</b>
+      <a class="go alt" id="get" href="https://github.com/raghavvsobti/vibecheck/releases/latest">Download for Android</a>
+      <p>Then come back and tap Open the invite. Or paste this code in the app, under Invite friends.</p>
+      <div class="code"><span id="code"></span><button id="copy">Copy</button></div></li>
+    <li id="other" hidden><b>On an iPhone or a computer?</b><p>VibeCheck is on Android for now. Open this link on an Android phone.</p></li>
+  </ol>
+  <p id="bad" hidden>This link is missing its code. Ask your friend to send it again.</p>
+</main>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+const m=/\/i\/([a-z0-9]{12})\/?$/i.exec(location.pathname),q=new URLSearchParams(location.search);
+const code=(m?m[1]:/^[a-z0-9]{12}$/i.test(q.get('c')||'')?q.get('c'):'').toLowerCase();
+// The name comes from the link, so treat it as plain text: letters only, and short.
+const name=(q.get('n')||'').normalize('NFC').replace(/[^\p{L}\p{M}'’ -]/gu,'').trim().slice(0,20);
+if(name)$('h').textContent=name+' invited you';
+if(!code){$('steps').hidden=true;$('bad').hidden=false;return}
+$('code').textContent=code;
+$('open').href='vibecheck://invite/'+code;
+if(!/android/i.test(navigator.userAgent))$('other').hidden=false;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code);$('copy').textContent='Copied'}catch{const r=document.createRange();r.selectNodeContents($('code'));const s=getSelection();s.removeAllRanges();s.addRange(r)}};
+// Point the button at the APK itself when GitHub answers. Otherwise it opens the releases page.
+fetch('https://api.github.com/repos/raghavvsobti/vibecheck/releases/latest').then(r=>r.ok?r.json():null).then(d=>{const a=d&&(d.assets||[]).find(a=>/\.apk$/.test(a.name));if(a&&a.browser_download_url.startsWith('https://github.com/raghavvsobti/'))$('get').href=a.browser_download_url}).catch(()=>{});
+})();
+</script>
+</body>
+</html>

@@ -134,6 +134,16 @@ export default function Search() {
       {!picks && !searching ? (
         <View>
           <SectionLabel>Your friends</SectionLabel>
+          <PressScale onPress={() => router.push('/invite')} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.card, marginBottom: 10 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
+              <Ionicons name="person-add" size={20} color={colors.onAccent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Invite a friend</Text>
+              <Text style={{ fontSize: 13, color: colors.muted }}>Send your link, or open theirs</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </PressScale>
           {(friends.data?.length ?? 0) === 0 ? (
             <EmptyState title="Find your people" body="Search a name or handle to add friends. Search a title to save it or check in." />
           ) : (

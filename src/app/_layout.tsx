@@ -80,6 +80,8 @@ function RootStack() {
         screenLayout={({ children, options }) => (options.presentation === 'fullScreenModal' ? <ModalFrame>{children}</ModalFrame> : children)}
       >
         <Stack.Screen name="auth-callback" options={{ animation: 'fade' }} />
+        {/* Open to everyone: signed out, it keeps the code for later. */}
+        <Stack.Screen name="invite/[code]" options={{ animation: 'fade' }} />
         <Stack.Protected guard={status === 'signedOut'}>
           <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
         </Stack.Protected>
@@ -93,6 +95,8 @@ function RootStack() {
           <Stack.Screen name="edit-profile" options={MODAL} />
           <Stack.Screen name="party/new" options={MODAL} />
           <Stack.Screen name="pick" options={MODAL} />
+          <Stack.Screen name="taste" options={MODAL} />
+          <Stack.Screen name="invite/index" options={MODAL} />
           <Stack.Screen name="send" options={MODAL} />
           <Stack.Screen name="recap" options={{ animation: 'fade' }} />
           <Stack.Screen name="story/[id]" options={{ animation: 'fade' }} />

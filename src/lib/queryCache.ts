@@ -9,13 +9,13 @@ import type { Profile } from './types';
  */
 const KEY = 'vibecheck-screens';
 /** Raise this when the shape of saved data changes. Older copies are then ignored. */
-const VERSION = 1;
+const VERSION = 2;
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 /** Android cannot read back a stored value over 2 MB. */
 const MAX_CHARS = 900_000;
-const KEEP = new Set(['feed', 'picks', 'saved', 'lists', 'my-items', 'friends', 'birthdays', 'parties', 'activity', 'prompts', 'matches', 'trending', 'hot', 'item', 'item-extra']);
+const KEEP = new Set(['feed', 'picks', 'saved', 'lists', 'my-items', 'friends', 'birthdays', 'parties', 'activity', 'prompts', 'matches', 'trending', 'hot', 'item', 'item-extra', 'my-taste', 'suggest']);
 /** The first things to leave out when the copy is too big. */
-const BULKY = new Set(['item', 'item-extra', 'trending', 'hot', 'picks']);
+const BULKY = new Set(['item', 'item-extra', 'suggest', 'trending', 'hot', 'picks']);
 
 type Saved = { v: number; at: number; profile: Profile; state: DehydratedState };
 let owner: Profile | null = null;

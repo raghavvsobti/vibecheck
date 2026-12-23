@@ -194,6 +194,7 @@ export type ActivityEvent =
   | { type: 'rec'; id: string; from: Profile; item: Item; message?: string; createdAt: string }
   | { type: 'rec-seen'; id: string; by: Profile; item: Item; verdict: Verdict; createdAt: string }
   | { type: 'request'; id: string; from: Profile; createdAt: string }
+  | { type: 'joined'; id: string; from: Profile; createdAt: string }
   | { type: 'checkin'; id: string; from: Profile; item: Item; verdict: Verdict; note?: string; createdAt: string };
 
 export type WatchPrompt = { id: string; item: Item; provider: string; finishedAt: string };
@@ -276,4 +277,12 @@ export type PartyInput = { kind: PartyKind; item?: Item; title: string; place?: 
 /** A title many people liked lately, across the whole app. Counts only, never who. */
 export type HotItem = { item: Item; people: number; loved: number; liked: number };
 /** Something you have not tried yet that friends liked, with the reason in words. */
-export type ForYouItem = { item: Item; reason: string; score: number };
+/** Your own check-ins in short, newest first, one per thing. */
+export type MyItem = { itemId: string; verdict: Verdict; genres: string[]; category?: Category };
+/** What you picked in the quick start. */
+export type Taste = { genres: string[]; cuisines: string[]; langs: string[] };
+/** Something no friend mentioned. `because` is the title you loved that led to it. */
+export type Suggestion = { item: Item; because?: string };
+export type SuggestInput = Taste & { categories: Category[]; /** Things you loved lately. */ seeds: string[] };
+export type Invite = { code: string; expiresAt: string };
+export type InviteFrom = { id: string; handle: string; displayName: string; avatarUrl?: string; already: boolean };

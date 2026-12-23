@@ -423,8 +423,46 @@ export const supabaseRepo: Repo = {
   },
   async myItems() {
     const me = await uid();
-    const rows = check(await sb().from('checkins').select('item_id, verdict, item:items(genres)').eq('user_id', me).limit(2000)) as any[];
-    return rows.map((r) => ({ itemId: r.item_id, verdict: r.verdict, genres: r.item?.genres ?? [] }));
+    const rows = check(await sb().from('checkins').select('item_id, verdict, item:items(genres,category)').eq('user_id', me).order('created_at', { ascending: false }).limit(1000)) as any[];
+    // Rated twice: only the latest verdict counts.
+    const seen = new Set<string>();
+    return rows.filter((r) => !seen.has(r.item_id) && seen.add(r.item_id)).map((r) => ({ itemId: r.item_id, verdict: r.verdict, genres: r.item?.genres ?? [], category: r.item?.category }));
+  },
+  async myTaste() {
+    const me = await uid();
+    const r = check(await sb().from('taste_profiles').select('genres,cuisines,langs').eq('user_id', me).maybeSingle()) as any;
+    return r ? { genres: r.genres ?? [], cuisines: r.cuisines ?? [], langs: r.langs ?? [] } : null;
+  },
+  async saveTaste(t) {
+    const me = await uid();
+    check(await sb().from('taste_profiles').upsert({ user_id: me, genres: t.genres, cuisines: t.cuisines, langs: t.langs, updated_at: new Date().toISOString() }));
+  },
+  async starter(t) {
+    const { data, error } = await sb().functions.invoke('media', { body: { action: 'starter', langs: t.langs, genres: t.genres, country: deviceRegion() } });
+    if (error || !data?.items) throw new Error('Could not load titles.');
+    return (data.items as any[]).map(toItem);
+  },
+  async suggest(i) {
+    const { data, error } = await sb().functions.invoke('media', { body: { action: 'suggest', ...i, country: deviceRegion(), near: await nearFor(i.categories) } });
+    if (error || !data?.suggestions) throw new Error('Could not load suggestions.');
+    return (data.suggestions as any[]).map((s) => ({ item: toItem(s.item), because: s.because ?? undefined }));
+  },
+  async myInvite() {
+    const [r] = check(await sb().rpc('my_invite')) as any[];
+    return { code: r.code, expiresAt: r.expires_at };
+  },
+  async resetInvite() {
+    const [r] = check(await sb().rpc('reset_invite')) as any[];
+    return { code: r.code, expiresAt: r.expires_at };
+  },
+  async inviteFrom(code) {
+    await uid();
+    const [r] = (check(await sb().rpc('invite_info', { invite_code: code })) ?? []) as any[];
+    return r ? { id: r.id, handle: r.handle, displayName: r.display_name, avatarUrl: r.avatar_url ?? undefined, already: !!r.already } : null;
+  },
+  async acceptInvite(code) {
+    check(await sb().rpc('accept_invite', { invite_code: code }));
+    forgetFriends();
   },
   async parties() {
     const me = await uid();
@@ -627,13 +665,16 @@ export const supabaseRepo: Repo = {
 
   async activity() {
     const me = await uid();
-    const [rows, inRes, outRes] = await Promise.all([
+    const [rows, joinedRes, inRes, outRes] = await Promise.all([
       friendRows(me),
+      sb().from('friendships').select('user_a,user_b,created_at').eq('requested_by', me).eq('via_invite', true).eq('status', 'accepted').gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()).limit(30),
       sb().from('recommendations').select('*').eq('to_user', me).order('created_at', { ascending: false }).limit(20),
       sb().from('recommendations').select('*').eq('from_user', me).order('created_at', { ascending: false }).limit(30),
     ]);
     const fr = rows.filter((f) => f.status === 'pending' && f.requestedBy !== me);
     const friendIds = rows.filter((f) => f.status === 'accepted').map((f) => f.other);
+    // Extra, not essential: a database without the column yet must not empty the whole tab.
+    const joined = ((joinedRes.data ?? []) as any[]).map((r) => ({ who: (r.user_a === me ? r.user_b : r.user_a) as string, at: r.created_at as string }));
     const recsIn = check(inRes) as any[];
     const recsOut = check(outRes) as any[];
     const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
@@ -646,13 +687,17 @@ export const supabaseRepo: Repo = {
         : ([] as any[]),
     ]);
     const [people, items] = await Promise.all([
-      profilesByIds([...fr.map((f) => f.other), ...recsIn.map((r) => r.from_user), ...recsOut.map((r) => r.to_user), ...alerts.map((a) => a.user_id)]),
+      profilesByIds([...fr.map((f) => f.other), ...joined.map((j) => j.who), ...recsIn.map((r) => r.from_user), ...recsOut.map((r) => r.to_user), ...alerts.map((a) => a.user_id)]),
       itemsByIds([...recsIn.map((r) => r.item_id), ...recsOut.map((r) => r.item_id), ...alerts.map((a) => a.item_id)]),
     ]);
     const out: ActivityEvent[] = [];
     for (const f of fr) {
       const from = people.get(f.other);
       if (from) out.push({ type: 'request', id: `req-${f.other}`, from, createdAt: f.createdAt });
+    }
+    for (const j of joined) {
+      const from = people.get(j.who);
+      if (from) out.push({ type: 'joined', id: `joined-${j.who}`, from, createdAt: j.at });
     }
     for (const a of alerts) {
       const from = people.get(a.user_id);

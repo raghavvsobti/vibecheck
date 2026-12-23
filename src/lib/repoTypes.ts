@@ -10,6 +10,12 @@ import type {
   Item,
   ItemDetails,
   ItemExtras,
+  MyItem,
+  Taste,
+  Suggestion,
+  SuggestInput,
+  Invite,
+  InviteFrom,
   ListEntry,
   ListKind,
   Match,
@@ -18,7 +24,6 @@ import type {
   ProfileInput,
   Party,
   HotItem,
-  Verdict,
   Highlights,
   PartyInput,
   Birthday,
@@ -81,7 +86,21 @@ export interface Repo {
   /** Most liked on the app lately. */
   hot(categories?: Category[]): Promise<HotItem[]>;
   /** Your own check-ins in short: which items and how you rated them. */
-  myItems(): Promise<{ itemId: string; verdict: Verdict; genres: string[] }[]>;
+  myItems(): Promise<MyItem[]>;
+  /** Your quick start answers, or null when you have not done it. */
+  myTaste(): Promise<Taste | null>;
+  saveTaste(t: Taste): Promise<void>;
+  /** Famous movies and shows to rate in the quick start. */
+  starter(t: Taste): Promise<Item[]>;
+  /** Titles and restaurants picked for your taste, beyond what friends rated. */
+  suggest(i: SuggestInput): Promise<Suggestion[]>;
+  /** Your invite link's code. */
+  myInvite(): Promise<Invite>;
+  /** Turns off the links you shared and makes a new one. */
+  resetInvite(): Promise<Invite>;
+  /** Who a code is from. Null when it no longer works. */
+  inviteFrom(code: string): Promise<InviteFrom | null>;
+  acceptInvite(code: string): Promise<void>;
   postCheckIn(input: CheckInInput): Promise<void>;
   /** Opens your own uploaded book file in the share sheet (open it in a reader, save it, send it). */
   shareMyFile(filePath: string, name: string): Promise<void>;

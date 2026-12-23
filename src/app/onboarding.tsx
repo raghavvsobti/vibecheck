@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Rise } from '@/components/ui';
 import { useDebounced } from '@/hooks/data';
 import { avatarColor, initials, slug, validHandle } from '@/lib/format';
+import { startWelcome } from '@/lib/invite';
 import { repo } from '@/lib/repo';
 import { useAuth } from '@/state/auth';
 import { display, useTheme } from '@/theme';
@@ -46,6 +47,8 @@ export default function Onboarding() {
     setBusy(true);
     setError('');
     try {
+      // The quick start opens as soon as the app does.
+      await startWelcome();
       await saveProfile({ handle, displayName: name.trim(), city: city.trim() || undefined, isPublic });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save. Try again.');

@@ -11,14 +11,15 @@ import { GroupedPost } from '@/components/home/GroupedPost';
 import { GuessVibe } from '@/components/home/GuessVibe';
 import { Throwback } from '@/components/home/Throwback';
 import { MatchBanner } from '@/components/home/MatchBanner';
+import { TuneCard, useTuneCard } from '@/components/home/TuneCard';
 import { UpdateCard } from '@/components/UpdateCard';
 import { Screen } from '@/components/Screen';
 import { DeckSkeleton, FeedSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
 import { Chip, EmptyState, PressScale, RetryButton } from '@/components/ui';
-import { useFeed, useFriendBirthdays, useFriendsPicks, useMyItems, useSavedIds, useToggleSave, useTrending } from '@/hooks/data';
+import { useFeed, useFriendBirthdays, useFriendsPicks, useRecommendations, useToggleSave } from '@/hooks/data';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
-import { buildDeck, dayWord, defaultIntent, groupByItem, intents, type Group } from '@/lib/home';
+import { dayWord, defaultIntent, groupByItem, intents, type Group } from '@/lib/home';
 import { upcoming } from '@/lib/birthdays';
 import { useAuth } from '@/state/auth';
 import { useFeedLayout, usePassed } from '@/state/prefs';
@@ -33,35 +34,23 @@ export default function Home() {
   const { profile } = useAuth();
   const { data, isLoading, isRefetching, refetch, error } = useFeed();
   const picks = useFriendsPicks();
-  const mine = useMyItems();
-  const saved = useSavedIds();
   const toggle = useToggleSave();
-  const [passed, pass] = usePassed();
+  const [, pass] = usePassed();
   const [layout] = useFeedLayout();
   const birthdayToday = upcoming(useFriendBirthdays().data ?? [], 0).length > 0;
   const compact = layout === 'compact';
-  // Until you pick a mood yourself, home opens on the one that fits the hour, or the first that has cards.
+  // Until you pick a mood yourself, home opens on the one that fits the hour.
   const [picked, setPicked] = useState<number | null>(null);
   const [gone, setGone] = useState<string[]>([]);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const { show: tune, dismiss: dismissTune } = useTuneCard();
   const step = compact ? 14 : 5;
   const [limit, setLimit] = useState(step);
 
-  const decks = useMemo(() => {
-    const hide = new Set<string>([...(mine.data ?? []).map((m) => m.itemId), ...Object.keys(saved.data ?? {}), ...passed, ...gone]);
-    return intents.map((m) => buildDeck(picks.data ?? [], m.categories, hide));
-  }, [picks.data, mine.data, saved.data, passed, gone]);
   const [auto] = useState(defaultIntent);
-  const firstFull = decks.findIndex((d) => d.length > 0);
-  const intent = picked ?? (decks[auto].length || firstFull < 0 ? auto : firstFull);
-  // No friend picks for this mood: fall back to what is popular, so the deck is never a dead end.
-  const trending = useTrending(intents[intent].categories);
-  const deck = useMemo(() => {
-    if (decks[intent].length) return decks[intent];
-    const hide = new Set<string>([...(mine.data ?? []).map((m) => m.itemId), ...Object.keys(saved.data ?? {}), ...passed, ...gone]);
-    return (trending.data ?? []).filter((it) => !hide.has(it.id)).slice(0, 12).map((item) => ({ item, entries: [], latest: '', score: 0 }));
-  }, [decks, intent, trending.data, mine.data, saved.data, passed, gone]);
-
+  const intent = picked ?? auto;
+  const recs = useRecommendations(intents[intent].categories, { without: gone, limit: 25 });
+  const deck = useMemo<Group[]>(() => recs.data.map((r) => ({ item: r.item, entries: r.entries, latest: '', score: r.score, reason: r.reason })), [recs.data]);
   const rows = useMemo(() => applyFilters(data ?? [], filters), [data, filters]);
   const groups = useMemo(() => groupByItem(rows), [rows]);
   const total = compact ? rows.length : groups.length;
@@ -102,11 +91,19 @@ export default function Home() {
         {intents.map((m, i) => <Chip key={m.key} label={m.label} active={i === intent} onPress={() => setPicked(i)} />)}
       </ScrollView>
 
-      {picks.isLoading ? <DeckSkeleton /> : <Deck groups={deck} onSave={onSave} onPass={onPass} />}
+      {recs.isLoading ? (
+        <DeckSkeleton />
+      ) : deck.length ? (
+        <Deck groups={deck} onSave={onSave} onPass={onPass} />
+      ) : (
+        <View style={{ backgroundColor: colors.card, borderRadius: 28 }}>
+          <EmptyState title="That's the whole stack" body={intents[intent].key === 'eat' ? 'Set your city in Search, under Food, to see restaurants near you.' : 'Try another mood, or tell us more about your taste.'} action={<PressScale onPress={() => router.push('/taste')} accessibilityRole="button" style={{ minHeight: 46, paddingHorizontal: 22, borderRadius: 23, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}><Text style={{ fontSize: 16, fontWeight: '700', color: colors.onAccent }}>Tune my picks</Text></PressScale>} />
+        </View>
+      )}
 
       <UpdateCard />
       {/* One banner at a time, so friends' posts stay within a flick. A birthday only lasts a day, so it goes first. */}
-      {birthdayToday ? <BirthdayBanner /> : <MatchBanner />}
+      {birthdayToday ? <BirthdayBanner /> : tune ? <TuneCard onClose={dismissTune} /> : <MatchBanner />}
 
       {isLoading ? (
         <FeedSkeleton count={2} />
@@ -114,11 +111,11 @@ export default function Home() {
         <EmptyState title="Could not load your feed" body="Check your connection." action={<RetryButton onPress={() => refetch()} />} />
       ) : !data?.length ? (
         <EmptyState
-          title="No friends here yet"
-          body="Add friends in Search, or post your first vibe check."
+          title="Better with friends"
+          body="Send your link. A friend who taps it lands on your list."
           action={
-            <PressScale onPress={() => router.push('/check-in')} style={{ minHeight: 48, paddingHorizontal: 22, borderRadius: 24, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.onAccent }}>Check in</Text>
+            <PressScale onPress={() => router.push('/invite')} accessibilityRole="button" style={{ minHeight: 48, paddingHorizontal: 22, borderRadius: 24, justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.onAccent }}>Invite a friend</Text>
             </PressScale>
           }
         />

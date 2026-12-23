@@ -51,7 +51,7 @@ function CardFace({ group }: { group: Group }) {
               </View>
             ))}
           </View>
-          <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: '600', color: '#FFFFFF' }}>{pile.length ? `${names(group.entries)} checked it` : 'Popular right now'}</Text>
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: '600', color: '#FFFFFF' }}>{group.reason ?? `${names(group.entries)} checked it`}</Text>
         </View>
       </View>
     </View>

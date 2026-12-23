@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { itemId, seedCheckIns, seedFriendIds, seedIncomingIds, seedItems, seedMatch, seedProfiles, seedTopTen } from '@/data/seed';
 import { getNear } from './near';
 import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, type MediaRow } from '../../supabase/functions/_shared/freeMedia';
+import { cuisineGroup } from '../../supabase/functions/_shared/taste';
 import { deviceRegion, slug } from './format';
 import { keepLocalFile, shareLocalFile } from './files';
 import type { Repo } from './repoTypes';
@@ -24,6 +25,7 @@ import {
   type ListKind,
   type Person,
   type Profile,
+  type Taste,
   type Relation,
   type Verdict,
 } from './types';
@@ -49,6 +51,7 @@ type State = {
   list: { itemId: string; kind: ListKind; recommendedBy?: string; doneAt?: string }[];
   topTen: Record<string, Partial<Record<Category, string[]>>>;
   prompts: { id: string; itemId: string; provider: string; finishedAt: string; dismissed?: boolean }[];
+  taste?: Taste;
   birthday?: Birthday | null;
   parties?: { id: string; kind?: PartyKind; hostId: string; itemId?: string; title: string; place?: string; startsAt: string; note?: string; guests: { id: string; status: PartyStatus }[] }[];
   recs: { id: string; fromId: string; toId: string; itemId: string; message?: string; createdAt: string }[];
@@ -548,7 +551,39 @@ export const demoRepo: Repo = {
   },
   async myItems() {
     const s = await S();
-    return s.checkIns.filter((c) => c.userId === ME).map((c) => ({ itemId: c.itemId, verdict: c.verdict, genres: itemOf(s, c.itemId).genres ?? [] }));
+    return s.checkIns.filter((c) => c.userId === ME).map((c) => ({ itemId: c.itemId, verdict: c.verdict, genres: itemOf(s, c.itemId).genres ?? [], category: itemOf(s, c.itemId).category }));
+  },
+  async myTaste() {
+    return (await S()).taste ?? null;
+  },
+  async saveTaste(t) {
+    const s = await S();
+    s.taste = t;
+    await save();
+  },
+  async starter() {
+    const s = await S();
+    const items = s.items.filter((i) => i.category === 'movie' || i.category === 'tv').slice(0, 24);
+    await hydrate(s, items.map((i) => i.id));
+    return items;
+  },
+  async suggest(i) {
+    const items = await demoRepo.trending(i.categories);
+    const want = new Set([...i.genres, ...i.cuisines]);
+    return items.filter((x) => (x.genres ?? []).some((g) => want.has(cuisineGroup(g)))).map((item) => ({ item }));
+  },
+  async myInvite() {
+    return { code: 'demo12345678', expiresAt: new Date(Date.now() + 14 * 86400000).toISOString() };
+  },
+  async resetInvite() {
+    return { code: 'demo87654321', expiresAt: new Date(Date.now() + 14 * 86400000).toISOString() };
+  },
+  async inviteFrom(code) {
+    const s = await S();
+    return code.startsWith('demo') ? { id: 'aisha', handle: 'aisha', displayName: 'Aisha Khan', already: s.friendIds.includes('aisha') } : null;
+  },
+  async acceptInvite() {
+    await demoRepo.acceptRequest('aisha');
   },
   async recommend(item, toIds, message) {
     const s = await S();

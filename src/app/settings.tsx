@@ -191,6 +191,14 @@ export default function Settings() {
       </View>
 
       <View>
+        <SectionLabel>Friends and picks</SectionLabel>
+        <Group>
+          <Row label="Invite friends" detail="Send a link. Whoever accepts it is your friend right away." onPress={() => router.push('/invite')} />
+          <Row label="Tune my picks" detail="Change the genres, languages and food you like." onPress={() => router.push('/taste')} />
+        </Group>
+      </View>
+
+      <View>
         <SectionLabel>Watch sync</SectionLabel>
         <Group>
           <Row label="Import Netflix history" detail="Netflix account > Profile > Viewing activity > Download all. Pick the CSV." onPress={pickCsv} />

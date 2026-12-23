@@ -7,15 +7,18 @@ import { Poster } from './Poster';
 import { Bone } from './Skeleton';
 import { PressScale } from './ui';
 import { PickForMe } from './Vibe';
-import { useForYou, useHot, useTrending } from '@/hooks/data';
+import { useHot, useRecommendations, useTrending } from '@/hooks/data';
 import type { Category, Item } from '@/lib/types';
 import { display, useTheme } from '@/theme';
+
+/** "All" in Search: the kinds with real suggestions behind them. */
+const EVERYTHING: Category[] = ['movie', 'tv', 'food'];
 
 /** Netflix-style rows: For you, Hot on the app, and Trending now. */
 export function Discover({ categories }: { categories?: Category[] }) {
   const cats = categories?.length ? categories : undefined;
   const trendCats: Category[] = cats ?? ['movie', 'tv'];
-  const forYou = useForYou(cats);
+  const forYou = useRecommendations(cats ?? EVERYTHING);
   const hot = useHot(cats);
   const trending = useTrending(trendCats);
   return (
@@ -25,8 +28,9 @@ export function Discover({ categories }: { categories?: Category[] }) {
         title="For you"
         icon="sparkles"
         loading={forYou.isLoading}
-        items={(forYou.data ?? []).map((x) => ({ item: x.item, line: x.reason }))}
-        empty="Check in a few things you love and friends' best picks show up here."
+        items={forYou.data.map((x) => ({ item: x.item, line: x.reason }))}
+        empty="Rate a few things you love and your picks show up here."
+        action={{ label: 'Tune', onPress: () => router.push('/taste') }}
       />
       <Row
         title="Hot this week"
@@ -40,7 +44,7 @@ export function Discover({ categories }: { categories?: Category[] }) {
   );
 }
 
-function Row({ title, icon, items, loading, empty }: { title: string; icon: keyof typeof Ionicons.glyphMap; items: { item: Item; line?: string }[]; loading: boolean; empty?: string }) {
+function Row({ title, icon, items, loading, empty, action }: { action?: { label: string; onPress: () => void }; title: string; icon: keyof typeof Ionicons.glyphMap; items: { item: Item; line?: string }[]; loading: boolean; empty?: string }) {
   const { colors } = useTheme();
   let body: ReactNode;
   if (loading) {
@@ -76,7 +80,12 @@ function Row({ title, icon, items, loading, empty }: { title: string; icon: keyo
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Ionicons name={icon} size={18} color={colors.accent} />
-        <Text style={{ ...display, fontSize: 20, color: colors.text }}>{title}</Text>
+        <Text style={{ ...display, flex: 1, fontSize: 20, color: colors.text }}>{title}</Text>
+        {action ? (
+          <PressScale haptic={false} onPress={action.onPress} accessibilityRole="button" accessibilityLabel="Tune your picks" hitSlop={10}>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: colors.link }}>{action.label}</Text>
+          </PressScale>
+        ) : null}
       </View>
       {body}
     </View>

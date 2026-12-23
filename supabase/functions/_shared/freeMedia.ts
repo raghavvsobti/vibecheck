@@ -725,6 +725,22 @@ async function osmSearch(q: string, c: MediaCategory, near?: Near): Promise<Medi
   return out.slice(0, 30);
 }
 
+/** Restaurants near a point that serve the cuisines someone likes, best documented first. */
+export async function nearbyCuisines(tags: string[], near: Near): Promise<MediaRow[]> {
+  const words = tags.map((t) => t.replace(/[^a-z_-]/g, '')).filter(Boolean).slice(0, 24);
+  if (!words.length) return [];
+  const around = `(around:6000,${near.lat.toFixed(5)},${near.lon.toFixed(5)})`;
+  // OpenStreetMap lists several cuisines as "indian;chinese", so match whole words between semicolons.
+  const els = await overpass(`[out:json][timeout:12];nwr${around}["amenity"~"^(restaurant|cafe|fast_food|ice_cream)$"]["name"]["cuisine"~"(^|;) *(${words.join('|')}) *(;|$)",i];out tags center 80;`, 10000);
+  const known = (e: any) => ['website', 'contact:website', 'opening_hours', 'phone', 'wikidata'].filter((k) => e.tags?.[k]).length;
+  const seen = new Set<string>();
+  return els
+    .sort((a, b) => known(b) - known(a))
+    .map((e) => osmRow(e, 'food'))
+    .filter((r): r is MediaRow => !!r && !seen.has(r.title.toLowerCase()) && !!seen.add(r.title.toLowerCase()))
+    .slice(0, 30);
+}
+
 /** Popular-ish places near you, for the picker before you type. */
 async function osmNearby(c: MediaCategory, near?: Near): Promise<MediaRow[]> {
   if (!near) return [];

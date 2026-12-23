@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { Text } from '../Text';
@@ -22,6 +23,12 @@ export function FriendsRow({ feed, meId }: { feed: CheckIn[]; meId?: string }) {
           <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>{c.user.displayName.split(' ')[0]}</Text>
         </PressScale>
       ))}
+      <PressScale onPress={() => router.push('/invite')} accessibilityRole="button" accessibilityLabel="Invite a friend" style={{ alignItems: 'center', gap: 6, width: 68 }}>
+        <View style={{ width: 66, height: 66, borderRadius: 33, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="add" size={28} color={colors.text} />
+        </View>
+        <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>Invite</Text>
+      </PressScale>
     </ScrollView>
   );
 }

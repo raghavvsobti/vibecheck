@@ -9,6 +9,7 @@ import { Platform } from 'react-native';
 import { useChats, useFriendBirthdays } from '@/hooks/data';
 import { useActivityBadge } from '@/hooks/badge';
 import { getNear, setNearCity } from '@/lib/near';
+import { needsWelcome, pendingInvite } from '@/lib/invite';
 import { syncBirthdayReminders } from '@/lib/reminders';
 import { useAuth } from '@/state/auth';
 import { useTheme } from '@/theme';
@@ -30,6 +31,21 @@ export default function TabsLayout() {
   useEffect(() => {
     if (birthdays) syncBirthdayReminders(birthdays);
   }, [birthdays]);
+
+  // New here: the quick start opens first, and it leads on to a waiting invite. Otherwise the invite opens on its own.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const fresh = await needsWelcome();
+      const code = fresh ? null : await pendingInvite();
+      if (!alive) return;
+      if (fresh) router.push('/taste?welcome=1');
+      else if (code) router.push(`/invite/${code}`);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Restaurants and activities search around your profile city until you pick another.
   const { profile } = useAuth();

@@ -1,7 +1,7 @@
 import { AppMark } from '@/components/AppMark';
 import { Sticker } from '@/components/fx/Sticker';
 import { Sunburst } from '@/components/fx/Sunburst';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import { KeyboardSafe } from '@/components/KeyboardSafe';
@@ -9,6 +9,7 @@ import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GoogleButton } from '@/components/GoogleButton';
 import { PressScale } from '@/components/ui';
+import { pendingInvite } from '@/lib/invite';
 import { useAuth } from '@/state/auth';
 import { display, useTheme, type Verdict } from '@/theme';
 
@@ -57,6 +58,10 @@ export default function SignIn() {
       setGoogleBusy(false);
     }
   };
+  const [invited, setInvited] = useState(false);
+  useEffect(() => {
+    pendingInvite().then((c) => setInvited(!!c));
+  }, []);
   const submitCode = () => run(() => verifyCode(email.trim().toLowerCase(), code.trim()));
   const input = [styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.sep }];
 
@@ -134,6 +139,7 @@ export default function SignIn() {
               </PressScale>
             </>
           )}
+          {invited ? <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>{"Your friend's invite is waiting. Sign in to open it."}</Text> : null}
           {linkError && !error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{`That link didn't work: ${linkError}. Send a new one.`}</Text> : null}
           {error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{error}</Text> : null}
         </View>

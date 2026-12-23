@@ -22,7 +22,7 @@ export function defaultIntent(now = new Date()): number {
 
 export const dayWord = (now = new Date()) => (now.getHours() >= 17 || now.getHours() < 4 ? 'tonight' : 'today');
 
-export type Group = { item: Item; entries: CheckIn[]; latest: string; score: number };
+export type Group = { item: Item; entries: CheckIn[]; latest: string; score: number; /** Why it was picked for you. */ reason?: string };
 
 const POINTS: Record<Verdict, number> = { loved: 2, liked: 1, timepass: 0, skip: -1 };
 
@@ -40,13 +40,6 @@ export function groupByItem(rows: CheckIn[]): Group[] {
     g.score += POINTS[c.verdict];
   }
   return [...map.values()];
-}
-
-/** The deck: things friends rated well that you have not done, saved or passed. Best loved first. */
-export function buildDeck(picks: CheckIn[], categories: Category[], hide: Set<string>): Group[] {
-  return groupByItem(picks.filter((p) => categories.includes(p.item.category)))
-    .filter((g) => g.score > 0 && !hide.has(g.item.id))
-    .sort((a, b) => b.score - a.score || b.latest.localeCompare(a.latest));
 }
 
 /** "Aisha, Omar and 2 more". */
