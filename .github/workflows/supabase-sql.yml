@@ -16,6 +16,7 @@ jobs:
     env:
       TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      ANON: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +40,7 @@ jobs:
       # A free project pauses after a quiet week, and a restarting one refuses connections for a while.
       - name: Wait for the database
         run: |
-          for i in $(seq 1 12); do
+          for i in $(seq 1 4); do
             status=$(curl -sS "https://api.supabase.com/v1/projects/$REF" -H "Authorization: Bearer $TOKEN" | jq -r '.status // "unknown"')
             echo "Project status: $status"
             if [ "$status" = "INACTIVE" ]; then
@@ -49,7 +50,11 @@ jobs:
             if ./run.sh "select 1 as up"; then exit 0; fi
             sleep 20
           done
-          echo "::error::The database did not answer for 4 minutes. Project status: $status"
+          # Say which part is down: the database itself, or only this route to it. Reads status only, prints no keys.
+          curl -sS "https://api.supabase.com/v1/projects/$REF/health?services=db&services=rest&services=auth&services=pooler&services=storage&services=realtime" -H "Authorization: Bearer $TOKEN" | jq -c '.[]? | {name, status, error}' || true
+          curl -sS "https://api.supabase.com/v1/projects/$REF" -H "Authorization: Bearer $TOKEN" | jq -c '{region, created_at, pg: .database.version, engine: .database.postgres_engine}' || true
+          curl -sS -o /dev/null -w 'data API answered HTTP %{http_code} in %{time_total}s\n' "https://$REF.supabase.co/rest/v1/items?select=id&limit=1" -H "apikey: $ANON" || true
+          echo "::error::The database did not answer after several tries. Project status: $status"
           exit 1
 
       - name: Create tables if they are missing
