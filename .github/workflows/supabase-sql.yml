@@ -36,6 +36,22 @@ jobs:
           SH
           chmod +x run.sh
 
+      # A free project pauses after a quiet week, and a restarting one refuses connections for a while.
+      - name: Wait for the database
+        run: |
+          for i in $(seq 1 12); do
+            status=$(curl -sS "https://api.supabase.com/v1/projects/$REF" -H "Authorization: Bearer $TOKEN" | jq -r '.status // "unknown"')
+            echo "Project status: $status"
+            if [ "$status" = "INACTIVE" ]; then
+              echo "::error::The Supabase project is paused. Open supabase.com/dashboard, pick the project and press Restore. Then run this again."
+              exit 1
+            fi
+            if ./run.sh "select 1 as up"; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::The database did not answer for 4 minutes. Project status: $status"
+          exit 1
+
       - name: Create tables if they are missing
         run: |
           ./run.sh "select to_regclass('public.profiles') is not null as has_profiles"
