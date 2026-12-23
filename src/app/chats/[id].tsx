@@ -95,7 +95,7 @@ export default function ChatScreen() {
   const rows = useMemo(() => [...(messages.data ?? [])].reverse(), [messages.data]);
   const submit = () => {
     const body = text.trim();
-    if (!body || send.isPending) return;
+    if (!body) return;
     setText('');
     setError('');
     send.mutate({ body }, { onError: (e) => { setText(body); setError(e.message || 'Not sent. Try again.'); } });

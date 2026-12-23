@@ -1,9 +1,12 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
+import { cachedItem } from '@/lib/cachedItem';
 import { forYou } from '@/lib/forYou';
 import { getNear, onNearChange, type NearPlace } from '@/lib/near';
 import { repo } from '@/lib/repo';
-import { topCategories, type Category, type CheckIn, type CheckInInput, Item, ListKind, PartyInput, type Reaction, WatchEventInput } from '@/lib/types';
+import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
+import { useAuth } from '@/state/auth';
+import { listKindFor, type Category, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Provider, Item, ListKind, PartyInput, type Reaction, WatchEventInput } from '@/lib/types';
 
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -24,18 +27,37 @@ export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () =>
 export const useLists = (kind: ListKind) => useQuery({ queryKey: ['lists', kind], queryFn: () => repo.lists(kind) });
 export const useMatches = () => useQuery({ queryKey: ['matches'], queryFn: () => repo.matches() });
 export const useSavedIds = () => useQuery({ queryKey: ['saved'], queryFn: () => repo.savedIds() });
-export const useItemDetails = (id: string) => useQuery({ queryKey: ['item', id], queryFn: () => repo.itemDetails(id), enabled: !!id });
+
+const NO_INFO: ItemInfo = emptyInfo();
+const NO_PROVIDERS: Provider[] = [];
+const NO_COUNTS = { loved: 0, liked: 0, timepass: 0, skip: 0 };
+/** `partial` means only the title is known so far: your circle's verdicts are still on the way. */
+export type ItemPage = ItemDetails & { providers: Provider[]; info: ItemInfo; partial: boolean };
+
+/**
+ * A title page in three steps, each shown as it lands: the title from the card you tapped,
+ * your circle's verdicts from our database, then trailer, cast and photos from outside.
+ */
+export function useItemDetails(id: string) {
+  const qc = useQueryClient();
+  const base = useQuery({ queryKey: ['item', id], queryFn: () => repo.itemDetails(id), enabled: !!id });
+  const more = useQuery({ queryKey: ['item-extra', id], queryFn: () => repo.itemExtras(id), enabled: !!id, staleTime: 6 * 60 * 60 * 1000 });
+  const known = useMemo(() => cachedItem(qc, id), [qc, id]);
+  const data = useMemo<ItemPage | undefined>(() => {
+    const item = more.data?.item ?? base.data?.item ?? (base.isError ? null : known);
+    if (!item) return undefined;
+    return { counts: NO_COUNTS, notes: [], ...base.data, item, partial: !base.data, providers: more.data?.providers ?? NO_PROVIDERS, info: more.data?.info ?? NO_INFO };
+  }, [base.data, base.isError, more.data, known]);
+  return { data, isLoading: base.isLoading, loadingMore: more.isLoading };
+}
 export const useProfileView = (id: string) => useQuery({ queryKey: ['profile', id], queryFn: () => repo.profileView(id) });
 export const useHistory = (id: string, c: Category, enabled = true) =>
   useQuery({ queryKey: ['history', id, c], queryFn: () => repo.history(id, c), enabled });
-/** Every check-in of one person, across all categories. Shares the cache with useHistory. */
+const NO_HISTORY: CheckIn[] = [];
+/** Every check-in of one person, across all categories, in one request. */
 export function useAllHistory(id: string, enabled = true) {
-  const results = useQueries({ queries: topCategories.map((c) => ({ queryKey: ['history', id, c.category], queryFn: () => repo.history(id, c.category), enabled: enabled && !!id })) });
-  const loading = results.some((r) => r.isLoading);
-  const stamp = results.map((r) => r.dataUpdatedAt).join(',');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const data = useMemo<CheckIn[]>(() => results.flatMap((r) => r.data ?? []), [stamp]);
-  return { data, isLoading: loading };
+  const { data, isLoading } = useQuery({ queryKey: ['history', id, 'all'], queryFn: () => repo.allHistory(id), enabled: enabled && !!id, staleTime: 5 * 60 * 1000 });
+  return { data: data ?? NO_HISTORY, isLoading };
 }
 export const useMyItems = () => useQuery({ queryKey: ['my-items'], queryFn: () => repo.myItems(), staleTime: 5 * 60 * 1000 });
 export const useTopTen = (id: string, c: Category) => useQuery({ queryKey: ['top10', id, c], queryFn: () => repo.topTen(id, c) });
@@ -65,9 +87,21 @@ export function usePeopleSearch(q: string) {
 }
 
 export function useMediaSearch(q: string, categories?: Category[]) {
-  const d = useDebounced(q.trim(), 400);
+  const d = useDebounced(q.trim(), 300);
   const near = useNear();
-  return useQuery({ queryKey: ['media', d, categories ?? 'all', local(categories ?? ['food']) ? (near?.label ?? '') : ''], queryFn: () => repo.searchMedia(d, categories), enabled: d.length >= 2 });
+  const enabled = d.length >= 2;
+  const scope = categories?.join(',') ?? 'all';
+  const { data, isFetching, isLoading } = useQuery({
+    queryKey: ['media', d, scope, local(categories ?? ['food']) ? (near?.label ?? '') : ''],
+    queryFn: () => repo.searchMedia(d, categories),
+    enabled,
+    staleTime: 10 * 60 * 1000,
+    // While you keep typing, the last results stay up. Never across a change of category.
+    placeholderData: (old, q0) => (q0?.queryKey[2] === scope ? old : undefined),
+  });
+  // The text has changed but the search has not started yet: count that as searching too.
+  const waiting = q.trim().length >= 2 && q.trim() !== d;
+  return { data: enabled ? data : undefined, isFetching: isFetching || waiting, isLoading };
 }
 
 function useInvalidate() {
@@ -75,18 +109,62 @@ function useInvalidate() {
   return (...keys: string[]) => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 }
 
+/** Undo for an instant change: remembers these queries as they were, and puts them back if the save fails. */
+async function snapshot(qc: QueryClient, ...keys: string[]) {
+  await Promise.all(keys.map((k) => qc.cancelQueries({ queryKey: [k] })));
+  const before = keys.flatMap((k) => qc.getQueriesData({ queryKey: [k] }));
+  return () => before.forEach(([key, data]) => qc.setQueryData(key, data));
+}
+
+/** Save or unsave. The button and your list change at once. */
 export function useToggleSave() {
   const inv = useInvalidate();
+  const qc = useQueryClient();
   return useMutation({
+    mutationKey: ['save'],
+    onMutate: async ({ item, saved }: { item: Item; saved: boolean; recommendedBy?: string }) => {
+      const undo = await snapshot(qc, 'saved', 'lists');
+      const kind = listKindFor[item.category];
+      qc.setQueryData<Record<string, ListKind>>(['saved'], (old) => {
+        if (!old) return old;
+        const next = { ...old };
+        if (saved) delete next[item.id];
+        else next[item.id] = kind;
+        return next;
+      });
+      qc.setQueryData<ListEntry[]>(['lists', kind], (old) => {
+        if (!old) return old;
+        const rest = old.filter((e) => e.item.id !== item.id);
+        return saved ? rest : [{ item, kind }, ...rest];
+      });
+      return { undo };
+    },
+    onError: (_e, _v, ctx) => ctx?.undo(),
     mutationFn: async (a: { item: Item; saved: boolean; recommendedBy?: string }) =>
       a.saved ? repo.unsaveItem(a.item.id) : repo.saveItem(a.item, a.recommendedBy),
-    onSuccess: () => inv('saved', 'lists', 'matches'),
+    // Several quick taps: refresh once, after the last one.
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['save'] }) === 1) inv('saved', 'lists', 'matches');
+    },
   });
 }
 
 export function useSetDone() {
   const inv = useInvalidate();
-  return useMutation({ mutationFn: (a: { id: string; done: boolean }) => repo.setDone(a.id, a.done), onSuccess: () => inv('lists') });
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: ['done'],
+    mutationFn: (a: { id: string; done: boolean }) => repo.setDone(a.id, a.done),
+    onMutate: async ({ id, done }) => {
+      const undo = await snapshot(qc, 'lists');
+      qc.setQueriesData<ListEntry[]>({ queryKey: ['lists'] }, (old) => old?.map((e) => (e.item.id === id ? { ...e, doneAt: done ? new Date().toISOString() : undefined } : e)));
+      return { undo };
+    },
+    onError: (_e, _v, ctx) => ctx?.undo(),
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['done'] }) === 1) inv('lists');
+    },
+  });
 }
 
 export function usePostCheckIn() {
@@ -210,14 +288,15 @@ export function useReact() {
   });
 }
 
-export const useChats = () => useQuery({ queryKey: ['chats'], queryFn: () => repo.chats(), refetchInterval: 30_000 });
+/** Pass true from one place that stays open. Every other reader shares its answer, so the badge does not multiply the requests. */
+export const useChats = (poll = false) => useQuery({ queryKey: ['chats'], queryFn: () => repo.chats(), refetchInterval: poll ? 30_000 : false });
 /** Unread messages across all chats, for the header badge. */
 export const useUnreadChats = () => (useChats().data ?? []).reduce((n, c) => n + c.unread, 0);
 
-/** Messages of one chat. Listens for new ones and also checks every few seconds as a backup. */
+/** Messages of one chat. New ones arrive live. The slow check is a backup for a dropped connection. */
 export function useMessages(chatId: string) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['messages', chatId], queryFn: () => repo.messages(chatId), enabled: !!chatId, refetchInterval: 6000 });
+  const q = useQuery({ queryKey: ['messages', chatId], queryFn: () => repo.messages(chatId), enabled: !!chatId, refetchInterval: 15_000 });
   useEffect(() => {
     if (!chatId) return;
     return repo.onMessage(chatId, () => qc.invalidateQueries({ queryKey: ['messages', chatId] }));
@@ -225,12 +304,26 @@ export function useMessages(chatId: string) {
   return q;
 }
 
+/** Send a message. The bubble shows at once and leaves again if the send fails. */
 export function useSendMessage(chatId: string) {
   const qc = useQueryClient();
+  const { profile } = useAuth();
+  const key = ['messages', chatId];
   return useMutation({
+    mutationKey: ['send', chatId],
+    // One at a time, so messages land in the order you wrote them.
+    scope: { id: `send-${chatId}` },
     mutationFn: ({ body, item }: { body: string; item?: Item }) => repo.sendMessage(chatId, body, item),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['messages', chatId] });
+    onMutate: async ({ body, item }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const id = `sending-${Date.now()}-${Math.random()}`;
+      if (profile) qc.setQueryData<Message[]>(key, (old) => (old ? [...old, { id, chatId, sender: profile, mine: true, body, item, createdAt: new Date().toISOString() }] : old));
+      return { id };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData<Message[]>(key, (old) => old?.filter((m) => m.id !== ctx?.id)),
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['send', chatId] }) !== 1) return;
+      qc.invalidateQueries({ queryKey: key });
       qc.invalidateQueries({ queryKey: ['chats'] });
     },
   });

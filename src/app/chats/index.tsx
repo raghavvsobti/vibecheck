@@ -39,7 +39,7 @@ function Row({ chat }: { chat: Chat }) {
 export default function Chats() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const chats = useChats();
+  const chats = useChats(true);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>

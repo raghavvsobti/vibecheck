@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { HeaderButton } from '@/components/AppHeader';
 import { BirthdayBanner } from '@/components/Birthdays';
@@ -16,9 +16,10 @@ import { Screen } from '@/components/Screen';
 import { DeckSkeleton, FeedSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
 import { Chip, EmptyState, PressScale, RetryButton } from '@/components/ui';
-import { useFeed, useFriendsPicks, useMyItems, useSavedIds, useToggleSave, useTrending } from '@/hooks/data';
+import { useFeed, useFriendBirthdays, useFriendsPicks, useMyItems, useSavedIds, useToggleSave, useTrending } from '@/hooks/data';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { buildDeck, dayWord, defaultIntent, groupByItem, intents, type Group } from '@/lib/home';
+import { upcoming } from '@/lib/birthdays';
 import { useAuth } from '@/state/auth';
 import { useFeedLayout, usePassed } from '@/state/prefs';
 import { display, useTheme } from '@/theme';
@@ -36,7 +37,8 @@ export default function Home() {
   const saved = useSavedIds();
   const toggle = useToggleSave();
   const [passed, pass] = usePassed();
-  const [layout, setLayout] = useFeedLayout();
+  const [layout] = useFeedLayout();
+  const birthdayToday = upcoming(useFriendBirthdays().data ?? [], 0).length > 0;
   const compact = layout === 'compact';
   // Until you pick a mood yourself, home opens on the one that fits the hour, or the first that has cards.
   const [picked, setPicked] = useState<number | null>(null);
@@ -73,6 +75,14 @@ export default function Home() {
     pass(g.item.id);
   };
 
+  // The game and the throwback sit between posts. A short feed gets them after its last post.
+  const extra = (i: number, gameAt: number, backAt: number, count: number) => (
+    <>
+      {i === Math.min(gameAt, count - 1) && picks.data ? <GuessVibe picks={picks.data} meId={profile?.id} /> : null}
+      {i === Math.min(backAt, count - 1) ? <Throwback enabled={!isLoading} /> : null}
+    </>
+  );
+
   return (
     <Screen
       title="Home"
@@ -83,10 +93,7 @@ export default function Home() {
       refreshing={isRefetching}
       onNearEnd={() => setLimit((n) => (n < total ? n + step : n))}
       headerRight={
-        <>
-          <HeaderButton icon="paper-plane-outline" label="Send a pick to friends" onPress={() => router.push('/send')} />
-          <HeaderButton icon={compact ? 'albums-outline' : 'list-outline'} label={compact ? 'Show big posts' : 'Show compact list'} onPress={() => setLayout(compact ? 'expanded' : 'compact')} />
-        </>
+        <HeaderButton icon="paper-plane-outline" label="Send a pick to friends" onPress={() => router.push('/send')} />
       }
     >
       <Text accessibilityRole="header" style={{ ...display, fontSize: 38, lineHeight: 39, letterSpacing: -1.4, color: colors.text, marginTop: 4 }}>{`What are we doing ${dayWord()}?`}</Text>
@@ -98,10 +105,8 @@ export default function Home() {
       {picks.isLoading ? <DeckSkeleton /> : <Deck groups={deck} onSave={onSave} onPass={onPass} />}
 
       <UpdateCard />
-      <MatchBanner />
-      <BirthdayBanner />
-      {picks.data ? <GuessVibe picks={picks.data} meId={profile?.id} /> : null}
-      <Throwback enabled={!isLoading} />
+      {/* One banner at a time, so friends' posts stay within a flick. A birthday only lasts a day, so it goes first. */}
+      {birthdayToday ? <BirthdayBanner /> : <MatchBanner />}
 
       {isLoading ? (
         <FeedSkeleton count={2} />
@@ -126,11 +131,21 @@ export default function Home() {
             <EmptyState title="No matches" body="Clear a filter to see everything." />
           ) : compact ? (
             <View style={{ gap: 10 }}>
-              {rows.slice(0, limit).map((c) => <CompactFeedCard key={c.id} checkIn={c} mine={c.user.id === profile?.id} />)}
+              {rows.slice(0, limit).map((c, i) => (
+                <Fragment key={c.id}>
+                  <CompactFeedCard checkIn={c} mine={c.user.id === profile?.id} />
+                  {extra(i, 4, 9, rows.length)}
+                </Fragment>
+              ))}
             </View>
           ) : (
             <View style={{ gap: 14 }}>
-              {groups.slice(0, limit).map((g) => <GroupedPost key={g.item.id} group={g} meId={profile?.id} />)}
+              {groups.slice(0, limit).map((g, i) => (
+                <Fragment key={g.item.id}>
+                  <GroupedPost group={g} meId={profile?.id} />
+                  {extra(i, 1, 3, groups.length)}
+                </Fragment>
+              ))}
             </View>
           )}
         </>

@@ -17,7 +17,7 @@ export const imgSource = (uri: string) => (Platform.OS === 'web' ? { uri } : { u
 export function NetImage({ uri, style, fallback = '#2A2A2A', ...rest }: { uri?: string; style?: StyleProp<ImageStyle>; fallback?: string } & Omit<ImageProps, 'source' | 'style'>) {
   const [failed, setFailed] = useState(false);
   if (!uri || failed) return <View style={[{ backgroundColor: fallback }, style as object]} />;
-  return <Image {...rest} source={imgSource(uri)} style={style} transition={250} onError={() => setFailed(true)} />;
+  return <Image {...rest} source={imgSource(uri)} style={style} cachePolicy="memory-disk" transition={150} onError={() => setFailed(true)} />;
 }
 
 const ICON: Record<Item['category'], keyof typeof Ionicons.glyphMap> = {
@@ -45,7 +45,8 @@ export function Poster({ item, width, height, radius = 8, backdrop = false }: { 
           source={imgSource(uri)}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           contentFit="cover"
-          transition={250}
+          cachePolicy="memory-disk"
+          transition={150}
           accessibilityLabel={item.title}
           onError={() => setFailed(true)}
         />

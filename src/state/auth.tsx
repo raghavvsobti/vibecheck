@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { forgetScreens, restoreScreens, setScreensOwner, watchScreens } from '@/lib/queryCache';
 import { repo } from '@/lib/repo';
 import { supabase } from '@/lib/supabase';
 import type { Profile, ProfileInput } from '@/lib/types';
@@ -77,29 +79,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [linkError, setLinkError] = useState('');
   const [loadError, setLoadError] = useState('');
 
+  /** Whose saved screens the app opened with, if any. */
+  const shownFor = useRef<string | null>(null);
+  const forget = useCallback(() => {
+    shownFor.current = null;
+    setProfile(null);
+    setStatus('signedOut');
+    qc.clear();
+    return forgetScreens();
+  }, [qc]);
+
   const load = useCallback(async () => {
     try {
       const p = await repo.getMyProfile();
+      // The saved screens belong to another account: drop them before anything shows.
+      if (shownFor.current && shownFor.current !== p?.id) {
+        qc.clear();
+        await forgetScreens();
+      }
+      shownFor.current = p?.id ?? null;
       setProfile(p);
       setStatus(p ? 'ready' : 'needsProfile');
     } catch (e) {
       // A network error must not sign a valid user out. Only a missing session does.
       const msg = e instanceof Error ? e.message : String(e);
       setLoadError(msg);
-      if (msg === 'Not signed in') setStatus('signedOut');
+      if (msg === 'Not signed in') await forget();
+      // The last visit is on screen. Leave it there: each list refreshes when the connection returns.
+      else if (shownFor.current) return;
       else if (/network|fetch|timed? ?out|connection/i.test(msg)) setStatus('offline');
       else setStatus('serverError');
     }
-  }, []);
+  }, [qc, forget]);
+
+  // Saved screens follow the signed-in account. The demo keeps its own data on the phone already.
+  useEffect(() => {
+    setScreensOwner(supabase && status === 'ready' ? profile : null);
+  }, [status, profile]);
+  useEffect(() => (supabase ? watchScreens(qc) : undefined), [qc]);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       if (supabase) {
-        const { data } = await supabase.auth.getSession();
+        // Open on what you saw last time. The session check and the refresh run behind it.
+        const last = await restoreScreens(qc);
+        if (!alive) return;
+        if (last) {
+          shownFor.current = last.id;
+          setProfile(last);
+          setStatus('ready');
+        }
+        const { data, error } = await supabase.auth.getSession();
         if (!alive) return;
         if (data.session) await load();
-        else setStatus('signedOut');
+        else if (error && isAuthRetryableFetchError(error)) {
+          // No signal, and the session needs a refresh. That is offline, not signed out.
+          setLoadError(error.message);
+          if (!last) setStatus('offline');
+        } else await forget();
       } else {
         const flag = await AsyncStorage.getItem(DEMO_FLAG);
         if (!alive) return;
@@ -122,18 +160,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     Linking.getInitialURL().then(fromLink);
     const linkSub = Linking.addEventListener('url', (e) => fromLink(e.url));
     const sub = supabase?.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
-        setProfile(null);
-        setStatus('signedOut');
-        qc.clear();
-      }
+      if (event === 'SIGNED_OUT') forget();
     });
     return () => {
       alive = false;
       sub?.data.subscription.unsubscribe();
       linkSub.remove();
     };
-  }, [load, qc]);
+  }, [load, qc, forget]);
 
   const value = useMemo<AuthValue>(
     () => ({
@@ -194,19 +228,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signOut() {
         await repo.signOut();
         await AsyncStorage.removeItem(DEMO_FLAG);
-        setProfile(null);
-        setStatus('signedOut');
-        qc.clear();
+        await forget();
       },
       async deleteAccount() {
         await repo.deleteAccount();
         await AsyncStorage.removeItem(DEMO_FLAG);
-        setProfile(null);
-        setStatus('signedOut');
-        qc.clear();
+        await forget();
       },
     }),
-    [status, profile, load, qc, linkError, loadError],
+    [status, profile, load, qc, linkError, loadError, forget],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -51,4 +51,36 @@ const native = {
   },
 };
 
-export const sessionStorage = Platform.OS === 'web' ? AsyncStorage : native;
+/**
+ * Supabase asks for the session before every request, and the keystore takes a few milliseconds and several reads each time.
+ * Keep the last value in memory. Writes still go to the keystore, one after the other.
+ */
+const memory = new Map<string, Promise<string | null>>();
+let writes: Promise<unknown> = Promise.resolve();
+const queue = (job: () => Promise<void>) => {
+  const next = writes.then(job, job);
+  writes = next.catch(() => {});
+  return next;
+};
+const cached = {
+  getItem(key: string): Promise<string | null> {
+    let v = memory.get(key);
+    if (!v) {
+      v = native.getItem(key);
+      memory.set(key, v);
+      // A failed read is not an answer. Try the keystore again next time.
+      v.catch(() => memory.delete(key));
+    }
+    return v;
+  },
+  setItem(key: string, value: string): Promise<void> {
+    memory.set(key, Promise.resolve(value));
+    return queue(() => native.setItem(key, value));
+  },
+  removeItem(key: string): Promise<void> {
+    memory.set(key, Promise.resolve(null));
+    return queue(() => native.removeItem(key));
+  },
+};
+
+export const sessionStorage = Platform.OS === 'web' ? AsyncStorage : cached;

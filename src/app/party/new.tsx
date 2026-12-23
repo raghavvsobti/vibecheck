@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
@@ -10,6 +11,7 @@ import { Avatar, EmptyState, PressScale, SectionLabel } from '@/components/ui';
 import { useFriends, usePartyActions } from '@/hooks/data';
 import { DateSheet, PickerField, TimeSheet, dateLabel, sameDay, timeLabel } from '@/components/DatePicker';
 import { avatarColor, initials } from '@/lib/format';
+import { cachedItem } from '@/lib/cachedItem';
 import { repo } from '@/lib/repo';
 import { categoryLabel, partyKinds, type Category, type Item, type PartyKind } from '@/lib/types';
 import type { Source } from '@/components/TitlePicker';
@@ -104,6 +106,7 @@ function dayChoices(now = new Date()): [string, Date][] {
 
 /** Plan a watch party: a title, when, where, and which friends to invite. */
 export default function NewParty() {
+  const qc = useQueryClient();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ itemId?: string; kind?: PartyKind; invite?: string }>();
@@ -140,7 +143,10 @@ export default function NewParty() {
 
   useEffect(() => {
     if (!params.itemId) return;
-    repo.itemDetails(params.itemId).then((d) => pick(d.item)).catch(() => setPicking(true));
+    // Coming from a title page, it is already in memory. No need to ask the server again.
+    const known = cachedItem(qc, params.itemId);
+    const found = known ? Promise.resolve(known) : repo.itemDetails(params.itemId).then((d) => d.item);
+    found.then(pick).catch(() => setPicking(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.itemId]);
 

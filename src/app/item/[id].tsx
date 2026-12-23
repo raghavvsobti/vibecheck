@@ -19,6 +19,7 @@ import { imgSource, NetImage, Poster } from '@/components/Poster';
 import { Sticker } from '@/components/fx/Sticker';
 import { VibeCheckHeader } from '@/components/Vibe';
 import { TrailerPlayer } from '@/components/TrailerPlayer';
+import { Bone } from '@/components/Skeleton';
 import { Avatar, PressScale, Separator, usePop } from '@/components/ui';
 import { useItemDetails, useSavedIds, useToggleSave } from '@/hooks/data';
 import { avatarColor, deviceRegion, initials } from '@/lib/format';
@@ -48,7 +49,7 @@ export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { data, isLoading } = useItemDetails(id);
+  const { data, isLoading, loadingMore } = useItemDetails(id);
   const { data: savedMap } = useSavedIds();
   const toggle = useToggleSave();
   const [playing, setPlaying] = useState(false);
@@ -114,7 +115,28 @@ export default function ItemDetail() {
             </Animated.View>
           ) : null}
 
-          <Verdicts data={data} />
+          {data.partial ? (
+            <View style={{ backgroundColor: colors.card, borderRadius: 26, padding: 18, gap: 14 }}>
+              <Bone w="45%" h={22} />
+              <Bone h={12} />
+              <Bone h={12} />
+              <Bone w="70%" h={12} />
+            </View>
+          ) : (
+            <Animated.View entering={fade()}>
+              <Verdicts data={data} />
+            </Animated.View>
+          )}
+
+          {/* Trailer, cast and photos come from outside sources and take longer than your friends' verdicts. */}
+          {loadingMore ? (
+            <View accessibilityLabel="Loading details" style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, gap: 10 }}>
+              <Bone w="35%" h={16} />
+              <Bone h={12} />
+              <Bone h={12} />
+              <Bone w="60%" h={12} />
+            </View>
+          ) : null}
 
           {data.providers.length > 0 ? (
             <Card title={`Where to watch${data.providers.some((p) => p.logoUrl) ? ` in ${deviceRegion()}` : ''}`}>

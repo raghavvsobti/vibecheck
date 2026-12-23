@@ -9,6 +9,7 @@ import type {
   Reaction,
   Item,
   ItemDetails,
+  ItemExtras,
   ListEntry,
   ListKind,
   Match,
@@ -55,7 +56,10 @@ export interface Repo {
   /** What's popular right now for these categories (check-in picks). */
   trending(categories: Category[]): Promise<Item[]>;
   searchMedia(q: string, categories?: Category[]): Promise<Item[]>;
+  /** The title and what your circle said about it. From our own database, so it is quick. */
   itemDetails(itemId: string): Promise<ItemDetails>;
+  /** Trailer, cast, photos and where to watch. From outside sources, so it takes longer. */
+  itemExtras(itemId: string): Promise<ItemExtras>;
 
   feed(): Promise<CheckIn[]>;
   /** Your friends' check-ins (not yours), newest first, for the Friends' picks search. */
@@ -95,6 +99,8 @@ export interface Repo {
   profileView(userId: string): Promise<ProfileView>;
   /** Every check-in someone made in one category, newest first. Same privacy as their profile. */
   history(userId: string, category: Category): Promise<CheckIn[]>;
+  /** Every check-in someone made, all categories, newest first. */
+  allHistory(userId: string): Promise<CheckIn[]>;
   topTen(userId: string, category: Category): Promise<Item[]>;
   setTopTen(category: Category, items: Item[]): Promise<void>;
   tasteMatch(userId: string, category: Category): Promise<number | null>;

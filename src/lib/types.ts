@@ -200,10 +200,10 @@ export type WatchPrompt = { id: string; item: Item; provider: string; finishedAt
 
 export type Provider = { name: string; type: 'flatrate' | 'rent' | 'buy'; logoUrl?: string; link?: string };
 
+export type ItemExtras = { item?: Item; providers: Provider[]; info: ItemInfo };
+
 export type ItemDetails = {
   item: Item;
-  providers: Provider[];
-  info: ItemInfo;
   counts: Record<Verdict, number>;
   notes: CheckIn[];
   myVerdict?: Verdict;

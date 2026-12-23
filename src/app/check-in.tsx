@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
-import { KeyboardSafe } from '@/components/KeyboardSafe';
+import { KeyboardSafe, useKeyboardOpen } from '@/components/KeyboardSafe';
 import Animated, { FadeIn, ZoomIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckInDetails, type Details } from '@/components/CheckInDetails';
@@ -63,6 +63,7 @@ const QUICK: Record<'food' | 'fun', [string, keyof typeof Ionicons.glyphMap, str
 export default function CheckInSheet() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const kbOpen = useKeyboardOpen();
   const params = useLocalSearchParams<{ itemId?: string; promptId?: string; to?: string; editId?: string }>();
   const editing = !!params.editId;
   const [loadingEdit, setLoadingEdit] = useState(editing);
@@ -76,7 +77,9 @@ export default function CheckInSheet() {
   // An item was asked for but is still loading: show a spinner, never the search screen.
   const waiting = !!params.itemId && !item && !itemFailed;
   const [q, setQ] = useState('');
-  const [verdict, setVerdict] = useState<Verdict>('loved');
+  // Nothing is picked for you. A default here would fill the app with ratings nobody chose.
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [more, setMore] = useState(false);
   const [note, setNote] = useState('');
   const [isPublic, setPublic] = useState(false);
   const [inFeed, setInFeed] = useState(true);
@@ -137,7 +140,7 @@ export default function CheckInSheet() {
   }, [params.editId]);
 
   const submit = () => {
-    if (!item) return;
+    if (!item || !verdict) return;
     setError('');
     const input = {
       item,
@@ -166,7 +169,7 @@ export default function CheckInSheet() {
       });
   };
 
-  if (checked && item) {
+  if (checked && item && verdict) {
     const wall = colors.verdictSolid[verdict];
     const on = onVerdict[verdict];
     return (
@@ -184,16 +187,16 @@ export default function CheckInSheet() {
 
   return (
     <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 30, gap: 18 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: (item ? 0 : insets.bottom) + 30, gap: 18 }}>
       <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.back()} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontSize: 17, color: colors.link }}>Cancel</Text></Pressable>
         <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{editing ? 'Edit check-in' : 'Check In'}</Text>
-        <Pressable onPress={submit} disabled={!item || busy} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', opacity: item ? 1 : 0.4 }}>
-          {busy ? <ActivityIndicator color={colors.link} /> : <Text style={{ fontSize: 17, fontWeight: '600', color: colors.link }}>{editing ? 'Save' : 'Post'}</Text>}
-        </Pressable>
+        {/* Same width as Cancel, so the title stays in the middle. */}
+        <View style={{ width: 54 }} />
       </View>
 
+      {error && !item ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{error}</Text> : null}
       {loadingEdit || waiting ? <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} /> : null}
       {!item && !editing && !waiting ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -265,7 +268,7 @@ export default function CheckInSheet() {
                   key={v}
                   v={v}
                   selected={v === verdict}
-                  anyPicked
+                  anyPicked={!!verdict}
                   onPress={() => {
                     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
                     setVerdict(v);
@@ -281,6 +284,17 @@ export default function CheckInSheet() {
 
           <View style={{ backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' }}>
             <TextInput value={note} onChangeText={setNote} placeholder="Add a note for your friends" placeholderTextColor={colors.muted} multiline accessibilityLabel="Note" style={{ minHeight: 64, paddingHorizontal: 16, paddingTop: 14, fontSize: 17, color: colors.text }} />
+            <Separator />
+            <PressScale haptic={false} onPress={() => setMore((m) => !m)} accessibilityRole="button" accessibilityState={{ expanded: more }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56, paddingVertical: 8 }}>
+              <Ionicons name={isPublic && canPublic ? 'globe-outline' : 'people-outline'} size={20} color={colors.muted} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 17, color: colors.text }}>Who sees this</Text>
+                <Text style={{ fontSize: 13, color: colors.muted }}>{[isPublic && canPublic ? 'Anyone' : 'Friends', inFeed ? 'in the Feed' : 'only on your profile', ...(notify && inFeed && !editing ? ['with an alert'] : [])].join(', ')}</Text>
+              </View>
+              <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+            </PressScale>
+            {more ? (
+            <Animated.View entering={fade()}>
             <Separator />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, minHeight: 48 }}>
               <Text style={{ fontSize: 17, color: colors.text }}>Share publicly</Text>
@@ -302,10 +316,10 @@ export default function CheckInSheet() {
               </View>
               <Toggle value={notify && inFeed} disabled={!inFeed} onValueChange={setNotify} trackColor={{ true: colors.accent }} accessibilityLabel="Notify friends" />
             </View>}
+            {canPublic ? null : <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, paddingBottom: 14 }}>Your profile is private, so only friends see this. Change it in Settings.</Text>}
+            </Animated.View>
+            ) : null}
           </View>
-          <Text style={{ fontSize: 13, color: colors.muted, paddingHorizontal: 16, marginTop: -10 }}>
-            {!canPublic ? 'Your profile is private, so only friends see this. Change it in Settings.' : isPublic ? 'Anyone can see this on your public profile.' : 'Only your friends see this check-in.'}
-          </Text>
 
           {!editing && (friends.data?.length ?? 0) > 0 ? (
             <View>
@@ -325,7 +339,6 @@ export default function CheckInSheet() {
               </ScrollView>
             </View>
           ) : null}
-          {error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{error}</Text> : null}
           {editing ? (
             <PressScale onPress={() => setConfirmDelete(true)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
               <Text style={{ fontSize: 17, fontWeight: '600', color: colors.accent }}>Delete check-in</Text>
@@ -347,6 +360,14 @@ export default function CheckInSheet() {
         </>
       ) : null}
     </ScrollView>
+    {item ? (
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: (kbOpen ? 0 : insets.bottom) + 10, gap: 8, backgroundColor: colors.bg, borderTopWidth: 0.5, borderTopColor: colors.sep }}>
+        {error ? <Text style={{ color: colors.accent, fontSize: 14, textAlign: 'center' }}>{error}</Text> : null}
+        <PressScale onPress={submit} disabled={!verdict || busy} accessibilityRole="button" accessibilityState={{ disabled: !verdict || busy }} style={{ minHeight: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: verdict ? colors.accent : colors.fill }}>
+          {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ fontSize: 17, fontWeight: '700', color: verdict ? colors.onAccent : colors.muted }}>{!verdict ? 'Pick a sticker first' : editing ? 'Save' : 'Post'}</Text>}
+        </PressScale>
+      </View>
+    ) : null}
     </KeyboardSafe>
   );
 }

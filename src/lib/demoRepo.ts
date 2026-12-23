@@ -354,6 +354,20 @@ export const demoRepo: Repo = {
     const s = await S();
     const item = itemOf(s, id);
     await hydrate(s, [item.id]);
+    const visible = visibleIds(s);
+    const rows = s.checkIns.filter((c) => c.itemId === id && visible.includes(c.userId));
+    const counts: Record<Verdict, number> = { loved: 0, liked: 0, timepass: 0, skip: 0 };
+    rows.forEach((c) => (counts[c.verdict] += 1));
+    return {
+      item,
+      counts,
+      notes: rows.filter((c) => c.note && c.userId !== ME).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3).map((c) => toCheckIn(s, c)),
+      myVerdict: rows.find((c) => c.userId === ME)?.verdict,
+    };
+  },
+  async itemExtras(id) {
+    const s = await S();
+    const item = itemOf(s, id);
     let info: ItemInfo = emptyInfo();
     if (isFreeSource(item.source)) {
       try {
@@ -365,19 +379,7 @@ export const demoRepo: Repo = {
         // Offline or source down: the page still shows what is stored.
       }
     }
-    const visible = visibleIds(s);
-    const rows = s.checkIns.filter((c) => c.itemId === id && visible.includes(c.userId));
-    const counts: Record<Verdict, number> = { loved: 0, liked: 0, timepass: 0, skip: 0 };
-    rows.forEach((c) => (counts[c.verdict] += 1));
-    const providers = info.streaming.map((name) => ({ name, type: 'flatrate' as const }));
-    return {
-      item,
-      providers,
-      info,
-      counts,
-      notes: rows.filter((c) => c.note && c.userId !== ME).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3).map((c) => toCheckIn(s, c)),
-      myVerdict: rows.find((c) => c.userId === ME)?.verdict,
-    };
+    return { item, providers: info.streaming.map((name) => ({ name, type: 'flatrate' as const })), info };
   },
 
   async feed() {
@@ -619,6 +621,14 @@ export const demoRepo: Repo = {
       .map((c) => toCheckIn(s, c))
       .filter((c) => cats.includes(c.item.category))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+  async allHistory(userId) {
+    const s = await S();
+    const id = userId === 'me' ? ME : userId;
+    if (s.blocked.includes(id)) return [];
+    const rows = s.checkIns.filter((c) => c.userId === id);
+    await hydrate(s, rows.map((c) => c.itemId));
+    return rows.map((c) => toCheckIn(s, c)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
   async topTen(userId, category) {
     const s = await S();

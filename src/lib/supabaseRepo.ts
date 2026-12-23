@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
 import { File } from 'expo-file-system';
 import { shareRemoteFile } from './files';
@@ -37,9 +38,10 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 }
 
 async function uid(): Promise<string> {
-  const { data } = await sb().auth.getSession();
+  const { data, error } = await sb().auth.getSession();
   const id = data.session?.user.id;
-  if (!id) throw new Error('Not signed in');
+  // With no signal an expired session cannot refresh. You are offline then, not signed out.
+  if (!id) throw new Error(error && isAuthRetryableFetchError(error) ? 'Network request failed' : 'Not signed in');
   return id;
 }
 
@@ -73,18 +75,14 @@ const toItem = (r: any): Item => ({
 // Items saved before genres existed get them filled in by the media function, a few at a time.
 const genreAsked = new Set<string>();
 const coordsAsked = new Set<string>();
-async function fillGenres(items: Item[], wait: boolean) {
+/** Runs in the background. A screen never waits for it: the genres are in the database for the next load. */
+function fillGenres(items: Item[]) {
   const ids = [...new Set(items.filter((i) => !i.genres?.length && !genreAsked.has(i.id)).map((i) => i.id))].slice(0, 8);
   if (!ids.length) return;
   ids.forEach((id) => genreAsked.add(id));
-  const call = sb()
+  sb()
     .functions.invoke('media', { body: { action: 'genres', itemIds: ids, country: deviceRegion() } })
-    .then(({ data }) => {
-      const got = (data?.genres ?? {}) as Record<string, string[]>;
-      for (const it of items) if (got[it.id]?.length) it.genres = got[it.id];
-    })
     .catch(() => {});
-  if (wait) await Promise.race([call, new Promise((r) => setTimeout(r, 5000))]);
 }
 
 const toCheckIn = (r: any): CheckIn => ({
@@ -161,7 +159,23 @@ const detailCols = (input: CheckInInput) => ({
 
 type FriendRow = { other: string; status: 'pending' | 'accepted'; requestedBy: string; createdAt: string };
 
-async function friendRows(me: string): Promise<FriendRow[]> {
+// Most screens start by asking who your friends are. Screens that load together share one answer.
+const FRIENDS_FOR = 15_000;
+let friendMemo: { me: string; at: number; rows: Promise<FriendRow[]> } | null = null;
+const forgetFriends = () => {
+  friendMemo = null;
+};
+function friendRows(me: string): Promise<FriendRow[]> {
+  if (friendMemo && friendMemo.me === me && Date.now() - friendMemo.at < FRIENDS_FOR) return friendMemo.rows;
+  const memo = { me, at: Date.now(), rows: loadFriendRows(me) };
+  friendMemo = memo;
+  memo.rows.catch(() => {
+    if (friendMemo === memo) friendMemo = null;
+  });
+  return memo.rows;
+}
+
+async function loadFriendRows(me: string): Promise<FriendRow[]> {
   const rows = check(await sb().from('friendships').select('user_a,user_b,status,requested_by,created_at').or(`user_a.eq.${me},user_b.eq.${me}`)) as any[];
   return rows.map((r) => ({ other: r.user_a === me ? r.user_b : r.user_a, status: r.status, requestedBy: r.requested_by, createdAt: r.created_at }));
 }
@@ -294,9 +308,13 @@ export const supabaseRepo: Repo = {
     const me = await uid();
     const term = cleanQuery(q);
     if (term.length < 2) return [];
-    const rows = check(await sb().from('profiles').select('*').or(`handle.ilike.%${term}%,display_name.ilike.%${term}%`).neq('id', me).limit(20)) as any[];
-    const rels = new Map((await friendRows(me)).map((f) => [f.other, f]));
-    const blocked = await myBlocks(me);
+    const [found, friends, blocked] = await Promise.all([
+      sb().from('profiles').select('*').or(`handle.ilike.%${term}%,display_name.ilike.%${term}%`).neq('id', me).limit(20),
+      friendRows(me),
+      myBlocks(me),
+    ]);
+    const rows = check(found) as any[];
+    const rels = new Map(friends.map((f) => [f.other, f]));
     return rows.map((r): Person => {
       const f = rels.get(r.id);
       const relation: Relation = blocked.has(r.id) ? 'blocked' : !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requestedBy === me ? 'requested' : 'incoming';
@@ -313,19 +331,23 @@ export const supabaseRepo: Repo = {
     const me = await uid();
     const [a, b] = pair(me, userId);
     check(await sb().from('friendships').insert({ user_a: a, user_b: b, requested_by: me, status: 'pending' }));
+    forgetFriends();
   },
   async acceptRequest(userId) {
     const me = await uid();
     const [a, b] = pair(me, userId);
     check(await sb().from('friendships').update({ status: 'accepted' }).eq('user_a', a).eq('user_b', b));
+    forgetFriends();
   },
   async removeFriend(userId) {
     const me = await uid();
     const [a, b] = pair(me, userId);
     check(await sb().from('friendships').delete().eq('user_a', a).eq('user_b', b));
+    forgetFriends();
   },
   async block(userId) {
     check(await sb().rpc('block_user', { target: userId }));
+    forgetFriends();
   },
   async unblock(userId) {
     const me = await uid();
@@ -351,43 +373,36 @@ export const supabaseRepo: Repo = {
   },
   async itemDetails(itemId) {
     const me = await uid();
-    const row = check(await sb().from('items').select('*').eq('id', itemId).single());
-    let item = toItem(row);
-    let providers: any[] = [];
-    let info = emptyInfo();
-    try {
-      const { data, error } = await sb().functions.invoke('media', { body: { action: 'details', itemId, country: deviceRegion() } });
-      if (!error && data) {
-        providers = data.providers ?? [];
-        if (data.info) info = { ...emptyInfo(), ...data.info };
-        if (data.item) item = toItem(data.item);
-      }
-    } catch {
-      // Details are optional. The screen still works without trailer and providers.
-    }
-    const ids = [me, ...(await acceptedFriendIds(me))];
+    const [found, friends] = await Promise.all([sb().from('items').select('*').eq('id', itemId).single(), acceptedFriendIds(me)]);
+    const item = toItem(check(found));
+    const ids = [me, ...friends];
     const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').eq('item_id', itemId).in('user_id', ids).order('created_at', { ascending: false })) as any[];
     const counts: Record<Verdict, number> = { loved: 0, liked: 0, timepass: 0, skip: 0 };
     const latest = new Map<string, any>();
     for (const r of rows) if (!latest.has(r.user_id)) latest.set(r.user_id, r);
     latest.forEach((r) => (counts[r.verdict as Verdict] += 1));
-    if (!providers.length) providers = info.streaming.map((name) => ({ name, type: 'flatrate' }));
     return {
       item,
-      providers,
-      info,
       counts,
       notes: [...latest.values()].filter((r) => r.note && r.user_id !== me).slice(0, 3).map(toCheckIn),
       myVerdict: latest.get(me)?.verdict,
     };
+  },
+  async itemExtras(itemId) {
+    const { data, error } = await sb().functions.invoke('media', { body: { action: 'details', itemId, country: deviceRegion() } });
+    if (error || !data) throw new Error('Details are not available right now.');
+    const info = { ...emptyInfo(), ...(data.info ?? {}) };
+    const providers = data.providers?.length ? data.providers : info.streaming.map((name: string) => ({ name, type: 'flatrate' as const }));
+    return { item: data.item ? toItem(data.item) : undefined, providers, info };
   },
 
   async feed() {
     const me = await uid();
     const ids = [me, ...(await acceptedFriendIds(me))];
     const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).eq('in_feed', true).order('created_at', { ascending: false }).limit(60)) as any[];
-    const out = await attachReactions(await attachWith(rows.map(toCheckIn), rows), me);
-    await fillGenres(out.map((c) => c.item), true);
+    const out = rows.map(toCheckIn);
+    await Promise.all([attachWith(out, rows), attachReactions(out, me)]);
+    fillGenres(out.map((c) => c.item));
     return out;
   },
   async friendsPicks() {
@@ -396,7 +411,7 @@ export const supabaseRepo: Repo = {
     if (!ids.length) return [];
     const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items(*)').in('user_id', ids).order('created_at', { ascending: false }).limit(500)) as any[];
     const out = await attachWith(rows.map(toCheckIn), rows);
-    await fillGenres(out.map((c) => c.item), true);
+    fillGenres(out.map((c) => c.item));
     return out;
   },
   async hot(categories) {
@@ -527,16 +542,14 @@ export const supabaseRepo: Repo = {
   async lists(kind: ListKind) {
     const me = await uid();
     const rows = check(await sb().from('list_items').select('item_id,kind,recommended_by,done_at').eq('user_id', me).eq('kind', kind).order('created_at', { ascending: false })) as any[];
-    const items = await itemsByIds(rows.map((r) => r.item_id));
-    const people = await profilesByIds(rows.map((r) => r.recommended_by).filter(Boolean));
+    const [items, people] = await Promise.all([itemsByIds(rows.map((r) => r.item_id)), profilesByIds(rows.map((r) => r.recommended_by).filter(Boolean))]);
     return rows
       .filter((r) => items.has(r.item_id))
       .map((r) => ({ item: items.get(r.item_id)!, kind: r.kind as ListKind, recommendedBy: r.recommended_by ? people.get(r.recommended_by) : undefined, doneAt: r.done_at ?? undefined }));
   },
   async matches() {
     const rows = check(await sb().rpc('list_matches')) as any[];
-    const items = await itemsByIds(rows.map((r) => r.item_id));
-    const people = await profilesByIds(rows.map((r) => r.friend_id));
+    const [items, people] = await Promise.all([itemsByIds(rows.map((r) => r.item_id)), profilesByIds(rows.map((r) => r.friend_id))]);
     return rows.filter((r) => items.has(r.item_id) && people.has(r.friend_id)).map((r) => ({ friend: people.get(r.friend_id)!, item: items.get(r.item_id)! }));
   },
   async savedIds() {
@@ -565,15 +578,20 @@ export const supabaseRepo: Repo = {
     const me = await uid();
     const id = userId === 'me' ? me : userId;
     // Someone who blocked you is hidden by the database, so this comes back empty.
-    const row = check(await sb().from('profiles').select('*').eq('id', id).maybeSingle());
+    const [found, rows, blocks, { count }, friendTotal] = await Promise.all([
+      sb().from('profiles').select('*').eq('id', id).maybeSingle(),
+      friendRows(me),
+      myBlocks(me),
+      sb().from('checkins').select('id', { count: 'exact', head: true }).eq('user_id', id),
+      sb().rpc('friend_count', { uid: id }),
+    ]);
+    const row = check(found);
     if (!row) throw new Error('This account is not available.');
     const profile = toProfile(row);
-    const rows = await friendRows(me);
     const f = rows.find((r) => r.other === id);
-    const blocked = id !== me && (await myBlocks(me)).has(id);
+    const blocked = id !== me && blocks.has(id);
     const relation: Relation = id === me ? 'self' : blocked ? 'blocked' : !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requestedBy === me ? 'requested' : 'incoming';
-    const { count } = await sb().from('checkins').select('id', { count: 'exact', head: true }).eq('user_id', id);
-    const friendCount = (check(await sb().rpc('friend_count', { uid: id })) as number | null) ?? 0;
+    const friendCount = (check(friendTotal) as number | null) ?? 0;
     return { profile, relation, checkinCount: count ?? 0, friendCount, canSee: relation === 'self' || relation === 'friend' || (profile.isPublic && relation !== 'blocked') };
   },
   async history(userId, category) {
@@ -584,6 +602,12 @@ export const supabaseRepo: Repo = {
     const rows = check(
       await sb().from('checkins').select('*, profile:profiles(*), item:items!inner(*)').eq('user_id', id).in('item.category', cats).order('created_at', { ascending: false }).limit(300),
     ) as any[];
+    return attachWith(rows.map(toCheckIn), rows);
+  },
+  async allHistory(userId) {
+    const me = await uid();
+    const id = userId === 'me' ? me : userId;
+    const rows = check(await sb().from('checkins').select('*, profile:profiles(*), item:items!inner(*)').eq('user_id', id).order('created_at', { ascending: false }).limit(1000)) as any[];
     return attachWith(rows.map(toCheckIn), rows);
   },
   async topTen(userId, category) {
@@ -603,20 +627,28 @@ export const supabaseRepo: Repo = {
 
   async activity() {
     const me = await uid();
-    const fr = (await friendRows(me)).filter((f) => f.status === 'pending' && f.requestedBy !== me);
-    const recsIn = check(await sb().from('recommendations').select('*').eq('to_user', me).order('created_at', { ascending: false }).limit(20)) as any[];
-    const recsOut = check(await sb().from('recommendations').select('*').eq('from_user', me).order('created_at', { ascending: false }).limit(30)) as any[];
-    let seen: any[] = [];
-    if (recsOut.length) {
-      seen = check(await sb().from('checkins').select('user_id,item_id,verdict,created_at').in('user_id', [...new Set(recsOut.map((r) => r.to_user))]).in('item_id', [...new Set(recsOut.map((r) => r.item_id))]).order('created_at', { ascending: false })) as any[];
-    }
-    const friendIds = await acceptedFriendIds(me);
+    const [rows, inRes, outRes] = await Promise.all([
+      friendRows(me),
+      sb().from('recommendations').select('*').eq('to_user', me).order('created_at', { ascending: false }).limit(20),
+      sb().from('recommendations').select('*').eq('from_user', me).order('created_at', { ascending: false }).limit(30),
+    ]);
+    const fr = rows.filter((f) => f.status === 'pending' && f.requestedBy !== me);
+    const friendIds = rows.filter((f) => f.status === 'accepted').map((f) => f.other);
+    const recsIn = check(inRes) as any[];
+    const recsOut = check(outRes) as any[];
     const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
-    const alerts = friendIds.length
-      ? (check(await sb().from('checkins').select('id,user_id,item_id,verdict,note,created_at').in('user_id', friendIds).eq('notify', true).gte('created_at', weekAgo).order('created_at', { ascending: false }).limit(20)) as any[])
-      : [];
-    const people = await profilesByIds([...fr.map((f) => f.other), ...recsIn.map((r) => r.from_user), ...recsOut.map((r) => r.to_user), ...alerts.map((a) => a.user_id)]);
-    const items = await itemsByIds([...recsIn.map((r) => r.item_id), ...recsOut.map((r) => r.item_id), ...alerts.map((a) => a.item_id)]);
+    const [seen, alerts] = await Promise.all([
+      recsOut.length
+        ? sb().from('checkins').select('user_id,item_id,verdict,created_at').in('user_id', [...new Set(recsOut.map((r) => r.to_user))]).in('item_id', [...new Set(recsOut.map((r) => r.item_id))]).order('created_at', { ascending: false }).then((r) => check(r) as any[])
+        : ([] as any[]),
+      friendIds.length
+        ? sb().from('checkins').select('id,user_id,item_id,verdict,note,created_at').in('user_id', friendIds).eq('notify', true).gte('created_at', weekAgo).order('created_at', { ascending: false }).limit(20).then((r) => check(r) as any[])
+        : ([] as any[]),
+    ]);
+    const [people, items] = await Promise.all([
+      profilesByIds([...fr.map((f) => f.other), ...recsIn.map((r) => r.from_user), ...recsOut.map((r) => r.to_user), ...alerts.map((a) => a.user_id)]),
+      itemsByIds([...recsIn.map((r) => r.item_id), ...recsOut.map((r) => r.item_id), ...alerts.map((a) => a.item_id)]),
+    ]);
     const out: ActivityEvent[] = [];
     for (const f of fr) {
       const from = people.get(f.other);
@@ -675,9 +707,11 @@ export const supabaseRepo: Repo = {
     const me = await uid();
     const rows = (check(await sb().rpc('chat_list')) ?? []) as any[];
     if (!rows.length) return [];
-    const mem = check(await sb().from('chat_members').select('chat_id,user_id').in('chat_id', rows.map((r) => r.chat_id))) as any[];
-    const people = await profilesByIds(mem.map((m) => m.user_id));
-    const items = await itemsByIds(rows.filter((r) => !r.last_body && r.last_item).map((r) => r.last_item));
+    const members = async () => {
+      const m = check(await sb().from('chat_members').select('chat_id,user_id').in('chat_id', rows.map((r) => r.chat_id))) as any[];
+      return [m, await profilesByIds(m.map((x) => x.user_id))] as const;
+    };
+    const [[mem, people], items] = await Promise.all([members(), itemsByIds(rows.filter((r) => !r.last_body && r.last_item).map((r) => r.last_item))]);
     return rows.map((r): Chat => ({
       id: r.chat_id,
       isGroup: !!r.is_group,
