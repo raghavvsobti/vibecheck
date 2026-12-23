@@ -4,9 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VibeCheck feature tour</title>
-<meta name="claude:search" content="A one-page website that presents VibeCheck, an app where friends rate movies, shows, books, games, food and places with four verdict stickers. Visitors scroll through every feature and play with small demos: a phone preview, a swipe deck, a guessing game, verdict styles and colour themes. Dark navy page with one mango accent, illustrated poster cards, sticker shapes, a sparkle trail behind the pointer and scroll animations. Also called a landing page or product site.">
+<meta name="claude:search" content="A one-page website that presents VibeCheck, an app where friends rate movies, shows, books, games, food and places with four verdict stickers. Visitors scroll through every feature and play with small demos: a phone preview, a swipe deck, a taste-based recommendation list, an invite demo, a guessing game, verdict styles and colour themes. Dark navy page with one mango accent, illustrated poster cards, sticker shapes, a sparkle trail behind the pointer and scroll animations. Also called a landing page or product site.">
 <link rel="icon" href="favicon.png">
 <meta name="description" content="VibeCheck: your friends rate what they watch, read, play, eat and visit. One sticker each.">
+<meta property="og:title" content="VibeCheck: loved it or skip it?">
+<meta property="og:description" content="Your friends rate what they watch, read, play, eat and visit. One sticker each.">
+<meta property="og:image" content="https://vibecheck-landing-nu.vercel.app/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
@@ -134,6 +139,28 @@ section h2{font-size:clamp(40px,7vw,96px);margin-bottom:18px}
 .dbtns button{min-height:52px;padding:0 26px;border-radius:99px;font-weight:800;background:var(--bg)}
 .dbtns .save{background:var(--accent);color:var(--ink)}
 #dmsg{text-align:center;min-height:24px;margin-top:10px;font-weight:600;color:var(--muted)}
+/* picks */
+.agree{display:grid;gap:8px;margin-top:26px;font-weight:600;max-width:440px}
+.agree output{color:var(--accent);font:800 20px/1 var(--display)}
+.agree span{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.agree input{width:100%;height:32px;accent-color:var(--accent);cursor:pointer}
+.fine .agree input{cursor:none}
+.ranks{display:grid;gap:12px;list-style:none;padding:0}
+.ranks li{display:grid;grid-template-columns:30px 64px 1fr;gap:16px;align-items:center;background:var(--card);border-radius:22px;padding:12px 18px 12px 14px;transition:background-color .6s}
+.ranks b{font:800 30px/1 var(--display);color:var(--accent);text-align:center}
+.ranks .ph{width:64px;height:84px;border-radius:12px}
+.ranks h3{font-size:23px;margin-bottom:5px}.ranks p{font-size:15px;line-height:1.35;color:var(--muted)}
+/* invite */
+.inv{background:var(--card);border-radius:22px;padding:24px;display:grid;gap:22px;transition:background-color .6s}
+.inv .bub{max-width:92%;font-size:16px}.inv .bub u{display:block;color:var(--accent);overflow-wrap:anywhere;text-underline-offset:3px}
+.pair{position:relative;height:150px}
+.pair .av{position:absolute;top:0;left:50%;width:150px;height:150px;font:800 30px var(--display);letter-spacing:-.03em;margin-left:-75px;transition:translate .7s cubic-bezier(.3,1.4,.5,1)}
+.pair .av:first-child{background:var(--chalk);color:var(--bg);translate:-88px 0}.pair .av:nth-child(2){background:var(--accent);color:var(--ink);translate:88px 0}
+.pair .av:first-child{padding-right:34px}.pair .av:nth-child(2){padding-left:34px}
+.pair.met .av:first-child{translate:-46px 0}.pair.met .av:nth-child(2){translate:46px 0}
+.pair svg{position:absolute;left:50%;top:16px;width:58px;height:118px;margin-left:-29px;fill:var(--hot);scale:0 1;transition:scale .15s}.pair.met svg{scale:1;transition:scale .3s .42s}
+.inv p{text-align:center;font-weight:700;min-height:26px}.inv .pill{justify-content:center;border:0}
+@media(max-width:420px){.pair .av{width:124px;height:124px;margin-left:-62px;font-size:25px}.pair .av:first-child{translate:-70px 0}.pair .av:nth-child(2){translate:70px 0}.pair.met .av:first-child{translate:-38px 0}.pair.met .av:nth-child(2){translate:38px 0}.pair svg{width:48px;height:98px;margin-left:-24px;top:13px}}
 /* feature wall */
 #features{padding-bottom:0}
 .hpin{position:relative}.hstick{position:sticky;top:0;height:100vh;display:flex;align-items:center;overflow:hidden}
@@ -159,6 +186,7 @@ section h2{font-size:clamp(40px,7vw,96px);margin-bottom:18px}
 .bars{display:grid;gap:7px}.bars div{display:grid;grid-template-columns:64px 1fr 22px;gap:8px;align-items:center;font-weight:600;font-size:13px}.bars i{height:8px;border-radius:9px;background:var(--accent);width:var(--w)}
 .story{display:flex;gap:4px}.story i{flex:1;height:4px;border-radius:9px;background:var(--line)}.story i:nth-child(-n+2){background:var(--chalk)}
 .huge{font:800 96px/.85 var(--display);letter-spacing:-.05em;color:var(--accent)}
+.q9{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.q9 .ph{width:100%;height:auto;aspect-ratio:3/4;border-radius:10px;display:grid;place-items:center}.q9 .stk{--s:58px;position:relative;z-index:1}
 .tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{padding:5px 12px;border-radius:99px;background:var(--bg);font-weight:700;font-size:13px}
 .pola{justify-self:center;background:#F6F1E4;color:#14110A;padding:9px 9px 12px;border-radius:6px;rotate:-3deg;width:190px;box-shadow:0 14px 30px rgba(0,0,0,.4);position:relative;font-weight:700;font-size:13px}.pola .ph{height:150px;margin-bottom:9px;border-radius:2px}.pola .stk{position:absolute;right:-22px;top:-18px;--s:64px}
 .tg{width:40px;height:24px;border-radius:99px;background:var(--line);position:relative;flex:none}.tg::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}.tg.on{background:var(--accent)}.tg.on::after{left:19px}
@@ -239,15 +267,15 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
 
 <nav aria-label="Sections">
   <a class="mark" href="#top" id="logo" aria-label="VibeCheck, back to top"><span class="lm" aria-hidden="true"><i></i><i></i></span>vibecheck</a>
-  <div class="links"><a href="#verdicts">Verdicts</a><a href="#tonight">Tonight</a><a href="#features">Features</a><a href="#play">Play</a><a href="#themes">Themes</a></div>
-  <a class="pill mag" href="https://github.com/raghavvsobti/vibecheck/releases">Get the app</a>
+  <div class="links"><a href="#verdicts">Verdicts</a><a href="#tonight">Tonight</a><a href="#picks">Picks</a><a href="#features">Features</a><a href="#play">Play</a><a href="#themes">Themes</a></div>
+  <a class="pill mag" href="#get">Get the app</a>
 </nav>
 
 <header class="hero" id="top"><div class="wrap">
   <div>
     <h1 id="h1">Loved it or skip it?</h1>
     <p class="lede">VibeCheck is where your friends rate what they watch, read, play, eat and visit. One sticker each. You see what is worth your evening before you spend it.</p>
-    <div class="cta"><a class="pill mag" href="https://github.com/raghavvsobti/vibecheck/releases">Download for Android</a><a class="pill ghost mag" href="#verdicts">See how it works</a></div>
+    <div class="cta"><a class="pill mag" data-apk href="https://github.com/raghavvsobti/vibecheck/releases/latest">Download for Android</a><a class="pill ghost mag" href="#verdicts">See how it works</a></div>
     <ul class="facts"><li><b>9</b>categories</li><li><b>4</b>verdicts</li><li><b>0</b>star ratings</li></ul>
   </div>
   <div class="stage" id="pile">
@@ -294,7 +322,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
 <section id="tonight"><div class="wrap two">
   <div>
     <h2>What are we doing tonight?</h2>
-    <p class="lede">Home opens on one question. Pick a mood and swipe through what your friends rated well. Swipe right to save it, left to pass. When two friends save the same thing, VibeCheck offers to plan it.</p>
+    <p class="lede">Home opens on one question. Pick a mood and swipe through picks for it: what friends rated well, and what fits your taste. Swipe right to save, left to pass. When two friends save the same thing, VibeCheck offers to plan it.</p>
     <div class="chips" id="moods" role="group" aria-label="Mood"></div>
     <p class="sample">Sample cards. Try a swipe.</p>
   </div>
@@ -302,8 +330,19 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
     <div class="dbtns"><button id="dpass">Pass</button><button class="save" id="dsave">Save</button></div><p id="dmsg" aria-live="polite"></p></div>
 </div></section>
 
+<section id="picks"><div class="wrap two">
+  <div>
+    <h2>Tell it what you like.</h2>
+    <p class="lede">Four quick questions when you join, and VibeCheck starts picking movies, shows and restaurants for you. Every pick says why it is there. The more you rate, the better it gets.</p>
+    <div class="chips" id="likes" role="group" aria-label="What you like"></div>
+    <label class="agree"><span>How often you and Omar agree <output id="agv">80%</output></span><input type="range" id="ag" min="0" max="100" value="80"></label>
+    <p class="sample" style="margin-top:14px">Sample picks. Tap a taste or move the slider and watch the order change.</p>
+  </div>
+  <ol class="ranks" id="ranks" aria-live="polite"></ol>
+</div></section>
+
 <section id="features">
-  <div class="wrap"><h2>Everything in one pocket.</h2><p class="lede">Ten screens from the app, with sample data. Keep scrolling and the wall moves sideways.</p></div>
+  <div class="wrap"><h2>Everything in one pocket.</h2><p class="lede">Thirteen screens from the app, with sample data. Keep scrolling and the wall moves sideways.</p></div>
   <div class="hpin" id="hpin"><div class="hstick"><div class="htrack" id="htrack"></div></div></div>
 </section>
 
@@ -363,18 +402,32 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
   <div class="swatches" id="sw" role="group" aria-label="Theme"></div>
 </div></section>
 
+<section id="invite"><div class="wrap two">
+  <div>
+    <h2>One link, one friend.</h2>
+    <p class="lede">Send your link in any chat. Your friend opens it, taps Be friends, and you see each other's check-ins right away. No request to approve, no username to spell out.</p>
+    <p class="lede" style="margin-top:16px">Opening a link always asks first. Each one lasts 14 days, and you can turn yours off any time.</p>
+  </div>
+  <div class="inv">
+    <div class="bub">Join me on VibeCheck. See what I loved and what to skip: <u>vibecheck/i/your-code</u></div>
+    <div class="pair" id="pair" aria-hidden="true"><span class="av">You</span><span class="av">AK</span><svg viewBox="0 0 58 118"><path d="M29 0A75 75 0 0 1 29 118A75 75 0 0 1 29 0Z"/></svg></div>
+    <p id="pmsg" aria-live="polite">Aisha wants to vibe check with you</p>
+    <button class="pill" id="befriend">Be friends</button>
+  </div>
+</div></section>
+
 <section id="get"><div class="wrap">
   <h2>One account. Three screens.</h2>
   <p class="lede">The same friends, check-ins and chats on every device. Sign in with Google or an email code.</p>
   <div class="plat">
-    <a class="mag" href="https://github.com/raghavvsobti/vibecheck/releases"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="12" y="4" width="20" height="36" rx="5"/><path d="M20 34h4"/></svg><h3>Android</h3><p>Download the latest APK from the releases page.</p></a>
+    <a class="mag" data-apk href="https://github.com/raghavvsobti/vibecheck/releases/latest"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="12" y="4" width="20" height="36" rx="5"/><path d="M20 34h4"/></svg><h3>Android</h3><p>Download the APK once. After that, it updates from inside the app.</p></a>
     <a class="mag" href="https://github.com/raghavvsobti/vibecheck/releases"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="12" y="4" width="20" height="36" rx="6"/><path d="M19 10h6"/></svg><h3>iPhone</h3><p>An unsigned build is on the releases page. Sign it with your Apple ID to install.</p></a>
     <div><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="8" width="36" height="28" rx="5"/><path d="M4 17h36M10 12.5h.1M15 12.5h.1"/></svg><h3>Web</h3><p>The same app runs in a browser. Add it to your Home Screen for a full-screen app.</p></div>
   </div>
 </div></section>
 <footer><div class="wrap">
   <div class="giant" id="giant" aria-label="vibe check"></div>
-  <div class="row"><span>Loved it or skip it? Your friends already know.</span><a class="pill mag" href="https://github.com/raghavvsobti/vibecheck/releases">Get the app</a></div>
+  <div class="row"><span>Loved it or skip it? Your friends already know.</span><a class="pill mag" href="#get">Get the app</a></div>
   <p style="margin-top:18px;font-size:13px;opacity:.75;display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between"><span>Built with love by Raghav Sobti.</span><span>Hidden extra: type the word vibe, or tap the logo five times.</span></p>
 </div></footer>
 <script>
@@ -479,10 +532,33 @@ moods.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retu
 $('#dsave').onclick=()=>{const c=deck.firstElementChild;if(c)fling(c,true)};$('#dpass').onclick=()=>{const c=deck.firstElementChild;if(c)fling(c,false)};
 deal();
 
-/* feature wall: ten small screens. Sideways on scroll, with tilt and glare. */
+/* picks: a small version of the app's ranking. Friends count by how often you agree, then your taste, then popularity. */
+const CAT=[['Panchayat',['Comedy','Drama'],'Aisha','loved',.7],['Dune: Part Two',['Sci-fi'],'Omar','loved'],['Past Lives',['Romance','Drama'],'Sara','liked',.6],['Bu Qtair',['Seafood'],'Sara','loved',.6],['Ravi Restaurant',['Biryani'],'Omar','liked'],['Airport sushi',['Japanese'],'Omar','skip']];
+const likes=$('#likes'),ranks=$('#ranks'),ag=$('#ag'),liked=new Set(['Comedy']);
+likes.innerHTML=['Comedy','Sci-fi','Romance','Drama','Seafood','Biryani','Japanese'].map(g=>`<button aria-pressed="${liked.has(g)}">${g}</button>`).join('');
+function rank(){const a=ag.value/100;$('#agv').textContent=ag.value+'%';
+  const list=CAT.map(([t,g,who,v,fixed])=>{const trust=fixed??Math.max(.15,a),hit=g.find(x=>liked.has(x)),good=v!=='skip';
+    return {t,score:trust*(v==='loved'?1:good?.6:-1)*1.6+(hit?1:0),why:good?`${who} ${v==='loved'?'loved':'liked'} it${fixed?'':a>=.6?`. You two agree ${ag.value}% of the time`:a<=.3?', but you rarely agree':''}${hit?`${fixed||(a<.6&&a>.3)?', and':'. '} ${fixed||(a<.6&&a>.3)?'you':'You'} like ${hit}`:''}`:`You like ${hit}. ${who} skipped it, but you rarely agree`,ok:good||(hit&&a<.45)}})
+    .filter(x=>x.ok).sort((x,y)=>y.score-x.score).slice(0,4);
+  const was=new Map($$('li',ranks).map(l=>[l.dataset.t,l.getBoundingClientRect().top]));
+  const old=new Map($$('li',ranks).map(l=>[l.dataset.t,l]));
+  ranks.replaceChildren(...list.map((x,i)=>{let l=old.get(x.t);if(!l){l=document.createElement('li');l.dataset.t=x.t;l.innerHTML=`<b></b>${ph(x.t,'')}<div><h3>${x.t}</h3><p></p></div>`}$('b',l).textContent=i+1;$('p',l).textContent=x.why.replace(/ {2,}/g,' ')+'.';return l}));fill();
+  if(!calm)$$('li',ranks).forEach(l=>{const o=was.get(l.dataset.t),d=o===undefined?0:o-l.getBoundingClientRect().top;if(o===undefined&&was.size)l.animate([{opacity:0,scale:.94},{opacity:1,scale:1}],{duration:300});else if(d)l.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:450,easing:'cubic-bezier(.2,.9,.2,1)'})})}
+likes.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const g=b.textContent;if(!liked.delete(g))liked.add(g);b.setAttribute('aria-pressed',liked.has(g));rank()});
+ag.addEventListener('input',rank);rank();
+
+/* invite: two people become one overlap */
+const pair=$('#pair');$('#befriend').onclick=e=>{const met=pair.classList.toggle('met');e.currentTarget.textContent=met?'Play it again':'Be friends';$('#pmsg').textContent=met?'You and Aisha are friends':'Aisha wants to vibe check with you';if(met&&!calm)rain(5)};
+
+/* download buttons go straight to the newest APK. If GitHub does not answer, they open the releases page. */
+fetch('https://api.github.com/repos/raghavvsobti/vibecheck/releases/latest').then(r=>r.ok?r.json():null).then(d=>{const a=d&&(d.assets||[]).find(a=>/\.apk$/.test(a.name));if(a&&a.browser_download_url.startsWith('https://github.com/raghavvsobti/'))$$('[data-apk]').forEach(l=>l.href=a.browser_download_url)}).catch(()=>{});
+
+/* feature wall: thirteen small screens. Sideways on scroll, with tilt and glare. */
 const av=(t,c)=>`<span class="av sm" style="background:${c}">${t}</span>`;
 const row=(lead,title,sub,tail='')=>`<div class="tile">${lead}<div><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}</div>${tail}</div>`;
 const F=[
+['Quick start','New here? Rate a few titles you know. One tap for Loved it, two for Liked it, three for Skip.','',
+ `<strong style="font-size:18px">Seen any of these?</strong><div class="q9">${[['Panchayat','loved'],['Dune: Part Two','liked'],['Past Lives'],['Elden Ring'],['Hades','skip'],['Project Hail Mary']].map(([t,v])=>`<span class="ph" data-art="${t}">${v?stk(v):''}</span>`).join('')}</div>`],
 ['Check in','Search anything, pick a sticker, add a note, say who you were with. Forgot the date? Choose Last month or Long time ago.','',
  `<div class="fld">Search <b>Panchayat</b></div>${row(ph('Panchayat'),'Panchayat','TV show, 2020')}<div class="pick">${V.map(v=>stk(v)).join('')}</div>`],
 ['Top 10','Rank your ten best in every category. Friends see the list on your profile.','',
@@ -501,6 +577,10 @@ const F=[
  `<div class="story"><i></i><i></i><i></i><i></i><i></i></div><div class="huge">128</div><strong style="font-size:17px">check-ins in 2026</strong><div class="tags"><span>41 movies</span><span>9 countries</span><span>22 loved</span></div>`],
 ['Throwback','One thing you loved months ago, each day, with a button to pass it on.','',
  `<div class="pola">${ph('Jebel Jais','')}${stk('loved')}Jebel Jais, 3 months ago</div>`],
+['Opens at once','Your last screens are saved on your phone, so the app opens on them, even with no signal. Pull down to refresh.','',
+ `<div class="tile"><div><strong>No signal</strong><small>Showing your last visit</small></div><span class="tags"><span style="background:var(--accent);color:var(--ink)">Offline</span></span></div>${row(ph('Panchayat'),'Panchayat','Aisha loved it')}${row(ph('Jebel Jais'),'Jebel Jais','Sara liked it')}`],
+['Updates itself','A new build shows up as a card on Home. Tap Update and Android installs it.','blue',
+ `<div class="when">Update ready</div><div class="tile"><div><strong>A new build is out</strong><small>Takes about a minute</small></div></div><div style="display:flex;gap:8px"><span class="pill sm">Update</span><span class="pill sm ghost" style="color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.4)">Later</span></div>`],
 ['Private by default','Only friends see your check-ins. Blocking works both ways. Location stays off until you turn it on.','',
  `${row('','Friends only','Who sees your check-ins','<span class="tg on"></span>')}${row('','Share my location','Off until you choose','<span class="tg"></span>')}${row('','Blocked people','Hidden both ways','<strong>2</strong>')}${row('','Ghost mode','Hide from the map in one tap','<span class="tg"></span>')}`]];
 const track=$('#htrack'),hp=$('#hpin');
