@@ -21,7 +21,10 @@ import { VibeCheckHeader } from '@/components/Vibe';
 import { TrailerPlayer } from '@/components/TrailerPlayer';
 import { Bone } from '@/components/Skeleton';
 import { Avatar, PressScale, Separator, usePop } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useItemDetails, useSavedIds, useToggleSave } from '@/hooks/data';
+import { useImage } from '@/lib/images';
+import { useRefresh } from '@/hooks/refresh';
 import { avatarColor, deviceRegion, initials } from '@/lib/format';
 import { categoryLabel, type Item, type ItemInfo, type Provider } from '@/lib/types';
 import { DUR, ease, fade } from '@/theme/motion';
@@ -50,6 +53,7 @@ export default function ItemDetail() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { data, isLoading, loadingMore } = useItemDetails(id);
+  const pull = useRefresh('item', 'item-extra', 'saved', 'friends');
   const { data: savedMap } = useSavedIds();
   const toggle = useToggleSave();
   const [playing, setPlaying] = useState(false);
@@ -88,7 +92,7 @@ export default function ItemDetail() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false}>
+      <Animated.ScrollView refreshControl={<Refresher {...pull} offset={insets.top} />} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false}>
         <Hero item={item} info={info} y={y} />
 
         <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 18 }}>
@@ -242,15 +246,17 @@ function Hero({ item, info, y }: { item: Item; info: ItemInfo; y: { value: numbe
   const poster = item.imageUrl ?? info.image_url;
   const wide = item.backdropUrl ?? info.backdrop_url ?? (isPlaceCat(item.category) ? poster : undefined);
   const posterStyle = !wide && !!poster;
+  const big = useImage(wide);
+  const small = useImage(wide ? undefined : poster);
   const tall = item.category === 'book' ? 1.5 : 1.48;
 
   return (
     <View style={{ height: HERO, overflow: 'hidden' }}>
       <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, parallax]}>
-        {wide ? (
-          <Image source={imgSource(wide)} style={{ flex: 1 }} contentFit="cover" transition={300} />
-        ) : poster ? (
-          <Image source={imgSource(poster)} style={{ flex: 1, opacity: 0.55 }} contentFit="cover" blurRadius={40} transition={300} />
+        {big.src ? (
+          <Image source={imgSource(big.src)} key={big.key} onError={big.onError} onLoad={big.onLoad} style={{ flex: 1 }} contentFit="cover" transition={300} />
+        ) : small.src ? (
+          <Image source={imgSource(small.src)} key={small.key} onError={small.onError} onLoad={small.onLoad} style={{ flex: 1, opacity: 0.55 }} contentFit="cover" blurRadius={40} transition={300} />
         ) : (
           <Poster item={item} height={HERO} radius={0} />
         )}

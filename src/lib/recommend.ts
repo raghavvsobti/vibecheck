@@ -132,7 +132,7 @@ export function recommend(a: RecInput, limit = 20): Rec[] {
         : like
           ? `You like ${like}${d !== null && d < 12 ? `, ${d < 1 ? 'under 1 km away' : `${Math.round(d)} km away`}` : ''}`
           : 'Popular right now';
-    return { item: c.item, entries: c.entries, score, reason, lead: best[0], disliked: c.entries.length > 0 && !fans.length };
+    return { item: c.item, entries: c.entries, score, reason, lead: best[0], from: fans.length ? undefined : c.because, disliked: c.entries.length > 0 && !fans.length };
   });
 
   // Something only disliked by friends is not a recommendation, whatever its genre.
@@ -140,15 +140,17 @@ export function recommend(a: RecInput, limit = 20): Rec[] {
   // Keep the list varied: each repeat of the same lead genre in the last few costs a little.
   const out: Rec[] = [];
   const leads: (string | undefined)[] = [];
+  const froms: (string | undefined)[] = [];
   while (left.length && out.length < limit) {
     let bi = 0;
     let bs = -Infinity;
     for (let i = 0; i < Math.min(left.length, 30); i++) {
-      const s = left[i].score - 0.18 * leads.slice(-4).filter((l) => l && l === left[i].lead).length;
+      const s = left[i].score - 0.18 * leads.slice(-4).filter((l) => l && l === left[i].lead).length - 0.35 * froms.slice(-4).filter((f) => f && f === left[i].from).length;
       if (s > bs) [bi, bs] = [i, s];
     }
-    const [{ item, entries, score, reason, lead }] = left.splice(bi, 1);
+    const [{ item, entries, score, reason, lead, from }] = left.splice(bi, 1);
     leads.push(lead);
+    froms.push(from);
     out.push({ item, entries, score, reason });
   }
   return out;

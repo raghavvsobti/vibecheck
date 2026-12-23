@@ -7,7 +7,9 @@ import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Segmented, SectionLabel } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useFriendBirthdays, useImportHistory } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { remindersOn, setRemindersOn } from '@/lib/reminders';
 import { useFeedLayout } from '@/state/prefs';
 import { avatarColor, initials } from '@/lib/format';
@@ -44,6 +46,9 @@ export default function Settings() {
   const { colors, choice, setChoice, verdictPack, setVerdictPack } = useTheme();
   const insets = useSafeAreaInsets();
   const { profile, saveProfile, signOut, deleteAccount, demo } = useAuth();
+  const base = useRefresh('birthdays', 'my-birthday');
+  // Pulling here also looks for a new version of the app.
+  const pull = { ...base, onRefresh: () => Promise.all([base.onRefresh(), checkForUpdate(true)]).then(() => {}) };
   const importer = useImportHistory();
   const [msg, setMsg] = useState('');
   const [layout, setLayout] = useFeedLayout();
@@ -86,7 +91,7 @@ export default function Settings() {
         <Text style={{ fontSize: 17, fontWeight: '700', color: colors.link }}>Done</Text>
       </Pressable>
     </View>
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 22 }}>
+    <ScrollView refreshControl={<Refresher {...pull} />} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 22 }}>
       <View style={{ alignItems: 'center', gap: 8 }}>
         <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} uri={profile.avatarUrl} size={72} />
         <Text style={{ ...display, fontSize: 22, color: colors.text }}>{profile.displayName}</Text>

@@ -47,6 +47,8 @@ export interface Repo {
   friendBirthdays(): Promise<FriendBirthday[]>;
   isHandleFree(handle: string): Promise<boolean>;
   signOut(): Promise<void>;
+  /** Pull to refresh wants the truth: drops answers shared between screens for a few seconds. */
+  forgetShortCache(): void;
   deleteAccount(): Promise<void>;
 
   searchPeople(q: string): Promise<Person[]>;

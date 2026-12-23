@@ -9,7 +9,9 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Poster } from '@/components/Poster';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useFriends, useItemDetails, useRecommend } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Item, type Profile } from '@/lib/types';
 import { TitlePicker } from '@/components/TitlePicker';
@@ -27,6 +29,7 @@ export default function Send() {
   const itemId = params.itemId ?? chosen?.id ?? '';
   const details = useItemDetails(itemId);
   const friends = useFriends();
+  const pull = useRefresh('friends', 'media', 'trending', 'item');
   const send = useRecommend();
   const [picked, setPicked] = useState<string[]>(params.to ? [params.to] : []);
   const [q, setQ] = useState('');
@@ -76,7 +79,7 @@ export default function Send() {
 
   if (!params.itemId && !chosen) {
     return (
-      <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 30, gap: 14 }}>
+      <ScrollView refreshControl={<Refresher {...pull} />} keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 30, gap: 14 }}>
         <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ minHeight: 44, minWidth: 60, justifyContent: 'center' }}>
@@ -123,7 +126,7 @@ export default function Send() {
         </View>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 }}>
+      <ScrollView refreshControl={<Refresher {...pull} />} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 }}>
         {friends.isLoading ? (
           <ActivityIndicator color={colors.muted} style={{ flex: 1 }} />
         ) : (friends.data?.length ?? 0) === 0 ? (

@@ -10,8 +10,9 @@ import { HistoryList } from '@/components/HistoryList';
 import { Poster } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
 import { useVibeMatch, VibeMatchCard, VibeTypeCard } from '@/components/Vibe';
-import { Avatar, Chip, EmptyState, PressScale } from '@/components/ui';
+import { Avatar, Chip, EmptyState, PressScale, RetryButton } from '@/components/ui';
 import { useBlockActions, useFriendActions, useFriendBirthdays, useHighlights, useHistory, useProfileView, useSavedIds, useSetTopTen, useTasteMatch, useTopTen } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { birthdayLabel, upcoming } from '@/lib/birthdays';
 import { avatarColor, initials } from '@/lib/format';
 import { COUNTRIES, flagEmoji } from '../../../supabase/functions/_shared/countries';
@@ -23,6 +24,7 @@ export default function FriendProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const view = useProfileView(id);
+  const pull = useRefresh('profile', 'history', 'top10', 'taste', 'saved', 'birthdays', 'my-items', 'matches', 'friends-of');
   const [cat, setCat] = useState(0);
   const category = topCategories[cat].category;
   const canSee = view.data?.canSee ?? false;
@@ -51,7 +53,7 @@ export default function FriendProfile() {
         {view.isLoading ? (
           <ActivityIndicator color={colors.muted} />
         ) : (
-          <EmptyState title="This account is not available" body="The link may be broken, or the profile may have been removed." />
+          <EmptyState title="This account is not available" body="Check your connection. If that is fine, the profile may have been removed." action={<RetryButton onPress={() => view.refetch()} />} />
         )}
         {back}
       </View>
@@ -90,7 +92,7 @@ export default function FriendProfile() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen tabs={false} gap={18} style={{ paddingTop: 70 }}>
+      <Screen tabs={false} gap={18} style={{ paddingTop: 70 }} {...pull}>
         <View style={{ alignItems: 'center', gap: 8 }}>
           <Avatar initials={initials(profile.displayName)} color={avatarColor(profile.id)} uri={profile.avatarUrl} size={92} />
           <Text style={{ ...display, fontSize: 28, letterSpacing: -0.6, color: colors.text, marginTop: 4 }}>{profile.displayName}</Text>

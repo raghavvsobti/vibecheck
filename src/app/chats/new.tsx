@@ -7,7 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '@/components/Text';
 import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { Avatar, EmptyState, PressScale, SectionLabel } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useFriends } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { avatarColor, initials } from '@/lib/format';
 import { repo } from '@/lib/repo';
 import { useTheme } from '@/theme';
@@ -18,6 +20,7 @@ export default function NewChat() {
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const friends = useFriends();
+  const pull = useRefresh('friends', 'chats');
   const [picked, setPicked] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [q, setQ] = useState('');
@@ -68,7 +71,7 @@ export default function NewChat() {
         </View>
         {hint || error ? <Text style={{ fontSize: 14, color: error ? colors.accent : colors.muted }}>{error || hint}</Text> : null}
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 32 }}>
+      <ScrollView refreshControl={<Refresher {...pull} />} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 32 }}>
         {(friends.data?.length ?? 0) === 0 && !friends.isLoading ? <EmptyState title="No friends yet" body="Add friends from Search. Then message them here." /> : null}
         {list.map((f) => {
           const on = picked.includes(f.id);

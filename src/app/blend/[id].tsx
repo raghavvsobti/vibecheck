@@ -9,7 +9,9 @@ import { Sunburst } from '@/components/fx/Sunburst';
 import { Poster } from '@/components/Poster';
 import { Text } from '@/components/Text';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useAllHistory, useMatches, useProfileView } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { avatarColor, initials } from '@/lib/format';
 import { blend } from '@/lib/home';
 import { categoryLabel, type Item, type Verdict } from '@/lib/types';
@@ -55,6 +57,7 @@ export default function BlendScreen() {
   const mine = useAllHistory('me');
   const theirs = useAllHistory(id);
   const matches = useMatches();
+  const pull = useRefresh('profile', 'history', 'matches');
   const [lucky, setLucky] = useState<Item | null>(null);
 
   const friend = view.data?.profile;
@@ -77,7 +80,7 @@ export default function BlendScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={<Refresher {...pull} offset={insets.top} />} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 250 + insets.top, overflow: 'hidden', justifyContent: 'flex-end', padding: 18 }}>
           <Sunburst color={colors.wall} />
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>

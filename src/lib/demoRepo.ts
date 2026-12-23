@@ -268,6 +268,7 @@ export const demoRepo: Repo = {
     return delay(!seedProfiles.some((p) => p.handle === handle));
   },
   async signOut() {},
+  forgetShortCache() {},
   async deleteAccount() {
     state = seed();
     await AsyncStorage.removeItem(KEY);

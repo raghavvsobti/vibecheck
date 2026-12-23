@@ -1,5 +1,14 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
-  "rewrites": [{ "source": "/i/:code", "destination": "/invite" }]
+  "rewrites": [
+    {
+      "source": "/i/:code",
+      "destination": "/invite"
+    },
+    {
+      "source": "/img/t/p/:path*",
+      "destination": "https://image.tmdb.org/t/p/:path*"
+    }
+  ]
 }

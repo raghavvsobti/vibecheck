@@ -296,6 +296,9 @@ export const supabaseRepo: Repo = {
     const rows = check(await sb().from('profiles').select('id').eq('handle', handle).neq('id', me)) as any[];
     return rows.length === 0;
   },
+  forgetShortCache() {
+    forgetFriends();
+  },
   async signOut() {
     await sb().auth.signOut();
   },

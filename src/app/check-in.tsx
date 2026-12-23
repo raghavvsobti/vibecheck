@@ -16,8 +16,10 @@ import { Burst } from '@/components/fx/Burst';
 import { Poster } from '@/components/Poster';
 import { fade, settle } from '@/theme/motion';
 import { Avatar, Chip, PressScale, SectionLabel, Separator } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useAuth } from '@/state/auth';
 import { useDeleteCheckIn, useFriends, useNear, useMediaSearch, usePostCheckIn, useTrending, useUpdateCheckIn } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { ActionSheet } from '@/components/ActionSheet';
 import { WhenWith, type WhenWithValue } from '@/components/WhenWith';
 import { AddCustom } from '@/components/AddCustom';
@@ -96,6 +98,7 @@ export default function CheckInSheet() {
   const local = KINDS[kind].categories.some((c) => c === 'food' || c === 'experience');
   const near = useNear();
   const friends = useFriends();
+  const pull = useRefresh('media', 'trending', 'friends');
   const post = usePostCheckIn();
   const [checked, setChecked] = useState(false);
   const update = useUpdateCheckIn();
@@ -187,7 +190,7 @@ export default function CheckInSheet() {
 
   return (
     <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: (item ? 0 : insets.bottom) + 30, gap: 18 }}>
+    <ScrollView refreshControl={item ? undefined : <Refresher {...pull} />} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: (item ? 0 : insets.bottom) + 30, gap: 18 }}>
       <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.sep, alignSelf: 'center' }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.back()} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontSize: 17, color: colors.link }}>Cancel</Text></Pressable>

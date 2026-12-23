@@ -18,6 +18,7 @@ import { DeckSkeleton, FeedSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
 import { Chip, EmptyState, PressScale, RetryButton } from '@/components/ui';
 import { useFeed, useFriendBirthdays, useFriendsPicks, useRecommendations, useToggleSave } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { applyFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { dayWord, defaultIntent, groupByItem, intents, type Group } from '@/lib/home';
 import { upcoming } from '@/lib/birthdays';
@@ -32,7 +33,8 @@ import { display, useTheme } from '@/theme';
 export default function Home() {
   const { colors } = useTheme();
   const { profile } = useAuth();
-  const { data, isLoading, isRefetching, refetch, error } = useFeed();
+  const pull = useRefresh('feed', 'picks', 'birthdays', 'matches', 'saved', 'my-items', 'my-taste', 'suggest', 'trending', 'history');
+  const { data, isLoading, refetch, error } = useFeed();
   const picks = useFriendsPicks();
   const toggle = useToggleSave();
   const [, pass] = usePassed();
@@ -75,11 +77,7 @@ export default function Home() {
   return (
     <Screen
       title="Home"
-      onRefresh={() => {
-        refetch();
-        picks.refetch();
-      }}
-      refreshing={isRefetching}
+      {...pull}
       onNearEnd={() => setLimit((n) => (n < total ? n + step : n))}
       headerRight={
         <HeaderButton icon="paper-plane-outline" label="Send a pick to friends" onPress={() => router.push('/send')} />

@@ -7,7 +7,9 @@ import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Poster } from '@/components/Poster';
 import { PressScale } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useMediaSearch, useSetTopTen } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { repo } from '@/lib/repo';
 import { categoryLabel, type Category, type Item } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -25,6 +27,7 @@ export default function Pick() {
   const cats: Category[] = [category];
   const results = useMediaSearch(q, cats);
   const setTop = useSetTopTen();
+  const pull = useRefresh('media', 'trending', 'top10', 'picks');
 
   const add = async (it: Item) => {
     setBusy(true);
@@ -50,7 +53,7 @@ export default function Pick() {
 
   return (
     <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 30, gap: 14 }}>
+    <ScrollView refreshControl={<Refresher {...pull} />} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 30, gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.back()} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontSize: 17, color: colors.link }}>Cancel</Text></Pressable>
         <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{`Top 10 ${categoryLabel[category]}s`}</Text>

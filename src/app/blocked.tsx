@@ -5,7 +5,9 @@ import { Text } from '@/components/Text';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import { ActionSheet } from '@/components/ActionSheet';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useBlockActions, useBlocked } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { avatarColor, initials } from '@/lib/format';
 import type { Profile } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -13,6 +15,7 @@ import { useTheme } from '@/theme';
 export default function Blocked() {
   const { colors } = useTheme();
   const { data, isLoading } = useBlocked();
+  const pull = useRefresh('blocked');
   const { unblock } = useBlockActions();
   const [target, setTarget] = useState<Profile | null>(null);
   const first = target?.displayName.split(' ')[0] ?? '';
@@ -26,7 +29,7 @@ export default function Blocked() {
           <Text style={{ fontSize: 17, fontWeight: '600', color: colors.link }}>Done</Text>
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+      <ScrollView refreshControl={<Refresher {...pull} />} contentContainerStyle={{ padding: 16, gap: 12 }}>
         {isLoading ? (
           <ActivityIndicator color={colors.muted} />
         ) : (data?.length ?? 0) === 0 ? (

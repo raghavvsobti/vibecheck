@@ -11,6 +11,7 @@ import { Screen } from '@/components/Screen';
 import { SwipePager } from '@/components/SwipePager';
 import { Chip, EmptyState, PressScale, SectionLabel, usePop } from '@/components/ui';
 import { useFriendsPicks, useLists, useMediaSearch, useSavedIds, useSetDone, useToggleSave } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { categoryLabel, type Category, type ListEntry, type ListKind } from '@/lib/types';
 import { display, useTheme } from '@/theme';
 
@@ -30,11 +31,11 @@ export default function Lists() {
   const [tab, setTab] = useState(0);
   const [q, setQ] = useState('');
   const t = TABS[tab];
-  const { isRefetching, refetch } = useLists(t.kind);
+  const pull = useRefresh('lists', 'saved', 'matches', 'trending', 'media');
   const searching = q.trim().length >= 2;
 
   return (
-    <Screen title="Lists" onRefresh={refetch} refreshing={isRefetching}>
+    <Screen title="Lists" {...pull}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {TABS.map((x, i) => <Chip key={x.label} label={x.label} active={i === tab} onPress={() => setTab(i)} />)}
       </ScrollView>

@@ -8,7 +8,9 @@ import { Sticker } from '@/components/fx/Sticker';
 import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { Text, TextInput } from '@/components/Text';
 import { PressScale, RetryButton, SectionLabel } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useInvite } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { ask, tell } from '@/lib/dialog';
 import { inviteLink, readCode, shareInvite } from '@/lib/invite';
 import { repo } from '@/lib/repo';
@@ -23,6 +25,7 @@ export default function Invite() {
   const { profile } = useAuth();
   const { welcome } = useLocalSearchParams<{ welcome?: string }>();
   const invite = useInvite();
+  const pull = useRefresh('invite');
   const [paste, setPaste] = useState('');
   const code = readCode(paste);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -37,7 +40,7 @@ export default function Invite() {
 
   return (
     <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30, gap: 22 }}>
+      <ScrollView refreshControl={<Refresher {...pull} />} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30, gap: 22 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
           <PressScale onPress={close} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ fontSize: 17, fontWeight: '600', color: colors.link }}>{welcome ? 'Later' : 'Done'}</Text>

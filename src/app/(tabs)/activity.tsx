@@ -12,6 +12,7 @@ import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { Avatar, EmptyState, PressScale, SectionLabel, Separator } from '@/components/ui';
 import { useActivity, useFriendBirthdays, useDismissPrompt, useFriendActions, usePostCheckIn, useWatchPrompts } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { upcoming } from '@/lib/birthdays';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
 import type { ActivityEvent, WatchPrompt } from '@/lib/types';
@@ -24,6 +25,7 @@ export default function Activity() {
   const { colors } = useTheme();
   const prompts = useWatchPrompts();
   const events = useActivity();
+  const pull = useRefresh('prompts', 'activity', 'birthdays', 'parties');
   const first = prompts.data?.[0];
   const rest = (prompts.data?.length ?? 1) - 1;
   const loading = prompts.isLoading || events.isLoading;
@@ -32,11 +34,7 @@ export default function Activity() {
 
   return (
     <Screen title="Activity"
-      onRefresh={() => {
-        prompts.refetch();
-        events.refetch();
-      }}
-      refreshing={prompts.isRefetching || events.isRefetching}
+      {...pull}
     >
       <BirthdaysSection />
       <PartiesSection />

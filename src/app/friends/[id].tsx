@@ -7,7 +7,9 @@ import { KeyboardSafe } from '@/components/KeyboardSafe';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useFriends, useFriendsOf, useProfileView } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { avatarColor, initials } from '@/lib/format';
 import { useAuth } from '@/state/auth';
 import { display, useTheme } from '@/theme';
@@ -21,6 +23,7 @@ export default function FriendsOf() {
   const view = useProfileView(id);
   const list = useFriendsOf(id);
   const mine = useFriends();
+  const pull = useRefresh('friends-of', 'friends', 'profile');
   const [q, setQ] = useState('');
   const myIds = new Set((mine.data ?? []).map((f) => f.id));
   const self = id === 'me' || id === me?.id;
@@ -31,7 +34,7 @@ export default function FriendsOf() {
 
   return (
     <KeyboardSafe style={{ flex: 1, backgroundColor: colors.bg }}>
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 14 }}>
+    <ScrollView refreshControl={<Refresher {...pull} offset={insets.top} />} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <PressScale onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
           <Ionicons name="chevron-back" size={22} color={colors.text} />

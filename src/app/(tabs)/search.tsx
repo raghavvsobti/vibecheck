@@ -14,6 +14,7 @@ import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { Avatar, Chip, EmptyState, PressScale, SectionLabel } from '@/components/ui';
 import { useFriendActions, useFriends, useFriendsPicks, useMediaSearch, useNear, usePeopleSearch, useSavedIds, useToggleSave } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { avatarColor, initials } from '@/lib/format';
 import { categoryLabel, type Category, type Person } from '@/lib/types';
 import { useRecentSearches } from '@/state/prefs';
@@ -48,6 +49,7 @@ export default function Search() {
   const people = usePeopleSearch(wantsPeople && !picks ? q : '');
   const media = useMediaSearch(wantsMedia && !picks ? q : '', mediaScope);
   const friends = useFriends();
+  const pull = useRefresh('friends', 'people', 'media', 'picks', 'saved', 'my-items', 'my-taste', 'suggest', 'trending', 'hot');
   const { data: savedMap } = useSavedIds();
   const toggle = useToggleSave();
   const { request, accept, remove } = useFriendActions();
@@ -59,7 +61,7 @@ export default function Search() {
   const byItem = picksByItem(friendPicks.data);
 
   return (
-    <Screen title="Search" gap={14}>
+    <Screen title="Search" gap={14} {...pull}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fill, borderRadius: 12, paddingHorizontal: 12, height: 40 }}>
         <Ionicons name="search" size={17} color={colors.muted} />
         <TextInput
@@ -83,7 +85,7 @@ export default function Search() {
           </PressScale>
         ) : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 12, paddingHorizontal: 14, minHeight: 52 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 52 }}>
         <Ionicons name="people" size={20} color={picks ? colors.accent : colors.muted} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{"Friends' picks"}</Text>

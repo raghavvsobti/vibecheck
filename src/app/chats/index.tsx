@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatAvatar, chatTitle } from '@/components/ChatBits';
 import { Text } from '@/components/Text';
 import { EmptyState, PressScale, RetryButton } from '@/components/ui';
+import { Refresher } from '@/components/Refresher';
 import { useChats } from '@/hooks/data';
+import { useRefresh } from '@/hooks/refresh';
 import { timeAgo } from '@/lib/format';
 import type { Chat } from '@/lib/types';
 import { display, ink, useTheme } from '@/theme';
@@ -40,6 +42,7 @@ export default function Chats() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const chats = useChats(true);
+  const pull = useRefresh('chats');
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>
@@ -56,7 +59,7 @@ export default function Chats() {
         data={chats.data ?? []}
         keyExtractor={(c) => c.id}
         renderItem={({ item }) => <Row chat={item} />}
-        refreshControl={<RefreshControl refreshing={chats.isRefetching && !chats.isLoading} onRefresh={() => { chats.refetch(); }} tintColor={colors.muted} />}
+        refreshControl={<Refresher {...pull} />}
         contentContainerStyle={{ paddingTop: 6, paddingBottom: insets.bottom + 24 }}
         ListEmptyComponent={
           chats.isLoading ? undefined : chats.isError ? (
