@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
@@ -212,6 +213,8 @@ export default function MapScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#04050c' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {/* Space is black in every theme, so the clock and battery go white over it. */}
+      <StatusBar style={isDark || mode === 'earth' ? 'light' : 'dark'} />
       {start ? (
         <MapCanvas
           ref={map}

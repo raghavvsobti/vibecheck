@@ -56,13 +56,27 @@ appId: com.raghavvsobti.vibecheck
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: shots/22-map-back
+# Slow moves: an emulator without a graphics chip draws few frames.
 - swipe:
-    start: 30%, 40%
-    end: 75%, 45%
-    duration: 300
+    start: 35%, 55%
+    end: 80%, 55%
+    duration: 2500
 - waitForAnimationToEnd:
-    timeout: 5000
+    timeout: 8000
 - takeScreenshot: shots/23-map-turned
+- swipe:
+    start: 50%, 35%
+    end: 50%, 58%
+    duration: 2500
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/24-map-tilted
+- doubleTapOn:
+    point: 50%, 55%
+    delay: 90
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/25-map-closer
 - tapOn:
     text: "Back"
     optional: true
