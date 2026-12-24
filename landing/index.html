@@ -68,6 +68,12 @@ nav .links a:hover{background:var(--line)}
 nav .pill{min-height:40px;padding:0 16px;font-size:15px}
 @media(max-width:760px){nav .links{display:none}}
 
+/* film */
+.film{position:relative;margin-top:36px;border-radius:clamp(16px,2.4vw,32px);overflow:hidden;background:var(--wall);aspect-ratio:16/9}
+.film video{display:block;width:100%;height:100%;cursor:auto}
+.playb{position:absolute;left:clamp(12px,3vw,36px);bottom:clamp(12px,3vw,36px);display:flex;align-items:center;gap:12px;min-height:56px;padding:0 26px 0 20px;border-radius:99px;background:var(--accent);color:var(--ink);font:800 clamp(17px,2vw,24px)/1 var(--display);letter-spacing:-.02em;transition:scale .2s}
+.playb:hover{scale:1.05}.playb span{font:600 16px/1 var(--body);letter-spacing:0;opacity:.7}.playb[hidden]{display:none}
+
 /* hero */
 .hero{position:relative;overflow:hidden;padding:130px 0 70px}
 .hero::before{content:"";position:absolute;inset:0;background:radial-gradient(560px circle at var(--mx,72%) var(--my,42%),color-mix(in srgb,var(--wall) 55%,transparent),transparent 70%);pointer-events:none}
@@ -267,7 +273,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
 
 <nav aria-label="Sections">
   <a class="mark" href="#top" id="logo" aria-label="VibeCheck, back to top"><span class="lm" aria-hidden="true"><i></i><i></i></span>vibecheck</a>
-  <div class="links"><a href="#verdicts">Verdicts</a><a href="#tonight">Tonight</a><a href="#picks">Picks</a><a href="#features">Features</a><a href="#play">Play</a><a href="#themes">Themes</a></div>
+  <div class="links"><a href="#film">Film</a><a href="#verdicts">Verdicts</a><a href="#tonight">Tonight</a><a href="#picks">Picks</a><a href="#features">Features</a><a href="#play">Play</a><a href="#themes">Themes</a></div>
   <a class="pill mag" href="#get">Get the app</a>
 </nav>
 
@@ -275,7 +281,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
   <div>
     <h1 id="h1">Loved it or skip it?</h1>
     <p class="lede">VibeCheck is where your friends rate what they watch, read, play, eat and visit. One sticker each. You see what is worth your evening before you spend it.</p>
-    <div class="cta"><a class="pill mag" data-apk href="https://github.com/raghavvsobti/vibecheck/releases/latest">Download for Android</a><a class="pill ghost mag" href="#verdicts">See how it works</a></div>
+    <div class="cta"><a class="pill mag" data-apk href="https://github.com/raghavvsobti/vibecheck/releases/latest">Download for Android</a><a class="pill ghost mag" href="#film" id="watch">Watch the film</a></div>
     <ul class="facts"><li><b>9</b>categories</li><li><b>4</b>verdicts</li><li><b>0</b>star ratings</li></ul>
   </div>
   <div class="stage" id="pile">
@@ -306,6 +312,18 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
 </div></header>
 
 <div class="mq" aria-hidden="true"><div id="mq"></div></div>
+
+<section id="film"><div class="wrap">
+  <h2>The whole idea in 2 minutes.</h2>
+  <p class="lede">Why VibeCheck exists, what it does, and where it goes next. Turn the sound on.</p>
+  <div class="film" id="filmbox">
+    <video id="filmv" playsinline preload="none" poster="film-poster.jpg" width="1600" height="900" aria-label="VibeCheck film, 2 minutes 22 seconds">
+      <source src="vibecheck-film.mp4" type="video/mp4"><track kind="captions" src="vibecheck-film.vtt" srclang="en" label="English">
+      <a href="vibecheck-film.mp4">Open the film</a>
+    </video>
+    <button class="playb" id="playb"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l11.7-7.4c.6-.4.6-1.3 0-1.7L8.6 3.7C7.9 3.3 7 3.8 7 4.6z" fill="currentColor"/></svg>Play film<span>2:22</span></button>
+  </div>
+</div></section>
 
 <section id="verdicts"><div class="wrap">
   <h2>Four verdicts. No star maths.</h2>
@@ -434,6 +452,12 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
 (()=>{
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* film: one big button first, the browser's own controls after */
+{const v=document.getElementById('filmv'),b=document.getElementById('playb');
+const go=()=>{b.hidden=true;v.controls=true;v.play().catch(()=>{});v.focus({preventScroll:true})};
+b.addEventListener('click',go);v.addEventListener('click',()=>{if(!b.hidden)go()});
+document.getElementById('watch').addEventListener('click',go);
+v.addEventListener('ended',()=>{if(document.fullscreenElement)document.exitFullscreen();v.controls=false;v.load();b.hidden=false})}
 const fine=matchMedia('(hover:hover) and (pointer:fine)').matches&&!calm;
 const V=['loved','liked','timepass','skip'];
 const PACKS={Classic:['Loved it','Liked it','Time pass','Skip'],Desi:['Paisa vasool','Mast hai','Time pass','Bakwaas'],'Gen Z':['Slaps','Valid','Mid','Flop'],Critic:['Master piece','Worth it','Fine','Avoid'],Scores:['10/10','8/10','5/10','2/10']};
