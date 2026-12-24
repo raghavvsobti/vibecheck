@@ -3,6 +3,9 @@
 set -u
 mkdir -p shots .maestro/shots
 adb install -r android/app/build/outputs/apk/release/app-release.apk || exit 1
+# The emulator has no graphics chip. A quarter of the pixels makes the planet move at a fair speed.
+adb shell wm size 540x1200
+adb shell wm density 210
 adb logcat -c
 curl -fsSL "https://get.maestro.mobile.dev" | bash
 export PATH="$PATH:$HOME/.maestro/bin" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=180000

@@ -44,6 +44,13 @@ appId: com.raghavvsobti.vibecheck
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: shots/20-map-planet
+- swipe:
+    start: 35%, 55%
+    end: 80%, 55%
+    duration: 1500
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/19-map-first-turn
 - tapOn:
     text: "Aisha Khan.*Show on the map"
     optional: true
@@ -71,6 +78,13 @@ appId: com.raghavvsobti.vibecheck
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: shots/24-map-tilted
+- swipe:
+    start: 75%, 45%
+    end: 25%, 45%
+    duration: 1500
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/26-map-turned-again
 - doubleTapOn:
     point: 50%, 55%
     delay: 90
