@@ -44,7 +44,7 @@ li b{font-size:18px}
   <ol id="steps">
     <li><b>Got the app?</b><a class="go" id="open" href="#">Open the invite</a></li>
     <li id="android"><b>New here? Two steps.</b>
-      <a class="go alt" id="get" href="https://github.com/raghavvsobti/vibecheck/releases/latest">Download for Android</a>
+      <a class="go alt" id="get" data-download="android" href="https://github.com/raghavvsobti/vibecheck/releases/latest">Download for Android</a>
       <p>Then come back and tap Open the invite. Or paste this code in the app, under Invite friends.</p>
       <div class="code"><span id="code"></span><button id="copy">Copy</button></div></li>
     <li id="other" hidden><b>On an iPhone or a computer?</b><p>VibeCheck is on Android for now. Open this link on an Android phone.</p></li>
@@ -64,9 +64,9 @@ $('code').textContent=code;
 $('open').href='vibecheck://invite/'+code;
 if(!/android/i.test(navigator.userAgent))$('other').hidden=false;
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code);$('copy').textContent='Copied'}catch{const r=document.createRange();r.selectNodeContents($('code'));const s=getSelection();s.removeAllRanges();s.addRange(r)}};
-// Point the button at the APK itself when GitHub answers. Otherwise it opens the releases page.
-fetch('https://api.github.com/repos/raghavvsobti/vibecheck/releases/latest').then(r=>r.ok?r.json():null).then(d=>{const a=d&&(d.assets||[]).find(a=>/\.apk$/.test(a.name));if(a&&a.browser_download_url.startsWith('https://github.com/raghavvsobti/'))$('get').href=a.browser_download_url}).catch(()=>{});
 })();
 </script>
+<!-- Absolute: this page is also served at /i/CODE. -->
+<script src="/download.js"></script>
 </body>
 </html>

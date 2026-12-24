@@ -22,6 +22,10 @@ Every later push that changes `landing/` redeploys it.
 
 GitHub: Settings > Pages > Custom domain. Render: the site's Settings > Custom Domains. Both show the DNS record to add.
 
+## Download links
+
+`landing/download.js` decides where the download buttons go. They open the newest `apk-N` release on their own. If GitHub does not answer, they open the releases page.
+
 ## Edit it
 
 Open `landing/index.html`. Text is plain HTML. The sample cards, feature list and themes are short lists near the top of the script at the bottom of the file.

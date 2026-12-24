@@ -275,7 +275,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
   <div>
     <h1 id="h1">Loved it or skip it?</h1>
     <p class="lede">VibeCheck is where your friends rate what they watch, read, play, eat and visit. One sticker each. You see what is worth your evening before you spend it.</p>
-    <div class="cta"><a class="pill mag" data-apk href="https://github.com/raghavvsobti/vibecheck/releases/latest">Download for Android</a><a class="pill ghost mag" href="#verdicts">See how it works</a></div>
+    <div class="cta"><a class="pill mag" data-download="android" href="https://github.com/raghavvsobti/vibecheck/releases/latest">Download for Android</a><a class="pill ghost mag" href="#verdicts">See how it works</a></div>
     <ul class="facts"><li><b>9</b>categories</li><li><b>4</b>verdicts</li><li><b>0</b>star ratings</li></ul>
   </div>
   <div class="stage" id="pile">
@@ -420,7 +420,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;a
   <h2>One account. Three screens.</h2>
   <p class="lede">The same friends, check-ins and chats on every device. Sign in with Google or an email code.</p>
   <div class="plat">
-    <a class="mag" data-apk href="https://github.com/raghavvsobti/vibecheck/releases/latest"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="12" y="4" width="20" height="36" rx="5"/><path d="M20 34h4"/></svg><h3>Android</h3><p>Download the APK once. After that, it updates from inside the app.</p></a>
+    <a class="mag" data-download="android" href="https://github.com/raghavvsobti/vibecheck/releases/latest"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="12" y="4" width="20" height="36" rx="5"/><path d="M20 34h4"/></svg><h3>Android</h3><p>Download the APK once. After that, it updates from inside the app.</p></a>
     <a class="mag" href="https://github.com/raghavvsobti/vibecheck/releases"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="12" y="4" width="20" height="36" rx="6"/><path d="M19 10h6"/></svg><h3>iPhone</h3><p>An unsigned build is on the releases page. Sign it with your Apple ID to install.</p></a>
     <div><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="8" width="36" height="28" rx="5"/><path d="M4 17h36M10 12.5h.1M15 12.5h.1"/></svg><h3>Web</h3><p>The same app runs in a browser. Add it to your Home Screen for a full-screen app.</p></div>
   </div>
@@ -550,9 +550,6 @@ ag.addEventListener('input',rank);rank();
 /* invite: two people become one overlap */
 const pair=$('#pair');$('#befriend').onclick=e=>{const met=pair.classList.toggle('met');e.currentTarget.textContent=met?'Play it again':'Be friends';$('#pmsg').textContent=met?'You and Aisha are friends':'Aisha wants to vibe check with you';if(met&&!calm)rain(5)};
 
-/* download buttons go straight to the newest APK. If GitHub does not answer, they open the releases page. */
-fetch('https://api.github.com/repos/raghavvsobti/vibecheck/releases/latest').then(r=>r.ok?r.json():null).then(d=>{const a=d&&(d.assets||[]).find(a=>/\.apk$/.test(a.name));if(a&&a.browser_download_url.startsWith('https://github.com/raghavvsobti/'))$$('[data-apk]').forEach(l=>l.href=a.browser_download_url)}).catch(()=>{});
-
 /* feature wall: thirteen small screens. Sideways on scroll, with tilt and glare. */
 const av=(t,c)=>`<span class="av sm" style="background:${c}">${t}</span>`;
 const row=(lead,title,sub,tail='')=>`<div class="tile">${lead}<div><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}</div>${tail}</div>`;
@@ -649,5 +646,6 @@ if(fine){const root=document.documentElement,cv=$('#fx'),cx=cv.getContext('2d');
 if(!calm)requestAnimationFrame(frame);else{addEventListener('scroll',()=>bar.style.transform=`scaleX(${scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)})`)}
 })();
 </script>
+<script src="download.js"></script>
 </body>
 </html>
