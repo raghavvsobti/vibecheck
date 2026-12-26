@@ -226,6 +226,12 @@ async function persist(admin: Admin, rows: Row[]) {
       await admin.from('items').update({ genres: fresh }).eq('id', it.id);
       it.genres = fresh;
     }
+    // Same for a missing photo.
+    const photo = byKey.get(`${it.source}:${it.external_id}`)?.image_url;
+    if (!it.image_url && photo) {
+      await admin.from('items').update({ image_url: photo }).eq('id', it.id);
+      it.image_url = photo;
+    }
     // Same for the spot on the map.
     const row = byKey.get(`${it.source}:${it.external_id}`);
     if (it.lat == null && 'lat' in it && row?.lat != null && row.lon != null) {

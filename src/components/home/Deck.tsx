@@ -31,7 +31,7 @@ function CardFace({ group }: { group: Group }) {
   ];
   return (
     <View style={{ height: CARD_H, borderRadius: 28, overflow: 'hidden', backgroundColor: ink.night }}>
-      <Poster item={group.item} height="100%" radius={0} backdrop />
+      <Poster item={group.item} height="100%" radius={0} backdrop untitled />
       <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.88)']} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
       <View style={{ position: 'absolute', left: 14, top: 14, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)' }}>
         <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>{[categoryLabel[group.item.category], group.item.genres?.[0]].filter(Boolean).join(', ')}</Text>

@@ -205,9 +205,9 @@ async function acceptedFriendIds(me: string) {
   return (await friendRows(me)).filter((f) => f.status === 'accepted').map((f) => f.other);
 }
 
-/** Restaurants and activities search around your area. Other categories do not need it. */
+/** Restaurants, activities and places look around your area. Other categories do not need it. */
 async function nearFor(categories?: Category[]) {
-  if (categories && !categories.some((c) => c === 'food' || c === 'experience')) return undefined;
+  if (categories && !categories.some((c) => c === 'food' || c === 'experience' || c === 'place')) return undefined;
   const n = await getNear();
   return n ? { lat: n.lat, lon: n.lon } : undefined;
 }

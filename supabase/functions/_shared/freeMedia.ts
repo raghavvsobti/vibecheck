@@ -5,6 +5,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ADVENTURES } from './adventures.ts';
 import { COUNTRIES, flagUrl } from './countries.ts';
+import { guideRows, guideSearch, withGuide } from './guide.ts';
 import { matchScore, rankByMatch, spellSuggest } from './smartSearch.ts';
 
 export type MediaCategory = 'movie' | 'tv' | 'book' | 'game' | 'place' | 'experience' | 'food' | 'country' | 'adventure';
@@ -51,7 +52,7 @@ export type MediaInfo = {
 export type Near = { lat: number; lon: number };
 export type FreeOptions = { country?: string; booksKey?: string; near?: Near };
 
-export const FREE_SOURCES = ['tvmaze', 'google_books', 'openlibrary', 'wikipedia', 'osm', 'custom', 'country', 'adventure'];
+export const FREE_SOURCES = ['tvmaze', 'google_books', 'openlibrary', 'wikipedia', 'osm', 'custom', 'country', 'adventure', 'guide'];
 export const isFreeSource = (s: string) => FREE_SOURCES.includes(s);
 
 export const emptyInfo = (): MediaInfo => ({ facts: [], tags: [], images: [], people: [], links: [], streaming: [] });
@@ -485,6 +486,24 @@ async function openLibraryTrending(): Promise<MediaRow[]> {
   return ((d.docs ?? []) as any[]).filter((b) => b.cover_i).slice(0, 18).map(toRow);
 }
 
+/** Mixes two lists: `n` from the first, then one from the second, without repeats. */
+function blend(a: MediaRow[], b: MediaRow[], n: number): MediaRow[] {
+  const out: MediaRow[] = [];
+  const seen = new Set<string>();
+  const add = (r?: MediaRow) => {
+    const k = r && `${r.source}:${r.external_id}`;
+    const t = r?.title.toLowerCase();
+    if (!r || seen.has(k!) || seen.has(t!)) return;
+    seen.add(k!).add(t!);
+    out.push(r);
+  };
+  for (let i = 0, j = 0; i < a.length || j < b.length; j++) {
+    for (let m = 0; m < n; m++) add(a[i++]);
+    add(b[j]);
+  }
+  return out;
+}
+
 /** Trending picks for one category, from free sources only. Always returns something for places. */
 export async function freeTrending(category: MediaCategory, opts: FreeOptions = {}): Promise<MediaRow[]> {
   const fill = async (rows: MediaRow[], kind: 'movie' | 'game' | 'place') => {
@@ -507,18 +526,22 @@ export async function freeTrending(category: MediaCategory, opts: FreeOptions = 
       });
     case 'game':
       return fill(await wikiMostRead('game').catch(() => []), 'game');
-    case 'place':
-      return fill([], 'place');
+    case 'place': {
+      const guide = guideRows('place', opts.near, opts.country, 12);
+      return blend(guide, await fill([], 'place'), 2);
+    }
     case 'country':
       return POPULAR_COUNTRIES.map(countryRow).filter((r): r is MediaRow => !!r);
     case 'adventure':
       return adventureRows(ADVENTURES.slice(0, 18));
     case 'experience':
-    case 'food':
-      return osmNearby(category, opts.near).catch((e) => {
+    case 'food': {
+      const around = await osmNearby(category, opts.near).catch((e) => {
         console.log(`osm: ${e}`);
-        return [];
+        return [] as MediaRow[];
       });
+      return blend(guideRows(category, opts.near, opts.country, category === 'food' ? 9 : 12), around, category === 'food' ? 1 : 2);
+    }
     default:
       return [];
   }
@@ -888,6 +911,7 @@ async function freeSearchOnce(q: string, categories: MediaCategory[] | undefined
   if (want.includes('country')) jobs.push(Promise.resolve(countrySearch(q)));
   if (want.includes('adventure')) jobs.push(adventureSearch(q));
   if (want.includes('experience')) jobs.push(osmSearch(q, 'experience', opts.near));
+  jobs.push(Promise.resolve(guideSearch(q, want)));
   const settled = await Promise.allSettled(jobs);
   const seen = new Set<string>();
   const out: MediaRow[] = [];
@@ -906,6 +930,10 @@ async function freeSearchOnce(q: string, categories: MediaCategory[] | undefined
 
 /** Rich details for one item from a free source. */
 export async function freeDetails(source: string, externalId: string, category?: MediaCategory, opts: FreeOptions = {}): Promise<MediaInfo> {
+  return withGuide(source, externalId, await sourceDetails(source, externalId, category, opts));
+}
+
+async function sourceDetails(source: string, externalId: string, category?: MediaCategory, opts: FreeOptions = {}): Promise<MediaInfo> {
   switch (source) {
     case 'tvmaze':
       return tvmazeDetails(externalId);

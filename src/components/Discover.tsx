@@ -7,7 +7,9 @@ import { Poster } from './Poster';
 import { Bone } from './Skeleton';
 import { PressScale } from './ui';
 import { PickForMe } from './Vibe';
-import { useHot, useRecommendations, useTrending } from '@/hooks/data';
+import { useHot, useNear, useRecommendations, useTrending } from '@/hooks/data';
+import { guideBase } from '../../supabase/functions/_shared/guide';
+import { deviceRegion } from '@/lib/format';
 import type { Category, Item } from '@/lib/types';
 import { display, useTheme } from '@/theme';
 
@@ -21,6 +23,7 @@ export function Discover({ categories }: { categories?: Category[] }) {
   const forYou = useRecommendations(cats ?? EVERYTHING);
   const hot = useHot(cats);
   const trending = useTrending(trendCats);
+  const nearUae = !!guideBase(useNear(), deviceRegion());
   return (
     <View style={{ gap: 22 }}>
       <PickForMe />
@@ -39,9 +42,17 @@ export function Discover({ categories }: { categories?: Category[] }) {
         items={(hot.data ?? []).map((x) => ({ item: x.item, line: x.loved ? `${x.loved} loved · ${x.people} ${x.people === 1 ? 'person' : 'people'}` : `${x.people} liked it` }))}
         empty="Nothing yet this week. Be the first to check something in."
       />
+      {!cats && nearUae ? <DaysOut /> : null}
       <Row title="Trending now" icon="trending-up" loading={trending.isLoading} items={(trending.data ?? []).map((item) => ({ item, line: item.subtitle ?? undefined }))} />
     </View>
   );
+}
+
+const OUT: Category[] = ['place', 'experience'];
+/** Beaches, forts, theme parks and more from the UAE guide. Shows only when you are in or near the UAE. */
+function DaysOut() {
+  const out = useTrending(OUT);
+  return <Row title="Days out near you" icon="car-outline" loading={out.isLoading} items={(out.data ?? []).map((item) => ({ item, line: item.subtitle ?? undefined }))} />;
 }
 
 function Row({ title, icon, items, loading, empty, action }: { action?: { label: string; onPress: () => void }; title: string; icon: keyof typeof Ionicons.glyphMap; items: { item: Item; line?: string }[]; loading: boolean; empty?: string }) {

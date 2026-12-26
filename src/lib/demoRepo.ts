@@ -167,6 +167,8 @@ function rowToItem(s: State, r: MediaRow): Item {
     source: r.source,
     externalId: r.external_id,
     genres: r.genres?.length ? r.genres : undefined,
+    lat: r.lat,
+    lon: r.lon,
   };
   s.cache = [item, ...s.cache.filter((c) => c.id !== item.id)].slice(0, 300);
   return item;

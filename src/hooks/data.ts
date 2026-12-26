@@ -75,7 +75,7 @@ export function useNear() {
   return near;
 }
 
-const local = (categories?: Category[]) => !!categories?.some((c) => c === 'food' || c === 'experience');
+const local = (categories?: Category[]) => !!categories?.some((c) => c === 'food' || c === 'experience' || c === 'place');
 
 export function useTrending(categories: Category[]) {
   const near = useNear();

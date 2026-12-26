@@ -258,7 +258,7 @@ function Hero({ item, info, y }: { item: Item; info: ItemInfo; y: { value: numbe
         ) : small.src ? (
           <Image source={imgSource(small.src)} key={small.key} onError={small.onError} onLoad={small.onLoad} style={{ flex: 1, opacity: 0.55 }} contentFit="cover" blurRadius={40} transition={300} />
         ) : (
-          <Poster item={item} height={HERO} radius={0} />
+          <Poster item={item} height={HERO} radius={0} untitled />
         )}
       </Animated.View>
       <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', colors.bg]} locations={[0, 0.25, 0.55, 1]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />

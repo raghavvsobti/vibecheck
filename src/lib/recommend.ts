@@ -1,5 +1,6 @@
 import { cuisineGroup } from '../../supabase/functions/_shared/taste';
-import type { CheckIn, Item, MyItem, Suggestion, Taste, Verdict } from './types';
+import { kmBetween } from '../../supabase/functions/_shared/guide';
+import type { Category, CheckIn, Item, MyItem, Suggestion, Taste, Verdict } from './types';
 
 /**
  * Decides what to try next. It runs on the phone, so your ratings never leave it to be ranked.
@@ -8,7 +9,7 @@ import type { CheckIn, Item, MyItem, Suggestion, Taste, Verdict } from './types'
  *   1. Friends who rated it, each counted by how often you two agree.
  *   2. Your taste: genres and cuisines from what you rated, saved, passed on, and picked in the quick start.
  *   3. "Because you loved X" pairs, and what is popular now.
- *   4. For restaurants, how close it is.
+ *   4. How close it is: restaurants most, then activities, then places worth a drive.
  */
 
 const WEIGHT: Record<Verdict, number> = { loved: 1, liked: 0.6, timepass: -0.1, skip: -1 };
@@ -68,11 +69,14 @@ export function trust(friends: CheckIn[], mine: MyItem[]): Map<string, number> {
   return new Map([...tally].map(([id, t]) => [id, Math.max(0.15, (t.agree + 1) / (t.n + 2))]));
 }
 
-const km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
-  const r = Math.PI / 180;
-  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(h));
-};
+/** How much closeness adds, and how far still counts as near you. Far places lose nothing: the Taj Mahal stays a fine idea. */
+const CLOSE: Partial<Record<Category, { full: number; end: number; add: number }>> = { place: { full: 25, end: 160, add: 0.35 }, experience: { full: 15, end: 90, add: 0.35 } };
+function closeness(category: Category, d: number): number {
+  if (category === 'food') return d <= 2 ? 0.4 : d >= 12 ? -0.5 : 0.4 - (d - 2) * 0.09;
+  const c = CLOSE[category];
+  return c ? c.add * Math.min(1, Math.max(0, (c.end - d) / (c.end - c.full))) : 0;
+}
+const away = (d: number) => (d < 1 ? 'under 1 km away' : `${Math.round(d)} km away`);
 
 const people = (fans: CheckIn[]) => {
   const n = fans.map((f) => f.user.displayName.split(' ')[0]);
@@ -119,8 +123,9 @@ export function recommend(a: RecInput, limit = 20): Rec[] {
     const best = known.slice(0, 2);
     const worst = known.length ? Math.min(0, feel.get(known[known.length - 1])!) : 0;
     const taste = (best.length ? best.reduce((n, g) => n + feel.get(g)!, 0) / best.length : 0) + worst * 0.6;
-    const d = a.near && c.item.lat !== undefined && c.item.lon !== undefined && c.item.category === 'food' ? km(a.near, { lat: c.item.lat, lon: c.item.lon }) : null;
-    const close = d === null ? 0 : d <= 2 ? 0.4 : d >= 12 ? -0.5 : 0.4 - (d - 2) * 0.09;
+    const d = a.near && c.item.lat !== undefined && c.item.lon !== undefined && (c.item.category === 'food' || c.item.category in CLOSE) ? kmBetween(a.near, { lat: c.item.lat, lon: c.item.lon }) : null;
+    const close = d === null ? 0 : closeness(c.item.category, d);
+    const nearby = d !== null && d < (CLOSE[c.item.category]?.end ?? 12) ? away(d) : null;
     const score = social + taste * 1.4 + (c.because ? 0.6 : 0) + Math.max(0, c.pop) + close;
 
     const fans = c.entries.filter((e) => isGood(e.verdict));
@@ -130,8 +135,12 @@ export function recommend(a: RecInput, limit = 20): Rec[] {
       : c.because
         ? `Because you loved ${c.because}`
         : like
-          ? `You like ${like}${d !== null && d < 12 ? `, ${d < 1 ? 'under 1 km away' : `${Math.round(d)} km away`}` : ''}`
-          : 'Popular right now';
+          ? `You like ${like}${nearby ? `, ${nearby}` : ''}`
+          : nearby
+            ? nearby[0].toUpperCase() + nearby.slice(1)
+            : c.item.category === 'place' || c.item.category === 'experience'
+              ? 'Worth a visit'
+              : 'Popular right now';
     return { item: c.item, entries: c.entries, score, reason, lead: best[0], from: fans.length ? undefined : c.because, disliked: c.entries.length > 0 && !fans.length };
   });
 

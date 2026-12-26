@@ -32,11 +32,37 @@ const ICON: Record<Item['category'], keyof typeof Ionicons.glyphMap> = {
   adventure: 'rocket-outline',
 };
 
+/** Closer icons for places without a photo, by kind. */
+const KIND_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
+  Beach: 'sunny-outline',
+  Nature: 'leaf-outline',
+  Heritage: 'business-outline',
+  Museum: 'business-outline',
+  Market: 'basket-outline',
+  Kayaking: 'boat-outline',
+  'Boat trip': 'boat-outline',
+  'Water park': 'water-outline',
+  Diving: 'water-outline',
+  Aquarium: 'fish-outline',
+  Golf: 'golf-outline',
+  Bowling: 'bowling-ball-outline',
+  'Escape room': 'key-outline',
+  Nightclub: 'musical-notes-outline',
+  Cinema: 'film-outline',
+  Theatre: 'ticket-outline',
+  'Live events': 'ticket-outline',
+  Arcade: 'game-controller-outline',
+  Karting: 'car-sport-outline',
+  'Sports centre': 'football-outline',
+  Stadium: 'football-outline',
+};
+
 /** Real artwork when the item has it, a coloured block with an icon and the title otherwise. */
-export function Poster({ item, width, height, radius = 8, backdrop = false }: { item: Item; width?: number | `${number}%`; height: number | `${number}%`; radius?: number; backdrop?: boolean }) {
+export function Poster({ item, width, height, radius = 8, backdrop = false, untitled = false }: { item: Item; width?: number | `${number}%`; height: number | `${number}%`; radius?: number; backdrop?: boolean; /** The screen already prints the title on top. */ untitled?: boolean }) {
   const uri = backdrop ? (item.backdropUrl ?? item.imageUrl) : item.imageUrl;
   const { src, key, onError, onLoad } = useImage(uri);
   const bg = posterColor(item.id);
+  const kind = item.genres?.find((g) => KIND_ICON[g]);
   return (
     <View style={{ width, height, borderRadius: radius, backgroundColor: bg, overflow: 'hidden', justifyContent: 'flex-end' }}>
       {src ? (
@@ -54,9 +80,9 @@ export function Poster({ item, width, height, radius = 8, backdrop = false }: { 
       ) : (
         <>
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={ICON[item.category]} size={typeof height === 'number' ? Math.min(42, Math.max(16, height * 0.3)) : 36} color="rgba(255,255,255,0.75)" />
+            <Ionicons name={kind && (item.category === 'place' || item.category === 'experience') ? KIND_ICON[kind] : ICON[item.category]} size={typeof height === 'number' ? Math.min(42, Math.max(16, height * 0.3)) : 36} color="rgba(255,255,255,0.75)" />
           </View>
-          {typeof height === 'string' || height >= 100 ? (
+          {!untitled && (typeof height === 'string' || height >= 100) ? (
             <Text numberOfLines={3} style={{ fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.92)', padding: 10 }}>
               {item.title}
             </Text>

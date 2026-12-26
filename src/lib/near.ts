@@ -6,19 +6,17 @@ export type NearPlace = { lat: number; lon: number; label: string };
 
 const KEY = 'nextflix-near';
 let current: NearPlace | null = null;
-let loaded = false;
+let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
+/** Your saved area. Several screens ask at once on start, so they all wait for the same read. */
 export async function getNear(): Promise<NearPlace | null> {
-  if (!loaded) {
-    loaded = true;
-    try {
-      const raw = await AsyncStorage.getItem(KEY);
+  loading ??= AsyncStorage.getItem(KEY)
+    .then((raw) => {
       if (raw) current = JSON.parse(raw);
-    } catch {
-      current = null;
-    }
-  }
+    })
+    .catch(() => {});
+  await loading;
   return current;
 }
 
@@ -26,8 +24,8 @@ export async function getNear(): Promise<NearPlace | null> {
 export async function setNearCity(city: string): Promise<NearPlace | null> {
   const found = await geocodeCity(city.trim());
   if (!found) return null;
+  await getNear();
   current = found;
-  loaded = true;
   await AsyncStorage.setItem(KEY, JSON.stringify(found)).catch(() => {});
   listeners.forEach((l) => l());
   return found;
