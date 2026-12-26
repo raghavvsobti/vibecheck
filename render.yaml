@@ -1,0 +1,18 @@
+# Render Blueprint for the VibeCheck web app.
+# GitHub Actions builds the site and pushes it, with this file, to the web-deploy branch.
+# Render deploys that branch: it only installs Express and starts the server, so the free plan is enough.
+services:
+  - type: web
+    name: vibecheck-web
+    runtime: node
+    plan: free
+    branch: web-deploy
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.mjs
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production

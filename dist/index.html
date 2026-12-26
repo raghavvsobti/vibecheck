@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <!-- viewport-fit=cover lets the app draw under the iPhone notch; safe areas keep content clear of it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>VibeCheck</title>
+    <meta name="description" content="What your friends loved, liked and skipped. Movies, shows, books, games, food and places." />
+    <meta name="theme-color" content="#0F1226" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.ico" />
+    <!-- Add to Home Screen on iPhone: full screen, with the app icon. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="VibeCheck" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:title" content="VibeCheck" />
+    <meta property="og:description" content="What your friends loved, liked and skipped." />
+    <meta property="og:image" content="/icon-512.png" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background-color: #0f1226;
+      }
+      body {
+        overflow: hidden;
+        /* No grey flash on tap in iPhone Safari. */
+        -webkit-tap-highlight-color: transparent;
+        overscroll-behavior: none;
+      }
+      /* The boxes round the fields show where you type. The browser's own ring sits inside them and looks broken. */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  <link rel="icon" href="/favicon.ico"/><link rel="preload" href="/_expo/static/css/maplibre-gl-251fdbfda84eb147f0a36795135ef43b.css" as="style">
+<link rel="stylesheet" href="/_expo/static/css/maplibre-gl-251fdbfda84eb147f0a36795135ef43b.css"></head>
+  <body>
+    <noscript>VibeCheck needs JavaScript. Turn it on to continue.</noscript>
+    <div id="root"></div>
+  <script src="/_expo/static/js/web/__expo-metro-runtime-b6df207378fad70f7d5676de945fdb11.js" defer></script><script src="/_expo/static/js/web/__common-f6156f300aa642c4e91085506fb0aff0.js" defer></script><script src="/_expo/static/js/web/entry-e355f7eb2d58799cac062f4c4bd8eef2.js" defer></script>
+</body>
+</html>
