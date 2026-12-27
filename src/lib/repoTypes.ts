@@ -18,6 +18,9 @@ import type {
   InviteFrom,
   ListEntry,
   ListKind,
+  Notice,
+  NoticeKind,
+  PushDevice,
   Match,
   Person,
   Profile,
@@ -154,4 +157,17 @@ export interface Repo {
   watchPrompts(): Promise<WatchPrompt[]>;
   dismissPrompt(id: string): Promise<void>;
   importWatchHistory(events: WatchEventInput[]): Promise<number>;
+
+  /** The id of your newest notice, 0 when there is none. */
+  latestNotice(): Promise<number>;
+  /** Notices after this id, oldest first, without messages you read already. */
+  newNotices(after: number): Promise<Notice[]>;
+  /** Calls back the moment something happens to you. Returns a function that stops listening. */
+  onNotice(cb: (n: Notice) => void): () => void;
+  mutedNotices(): Promise<NoticeKind[]>;
+  muteNotices(kinds: NoticeKind[]): Promise<void>;
+  registerDevice(d: PushDevice): Promise<void>;
+  forgetDevice(token: string): Promise<void>;
+  /** The public key browsers need for push. Null until the server is set up. */
+  pushKey(): Promise<string | null>;
 }

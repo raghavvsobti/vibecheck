@@ -8,6 +8,7 @@ import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Segmented, SectionLabel } from '@/components/ui';
 import { Refresher } from '@/components/Refresher';
+import { NoticeRows } from '@/components/Notices';
 import { useFriendBirthdays, useImportHistory } from '@/hooks/data';
 import { useRefresh } from '@/hooks/refresh';
 import { remindersOn, setRemindersOn } from '@/lib/reminders';
@@ -31,13 +32,21 @@ function Group({ children }: { children: ReactNode }) {
 
 function Row({ label, detail, onPress, danger, right }: { label: string; detail?: string; onPress?: () => void; danger?: boolean; right?: ReactNode }) {
   const { colors } = useTheme();
-  return (
-    <PressScale onPress={onPress} disabled={!onPress} haptic={!!onPress} accessibilityRole={onPress ? 'button' : undefined} style={{ minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+  const box = { minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 } as const;
+  const inside = (
+    <>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 17, color: danger ? colors.accent : colors.text }}>{label}</Text>
         {detail ? <Text style={{ fontSize: 13, color: colors.muted, marginTop: 2 }}>{detail}</Text> : null}
       </View>
       {right}
+    </>
+  );
+  // A row that only holds a switch is not a button. As a switched-off button, it made screen readers call the switch disabled.
+  if (!onPress) return <View style={box}>{inside}</View>;
+  return (
+    <PressScale onPress={onPress} accessibilityRole="button" style={box}>
+      {inside}
     </PressScale>
   );
 }
@@ -144,11 +153,13 @@ export default function Settings() {
         <Segmented options={['Big cards', 'Compact list']} value={layout === 'compact' ? 1 : 0} onChange={(i) => setLayout(i ? 'compact' : 'expanded')} />
       </View>
 
-      {/* Reminders are phone notifications. Browsers get nothing from them, so the website hides the switch. */}
-      {Platform.OS !== 'web' ? (
+      {/* Birthday reminders run on the phone itself. Browsers cannot do them, so the website hides that switch. */}
+      {Platform.OS !== 'web' || !demo ? (
       <View>
         <SectionLabel>Notifications</SectionLabel>
         <Group>
+          {demo ? null : <NoticeRows Row={Row} />}
+          {Platform.OS === 'web' ? null : (
           <Row
             label="Birthday reminders"
             detail="A reminder at 9 am on each friend's birthday."
@@ -164,6 +175,7 @@ export default function Settings() {
               />
             }
           />
+          )}
         </Group>
       </View>
       ) : null}

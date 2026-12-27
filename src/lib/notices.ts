@@ -1,0 +1,179 @@
+import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
+import { router } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import * as BackgroundTask from 'expo-background-task';
+import * as TaskManager from 'expo-task-manager';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { repo } from './repo';
+import { safePath } from './noticePath';
+import type { Notice, NoticeStatus } from './types';
+
+/**
+ * Notifications on phones. Two ways in:
+ *  - Push, instant, when this build has Firebase (Android). The server sends it and the phone shows it.
+ *  - Otherwise the app looks for itself: live while it runs, and every 15 minutes or more in the background.
+ */
+const CHANNEL = 'updates';
+const TASK = 'vibecheck-new-notices';
+const SEEN = 'vibecheck-notice-seen';
+const TOKEN = 'vibecheck-push-token';
+const ASKED = 'vibecheck-notices-asked';
+
+/** The screen you are on. A message in the chat you are reading needs no banner. */
+let here = '';
+export const setHere = (path: string) => {
+  here = path;
+  // Opening a chat clears its notification.
+  if (path.startsWith('/chats/')) Notifications.dismissNotificationAsync(`chat-${path.slice(7)}`).catch(() => {});
+};
+
+Notifications.setNotificationHandler({
+  handleNotification: async (n) => {
+    const show = !(AppState.currentState === 'active' && n.request.content.data?.url === here);
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+  },
+});
+
+async function show(n: Notice) {
+  await Notifications.scheduleNotificationAsync({
+    identifier: n.tag,
+    content: { title: n.title, body: n.body, data: { url: n.url, id: n.id } },
+    trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,
+  });
+}
+
+const lastSeen = async () => {
+  const v = await AsyncStorage.getItem(SEEN);
+  return v === null ? null : Number(v);
+};
+async function markSeen(id: number) {
+  if (id > ((await lastSeen()) ?? -1)) await AsyncStorage.setItem(SEEN, String(id));
+}
+
+let checking: Promise<void> | null = null;
+/** Looks for what came in since last time. Quiet when you are already in the app: the badges show it there. */
+export function checkNow(quiet = false): Promise<void> {
+  checking ??= (async () => {
+    const seen = await lastSeen();
+    // First time on this phone: start from now.
+    if (seen === null) return void (await AsyncStorage.setItem(SEEN, String(await repo.latestNotice())));
+    const fresh = await repo.newNotices(seen);
+    const viaPush = !!(await AsyncStorage.getItem(TOKEN));
+    // One per chat or event: the newest.
+    const latest = new Map(fresh.map((n) => [n.tag, n]));
+    for (const n of latest.values()) if (!quiet && !(viaPush && n.pushed)) await show(n);
+    if (fresh.length) await markSeen(fresh[fresh.length - 1].id);
+  })().finally(() => {
+    checking = null;
+  });
+  return checking;
+}
+
+// Defined at load, because Android starts the app without any screen to run it.
+TaskManager.defineTask(TASK, async () => {
+  try {
+    // The app is open: the live listener has it.
+    if (AppState.currentState !== 'active') await checkNow();
+    return BackgroundTask.BackgroundTaskResult.Success;
+  } catch {
+    // Signed out or no signal. The next run tries again.
+    return BackgroundTask.BackgroundTaskResult.Failed;
+  }
+});
+
+export async function noticeStatus(): Promise<NoticeStatus> {
+  const p = await Notifications.getPermissionsAsync();
+  // eslint-disable-next-line import/namespace
+  const provisional = p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
+  if (p.granted || provisional) return (await AsyncStorage.getItem(TOKEN)) ? 'instant' : 'checks';
+  return p.canAskAgain ? 'off' : 'blocked';
+}
+
+/** Asks for permission. When the phone no longer lets the app ask, the caller sends you to the phone's settings. */
+export async function turnOnNotices(): Promise<NoticeStatus> {
+  await makeChannel();
+  await AsyncStorage.setItem(ASKED, '1');
+  const p = await Notifications.requestPermissionsAsync();
+  if (p.granted) await connect();
+  return noticeStatus();
+}
+
+async function makeChannel() {
+  if (Platform.OS !== 'android') return;
+  // eslint-disable-next-line import/namespace
+  await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Friends, picks and messages', importance: Notifications.AndroidImportance.HIGH });
+}
+
+/** Signs this phone up for push when the build has Firebase, and for background checks either way. */
+async function connect() {
+  // You are in the app now, so what came in before counts as seen.
+  if (AppState.currentState === 'active' || (await lastSeen()) === null) await checkNow(true);
+  if (!(await TaskManager.isTaskRegisteredAsync(TASK))) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 }).catch(() => {});
+  if (Platform.OS !== 'android') return;
+  let token: string;
+  try {
+    token = String((await Notifications.getDevicePushTokenAsync()).data);
+  } catch {
+    // No Firebase in this build. The checks above cover it.
+    await AsyncStorage.removeItem(TOKEN);
+    return;
+  }
+  await repo.registerDevice({ token, platform: 'android' });
+  await AsyncStorage.setItem(TOKEN, token);
+}
+
+/** Runs while you are signed in. `onNews` refreshes the screens. Returns a function that stops it. */
+export function startNotices(onNews: () => void): () => void {
+  let alive = true;
+  const setUp = async () => {
+    await makeChannel();
+    let p = await Notifications.getPermissionsAsync();
+    // Ask once on our own. After that it is your call, in Settings or Activity.
+    if (!p.granted && p.canAskAgain && !(await AsyncStorage.getItem(ASKED))) {
+      await AsyncStorage.setItem(ASKED, '1');
+      p = await Notifications.requestPermissionsAsync();
+    }
+    if (alive && p.granted) await connect();
+  };
+  setUp().catch(() => {});
+
+  const stop = repo.onNotice(async (n) => {
+    if (!alive) return;
+    onNews();
+    const p = await Notifications.getPermissionsAsync().catch(() => null);
+    if (p?.granted && !(await AsyncStorage.getItem(TOKEN))) await show(n).catch(() => {});
+    // With push, the background check still looks at this one, in case the push did not arrive. In the app you have seen it.
+    if (AppState.currentState === 'active' || !(await AsyncStorage.getItem(TOKEN))) await markSeen(n.id);
+  });
+  const state = AppState.addEventListener('change', (s) => {
+    if (s === 'active') checkNow(true).then(onNews, () => {});
+  });
+  const rotated = Notifications.addPushTokenListener(() => connect().catch(() => {}));
+  return () => {
+    alive = false;
+    stop();
+    state.remove();
+    rotated.remove();
+  };
+}
+
+/** Tapping a notification opens the right screen, also when the tap is what started the app. */
+export function useNoticeTaps() {
+  const tap = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const url = safePath(tap?.notification.request.content.data?.url);
+    if (!url) return;
+    Notifications.clearLastNotificationResponse();
+    if (url !== here) router.push(url as '/activity');
+  }, [tap]);
+}
+
+/** Signing out: this phone stops getting your notifications. Call it while still signed in. */
+export async function stopNotices() {
+  const token = await AsyncStorage.getItem(TOKEN);
+  await AsyncStorage.multiRemove([TOKEN, SEEN]);
+  await Notifications.dismissAllNotificationsAsync().catch(() => {});
+  await BackgroundTask.unregisterTaskAsync(TASK).catch(() => {});
+  if (token) await repo.forgetDevice(token).catch(() => {});
+}

@@ -13,21 +13,14 @@ export async function remindersOn(): Promise<boolean> {
 
 export async function setRemindersOn(on: boolean, list: FriendBirthday[]) {
   await AsyncStorage.setItem(KEY, on ? 'on' : 'off');
-  await syncBirthdayReminders(list);
-}
-
-/** Show reminders even while the app is open. */
-if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
-  });
+  await syncBirthdayReminders(list, on);
 }
 
 /**
  * One yearly reminder at 9:00 on each friend's birthday. Runs on the phone, so it needs no server.
  * Replaces the earlier set each time, so new friends and changed dates are picked up.
  */
-export async function syncBirthdayReminders(list: FriendBirthday[]) {
+export async function syncBirthdayReminders(list: FriendBirthday[], ask = false) {
   if (Platform.OS === 'web') return;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
@@ -39,7 +32,7 @@ export async function syncBirthdayReminders(list: FriendBirthday[]) {
       await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Birthdays', importance: Notifications.AndroidImportance.HIGH });
     }
     const perm = await Notifications.getPermissionsAsync();
-    const granted = perm.granted || (perm.canAskAgain && (await Notifications.requestPermissionsAsync()).granted);
+    const granted = perm.granted || (ask && perm.canAskAgain && (await Notifications.requestPermissionsAsync()).granted);
     if (!granted) return;
 
     for (const b of list) {

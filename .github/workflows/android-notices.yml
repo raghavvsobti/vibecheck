@@ -1,0 +1,104 @@
+name: Android notifications
+
+# Signs in to a stand-in server on an emulator, closes the app, and checks that a friend's pick still shows up as a notification.
+# It never publishes an APK. Screenshots and logs are in the "android-notices" artifact of the run.
+on:
+  push:
+    branches: [main, 'check/**']
+    paths: ['src/lib/notices.ts', 'src/components/Notices.tsx', 'index.js', 'package.json', 'scripts/android-notices.sh', 'scripts/fake-supabase.mjs', '.github/workflows/android-notices.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-notices
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: http://localhost:54399
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: anon
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Most of the build time is C++ for the native libraries. ccache keeps the compiled objects
+      # between runs, so only what changed is compiled again.
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: android-x86_64-v1
+          max-size: 2G
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Android project
+        run: |
+          npx expo prebuild --platform android --no-install --clean
+          # The stand-in server speaks plain http. Only this test build allows it.
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+
+      # Speed: Gradle build cache and parallel work, more memory, and no release lint pass.
+      - name: Tune the Gradle build
+        run: |
+          # The file may not end with a newline. Start on a fresh line so the last property is not corrupted.
+          {
+            echo ""
+            echo "org.gradle.caching=true"
+            echo "org.gradle.parallel=true"
+            echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          } >> android/gradle.properties
+          printf '\nandroid { lint { checkReleaseBuilds = false } }\n' >> android/app/build.gradle
+
+      # Release build signed with the debug key: installable by sideloading, not for the Play Store.
+      # x86_64 is what the emulator runs.
+      - name: Build APK
+        working-directory: android
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_BASEDIR: ${{ github.workspace }}
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+          ccache -s || true
+
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Close the app and send a pick
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 4096
+          script: bash scripts/android-notices.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-notices
+          path: shots/
+          retention-days: 14

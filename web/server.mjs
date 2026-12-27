@@ -113,6 +113,8 @@ app.use(
   '/assets',
   express.static(join(DIST, 'assets'), { immutable: true, maxAge: '365d', index: false, fallthrough: false }),
 );
+// Always the latest worker, so a fix to notifications reaches everyone.
+app.get('/sw.js', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(join(DIST, 'sw.js')));
 // Everything else at the top level (icons, manifest): cache for a day.
 app.use(express.static(DIST, { index: false, maxAge: '1d' }));
 

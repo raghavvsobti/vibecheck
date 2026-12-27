@@ -77,6 +77,23 @@ jobs:
       - name: Apply API grants
         run: ./run.sh supabase/grants.sql
 
+      # The database needs to know where the sender is. Browser push needs a key pair, made once and kept in the database.
+      - name: Set up notifications
+        run: |
+          ./run.sh "update private.push_config set url = 'https://$REF.supabase.co/functions/v1/push'"
+          ./run.sh "select vapid_public is null as needs_key from private.push_config"
+          if grep -q '"needs_key":true' out.json; then
+            node -e '
+              const { publicKey, privateKey } = require("node:crypto").generateKeyPairSync("ec", { namedCurve: "P-256" });
+              const pub = publicKey.export({ format: "jwk" }), d = privateKey.export({ format: "jwk" }).d;
+              const raw = Buffer.concat([Buffer.from([4]), Buffer.from(pub.x, "base64url"), Buffer.from(pub.y, "base64url")]).toString("base64url");
+              require("node:fs").writeFileSync("keys.sql", `update private.push_config set vapid_public = ${"\x27"}${raw}${"\x27"}, vapid_private = ${"\x27"}${d}${"\x27"} where vapid_public is null`);
+            '
+            ./run.sh keys.sql
+            rm keys.sql
+          fi
+          ./run.sh "select c.url is not null as has_url, c.vapid_public is not null as has_key, exists (select 1 from pg_extension where extname = 'pg_net') as has_net, (select count(*) from pg_trigger where tgname like 'notice%') as triggers, (select count(*) from public.push_devices) as devices from private.push_config c"
+
       - name: Health check
         run: |
           ./run.sh "select count(*) filter (where table_name in ('profiles','friendships','items','checkins','recommendations','list_items','top_ten','watch_events','blocks')) as app_tables, bool_and(has_table_privilege('authenticated', 'public.'||table_name, 'select')) as app_can_read from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"

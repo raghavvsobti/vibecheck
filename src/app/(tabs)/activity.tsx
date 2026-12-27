@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { Text } from '@/components/Text';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { BirthdaysSection } from '@/components/Birthdays';
+import { NoticeCard } from '@/components/Notices';
 import { PartiesSection } from '@/components/Parties';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
@@ -36,6 +37,7 @@ export default function Activity() {
     <Screen title="Activity"
       {...pull}
     >
+      <NoticeCard />
       <BirthdaysSection />
       <PartiesSection />
       {loading ? <RowsSkeleton count={4} round /> : null}

@@ -3,9 +3,7 @@ import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
 import { useChats, useFriendBirthdays } from '@/hooks/data';
 import { useActivityBadge } from '@/hooks/badge';
 import { getNear, setNearCity } from '@/lib/near';
@@ -57,15 +55,6 @@ export default function TabsLayout() {
     });
   }, [profile?.city]);
 
-  // Tapping a reminder opens Activity.
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
-      const url = r.notification.request.content.data?.url;
-      if (typeof url === 'string') router.push(url as '/activity');
-    });
-    return () => sub.remove();
-  }, []);
   return (
     <Tabs
       tabBar={(props) => <FloatingTabBar {...props} />}

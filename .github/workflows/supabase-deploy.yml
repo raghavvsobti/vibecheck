@@ -5,6 +5,7 @@ name: Deploy to Supabase
 #   SUPABASE_ACCESS_TOKEN   from supabase.com/dashboard/account/tokens
 #   SUPABASE_PROJECT_REF    your Project ID (Project Settings > General)
 #   TMDB_READ_TOKEN         optional. Also optional: GOOGLE_BOOKS_KEY, GOOGLE_PLACES_KEY, TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET
+#   FIREBASE_SERVICE_ACCOUNT optional, instant Android notifications. Paste the whole service account JSON. See docs/push.md.
 on:
   workflow_dispatch:
   push:
@@ -27,6 +28,7 @@ jobs:
       GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
       TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
       TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
       - name: Check the secrets are there
         run: |
@@ -47,7 +49,16 @@ jobs:
       - name: Save API keys in Supabase
         run: |
           args=""
-          for k in TMDB_READ_TOKEN GOOGLE_BOOKS_KEY GOOGLE_PLACES_KEY TWITCH_CLIENT_ID TWITCH_CLIENT_SECRET; do
+          # One line of base64, so the line breaks in the key survive. Hidden from the log.
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            if ! echo "$FIREBASE_SERVICE_ACCOUNT_JSON" | jq -e '.type == "service_account" and .private_key and .project_id' >/dev/null 2>&1; then
+              echo "::error::FIREBASE_SERVICE_ACCOUNT is not a service account file. In Firebase: Project settings > Service accounts > Generate new private key. Paste the whole file."
+              exit 1
+            fi
+            FIREBASE_SERVICE_ACCOUNT=$(echo "$FIREBASE_SERVICE_ACCOUNT_JSON" | base64 -w0)
+            echo "::add-mask::$FIREBASE_SERVICE_ACCOUNT"
+          fi
+          for k in TMDB_READ_TOKEN GOOGLE_BOOKS_KEY GOOGLE_PLACES_KEY TWITCH_CLIENT_ID TWITCH_CLIENT_SECRET FIREBASE_SERVICE_ACCOUNT; do
             v="${!k}"
             if [ -n "$v" ]; then args="$args $k=$v"; echo "Saving $k"; fi
           done
@@ -59,6 +70,9 @@ jobs:
 
       - name: Deploy the search function
         run: supabase functions deploy media --project-ref "$REF" --use-api --yes
+
+      - name: Deploy the notification sender
+        run: supabase functions deploy push --project-ref "$REF" --use-api --no-verify-jwt --yes
 
       - name: Done
         run: echo "Search function is live. Open the app and search a movie."
