@@ -44,9 +44,15 @@ job() { grep -E "^ *JOB .*$PKG/androidx\.work" "$1" | head -1 | sed -E 's#^ *JOB
 JOB=$(job shots/jobs.txt)
 echo "job: $JOB"
 [ -n "$JOB" ]; ok "a background check is scheduled" $?
-# Run it now, not in 15 minutes.
-adb shell cmd jobscheduler run -f -n $NS $PKG "$JOB" || adb shell cmd jobscheduler run -f $PKG "$JOB"
-within 45 "Aisha sent you a pick"; ok "shows with the app closed" $?
+# Run it now, not in 15 minutes. The first run starts the app without a screen. The scheduler takes our kill for a "force stop"
+# and puts the check back in the queue, so run that one too.
+for _ in 1 2 3 4; do
+  adb shell dumpsys jobscheduler > shots/jobs.txt
+  adb shell cmd jobscheduler run -f -n $NS $PKG "$(job shots/jobs.txt)"
+  within 8 "Aisha sent you a pick" && break
+done
+showing "Aisha sent you a pick"; ok "shows with the app closed" $?
+! adb shell dumpsys activity activities | grep -i "ResumedActivity" | grep -q $PKG; ok "no screen of the app was open" $?
 adb shell cmd statusbar expand-notifications; sleep 3; shot 3-closed
 adb shell cmd statusbar collapse; sleep 1
 
