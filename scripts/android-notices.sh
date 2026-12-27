@@ -34,18 +34,21 @@ adb shell am kill $PKG; sleep 3
 [ -z "$(adb shell pidof $PKG)" ]; ok "the app process is gone" $?
 notice '{"title":"Aisha sent you a pick","body":"Dune: Part Two","url":"/activity","tag":"pick-closed"}'
 adb shell dumpsys jobscheduler > shots/jobs.txt
-JOB=$(grep -oE "JOB #u0a[0-9]+/[0-9]+: [^ ]+ $PKG/androidx.work" shots/jobs.txt | head -1 | sed -E 's#.*/([0-9]+):.*#\1#')
+# Android 14 lists it as "JOB androidx.work.systemjobscheduler:u0a192/0: ... com.raghavvsobti.vibecheck/androidx.work..."
+NS=androidx.work.systemjobscheduler
+job() { grep -E "^ *JOB .*$PKG/androidx\.work" "$1" | head -1 | sed -E 's#^ *JOB [^/]*/([0-9]+):.*#\1#'; }
+JOB=$(job shots/jobs.txt)
 echo "job: $JOB"
 [ -n "$JOB" ]; ok "a background check is scheduled" $?
 # Run it now, not in 15 minutes.
-adb shell cmd jobscheduler run -f $PKG "$JOB"
+adb shell cmd jobscheduler run -f -n $NS $PKG "$JOB" || adb shell cmd jobscheduler run -f $PKG "$JOB"
 within 45 "Aisha sent you a pick"; ok "shows with the app closed" $?
 adb shell cmd statusbar expand-notifications; sleep 3; shot 3-closed
 adb shell cmd statusbar collapse; sleep 1
 
 # 3. The next check is lined up, and the same pick does not ring twice.
 sleep 5
-adb shell dumpsys jobscheduler | grep -qE "JOB #u0a[0-9]+/[0-9]+: [^ ]+ $PKG/androidx.work"; ok "the next check is scheduled" $?
+adb shell dumpsys jobscheduler > shots/jobs-2.txt; [ -n "$(job shots/jobs-2.txt)" ]; ok "the next check is scheduled" $?
 curl -fsS $S/test/calls | jq -c '.[] | select(.path | test("new_notices")) | .body' > shots/checks.txt
 
 # 4. Tapping it opens the app on Activity.
