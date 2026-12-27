@@ -18,12 +18,21 @@ const CHANNEL = 'updates';
 const TASK = 'vibecheck-new-notices';
 const SEEN = 'vibecheck-notice-seen';
 const TOKEN = 'vibecheck-push-token';
+/** Android reopens a closed app on the link that first started it, often the sign-in link. That page then moves on to Home. */
+const SIGN_IN = '/auth-callback';
 const ASKED = 'vibecheck-notices-asked';
 
 /** The screen you are on. A message in the chat you are reading needs no banner. */
 let here = '';
+/** A tapped screen that waits for the sign-in page to finish. */
+let waiting: string | null = null;
 export const setHere = (path: string) => {
   here = path;
+  if (waiting && path !== SIGN_IN) {
+    const url = waiting;
+    waiting = null;
+    if (url !== path) router.push(url as '/activity');
+  }
   // Opening a chat clears its notification.
   if (path.startsWith('/chats/')) Notifications.dismissNotificationAsync(`chat-${path.slice(7)}`).catch(() => {});
 };
@@ -166,7 +175,6 @@ const TAP = 'vibecheck-notice-tap';
 let open: ((url: string) => void) | null = null;
 function tapped(r: Notifications.NotificationResponse) {
   const url = safePath(r.notification.request.content.data?.url);
-  console.log('TAP got', JSON.stringify(r).slice(0, 900), url, !!open);
   Notifications.clearLastNotificationResponse();
   if (!url) return;
   if (open) open(url);
@@ -174,19 +182,17 @@ function tapped(r: Notifications.NotificationResponse) {
 }
 Notifications.addNotificationResponseReceivedListener(tapped);
 const early = Notifications.getLastNotificationResponse();
-console.log('TAP load', AppState.currentState, !!early);
 if (early) tapped(early);
 
 /** Tapping a notification opens the right screen, also when the tap is what started the app. */
 export function useNoticeTaps() {
   useEffect(() => {
     const go = (url: string) => {
-      console.log('TAP go', url, here);
-      if (url !== here) router.push(url as '/activity');
+      if (here === SIGN_IN) waiting = url;
+      else if (url !== here) router.push(url as '/activity');
     };
     const saved = async () => {
       const raw = await AsyncStorage.getItem(TAP);
-      console.log('TAP look', raw);
       if (!raw) return;
       await AsyncStorage.removeItem(TAP);
       const { url, at } = JSON.parse(raw);
