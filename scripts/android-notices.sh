@@ -61,13 +61,24 @@ adb shell dumpsys jobscheduler > shots/jobs-2.txt; [ -n "$(job shots/jobs-2.txt)
 curl -fsS $S/test/calls | jq -c '.[] | select(.path | test("new_notices")) | .body' > shots/checks.txt
 
 # 4. Tapping it opens the app on Activity.
-adb shell cmd statusbar expand-notifications; sleep 2
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui.xml >/dev/null
-XY=$(grep -oE 'text="Aisha sent you a pick"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' shots/ui.xml | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')
-if [ -n "$XY" ]; then set -- $XY; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); fi
-sleep 20; shot 4-tapped
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui2.xml >/dev/null
-grep -q 'All caught up' shots/ui2.xml; ok "a tap opens Activity" $?
+tap() {
+  adb shell cmd statusbar expand-notifications; sleep 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui.xml >/dev/null
+  XY=$(grep -oE "text=\"$1\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" shots/ui.xml | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')
+  [ -n "$XY" ] || return 1
+  set -- $XY; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+sees() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui2.xml >/dev/null; grep -q "$1" shots/ui2.xml; }
+tap "Aisha sent you a pick"; sleep 20; shot 4-tapped
+sees 'All caught up'; ok "a tap opens Activity from a closed app" $?
+
+# 5. The same with the app alive in the background.
+adb shell am start -a android.intent.action.VIEW -d 'vibecheck://lists' $PKG >/dev/null; sleep 6; shot 5-lists
+adb shell input keyevent HOME; sleep 2
+notice '{"title":"Sara sent you a pick","body":"Severance","url":"/activity","tag":"pick-live"}'
+within 8 "Sara sent you a pick"; ok "shows with the app in the background" $?
+tap "Sara sent you a pick"; sleep 10; shot 6-tapped
+sees 'All caught up'; ok "a tap opens Activity from the background" $?
 
 adb logcat -d > shots/logcat.txt
 ! grep -qE "FATAL EXCEPTION|Fatal signal" shots/logcat.txt; ok "no crash" $?

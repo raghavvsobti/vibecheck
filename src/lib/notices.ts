@@ -166,6 +166,7 @@ const TAP = 'vibecheck-notice-tap';
 let open: ((url: string) => void) | null = null;
 function tapped(r: Notifications.NotificationResponse) {
   const url = safePath(r.notification.request.content.data?.url);
+  console.log('TAP got', JSON.stringify(r).slice(0, 900), url, !!open);
   Notifications.clearLastNotificationResponse();
   if (!url) return;
   if (open) open(url);
@@ -173,16 +174,19 @@ function tapped(r: Notifications.NotificationResponse) {
 }
 Notifications.addNotificationResponseReceivedListener(tapped);
 const early = Notifications.getLastNotificationResponse();
+console.log('TAP load', AppState.currentState, !!early);
 if (early) tapped(early);
 
 /** Tapping a notification opens the right screen, also when the tap is what started the app. */
 export function useNoticeTaps() {
   useEffect(() => {
     const go = (url: string) => {
+      console.log('TAP go', url, here);
       if (url !== here) router.push(url as '/activity');
     };
     const saved = async () => {
       const raw = await AsyncStorage.getItem(TAP);
+      console.log('TAP look', raw);
       if (!raw) return;
       await AsyncStorage.removeItem(TAP);
       const { url, at } = JSON.parse(raw);
