@@ -158,15 +158,51 @@ export function startNotices(onNews: () => void): () => void {
   };
 }
 
+/**
+ * Taps. Android wakes the app without a screen for background checks, and that copy of the app sometimes gets the tap,
+ * before any screen exists. So catch taps as soon as this file loads, and keep one until a screen is there to open it.
+ */
+const TAP = 'vibecheck-notice-tap';
+let open: ((url: string) => void) | null = null;
+function tapped(r: Notifications.NotificationResponse) {
+  const url = safePath(r.notification.request.content.data?.url);
+  Notifications.clearLastNotificationResponse();
+  if (!url) return;
+  if (open) open(url);
+  else AsyncStorage.setItem(TAP, JSON.stringify({ url, at: Date.now() })).catch(() => {});
+}
+Notifications.addNotificationResponseReceivedListener(tapped);
+const early = Notifications.getLastNotificationResponse();
+if (early) tapped(early);
+
 /** Tapping a notification opens the right screen, also when the tap is what started the app. */
 export function useNoticeTaps() {
-  const tap = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    const url = safePath(tap?.notification.request.content.data?.url);
-    if (!url) return;
-    Notifications.clearLastNotificationResponse();
-    if (url !== here) router.push(url as '/activity');
-  }, [tap]);
+    const go = (url: string) => {
+      if (url !== here) router.push(url as '/activity');
+    };
+    const saved = async () => {
+      const raw = await AsyncStorage.getItem(TAP);
+      if (!raw) return;
+      await AsyncStorage.removeItem(TAP);
+      const { url, at } = JSON.parse(raw);
+      const path = safePath(url);
+      if (path && Date.now() - at < 60_000) go(path);
+    };
+    const look = () => saved().catch(() => {});
+    open = go;
+    look();
+    // The other copy may still be writing it down.
+    const again = [setTimeout(look, 700), setTimeout(look, 2500)];
+    const state = AppState.addEventListener('change', (s) => {
+      if (s === 'active') look();
+    });
+    return () => {
+      open = null;
+      again.forEach(clearTimeout);
+      state.remove();
+    };
+  }, []);
 }
 
 /** Signing out: this phone stops getting your notifications. Call it while still signed in. */
