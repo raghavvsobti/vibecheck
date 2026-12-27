@@ -29,8 +29,12 @@ within 8 "Omar sent you a pick"; ok "shows while the app is open" $?
 shot 2-open
 
 # 2. App in the background and its process gone. Android has to start it again by itself.
-adb shell input keyevent HOME; sleep 5
-adb shell am kill $PKG; sleep 3
+# Clear the first one, so Android does not bundle the two into one card.
+adb shell service call notification 1 >/dev/null
+# Android only lets go of an app it no longer needs, so give it other things to do.
+adb shell input keyevent HOME; sleep 3
+adb shell am start -a android.settings.SETTINGS >/dev/null
+for _ in $(seq 1 30); do adb shell am kill $PKG; sleep 2; [ -z "$(adb shell pidof $PKG)" ] && break; done
 [ -z "$(adb shell pidof $PKG)" ]; ok "the app process is gone" $?
 notice '{"title":"Aisha sent you a pick","body":"Dune: Part Two","url":"/activity","tag":"pick-closed"}'
 adb shell dumpsys jobscheduler > shots/jobs.txt

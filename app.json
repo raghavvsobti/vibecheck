@@ -40,8 +40,8 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/android-icon-monochrome.png",
-          "color": "#FFC83D"
+          "icon": "./assets/notification-icon.png",
+          "color": "#FF3D7F"
         }
       ],
       [
