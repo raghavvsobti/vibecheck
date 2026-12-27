@@ -315,7 +315,7 @@ export default function CheckInSheet() {
             {editing ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56, paddingVertical: 8, opacity: inFeed ? 1 : 0.5 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 17, color: colors.text }}>Notify friends</Text>
-                <Text style={{ fontSize: 13, color: colors.muted }}>{notify ? 'Friends get an alert in Activity.' : 'No alert. It just shows in the Feed.'}</Text>
+                <Text style={{ fontSize: 13, color: colors.muted }}>{notify ? 'Friends get a notification.' : 'No alert. It just shows in the Feed.'}</Text>
               </View>
               <Toggle value={notify && inFeed} disabled={!inFeed} onValueChange={setNotify} trackColor={{ true: colors.accent }} accessibilityLabel="Notify friends" />
             </View>}

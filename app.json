@@ -40,8 +40,8 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/android-icon-monochrome.png",
-          "color": "#FFC83D"
+          "icon": "./assets/notification-icon.png",
+          "color": "#FF3D7F"
         }
       ],
       [
@@ -64,7 +64,8 @@
         }
       ],
       "expo-secure-store",
-      "./plugins/with-apk-updates.js"
+      "./plugins/with-apk-updates.js",
+      "expo-background-task"
     ]
   }
 }

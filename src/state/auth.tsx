@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { forgetScreens, restoreScreens, setScreensOwner, watchScreens } from '@/lib/queryCache';
+import { stopNotices } from '@/lib/notices';
 import { repo } from '@/lib/repo';
 import { supabase } from '@/lib/supabase';
 import type { Profile, ProfileInput } from '@/lib/types';
@@ -226,11 +227,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (p) setProfile(p);
       },
       async signOut() {
+        await stopNotices().catch(() => {});
         await repo.signOut();
         await AsyncStorage.removeItem(DEMO_FLAG);
         await forget();
       },
       async deleteAccount() {
+        await stopNotices().catch(() => {});
         await repo.deleteAccount();
         await AsyncStorage.removeItem(DEMO_FLAG);
         await forget();

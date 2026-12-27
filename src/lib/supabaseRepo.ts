@@ -24,8 +24,7 @@ import {
   type Person,
   type Profile,
   type Relation,
-  type Verdict,
-} from './types';
+  type Verdict, NoticeKind } from './types';
 
 const sb = () => {
   if (!supabase) throw new Error('Supabase is not configured. Add the keys to .env.');
@@ -843,5 +842,48 @@ export const supabaseRepo: Repo = {
     const me = await uid();
     if (!at) check(await sb().from('live_locations').delete().eq('user_id', me));
     else check(await sb().from('live_locations').upsert({ user_id: me, lat: at.lat, lon: at.lon }, { onConflict: 'user_id' }));
+  },
+
+  async latestNotice() {
+    return Number(check(await sb().rpc('latest_notice')));
+  },
+  async newNotices(after) {
+    return (check(await sb().rpc('new_notices', { seen: after })) as any[]).map((n) => ({ ...n, id: Number(n.id) }));
+  },
+  onNotice(cb) {
+    let stopped = false;
+    let ch: ReturnType<ReturnType<typeof sb>['channel']> | null = null;
+    uid()
+      .then((me) => {
+        if (stopped) return;
+        ch = sb()
+          .channel(`notices-${me}`)
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notices', filter: `user_id=eq.${me}` }, ({ new: n }) =>
+            cb({ id: Number(n.id), title: n.title, body: n.body, url: n.url, tag: n.tag, pushed: !!n.pushed_at }),
+          )
+          .subscribe();
+      })
+      .catch(() => {});
+    return () => {
+      stopped = true;
+      if (ch) sb().removeChannel(ch);
+    };
+  },
+  async mutedNotices() {
+    const me = await uid();
+    return ((check(await sb().from('notice_prefs').select('muted').eq('user_id', me).maybeSingle()) as any)?.muted ?? []) as NoticeKind[];
+  },
+  async muteNotices(kinds) {
+    const me = await uid();
+    check(await sb().from('notice_prefs').upsert({ user_id: me, muted: kinds }));
+  },
+  async registerDevice(d) {
+    check(await sb().rpc('register_device', { device_token: d.token, device_platform: d.platform, key_p256dh: d.p256dh ?? null, key_auth: d.auth ?? null }));
+  },
+  async forgetDevice(token) {
+    check(await sb().rpc('forget_device', { device_token: token }));
+  },
+  async pushKey() {
+    return check(await sb().rpc('push_key')) as string | null;
   },
 };

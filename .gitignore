@@ -46,3 +46,7 @@ yarn-error.*
 
 # Copied in by npm run build:web
 public/canvaskit.wasm
+
+# Firebase files come from the repo secrets
+google-services.json
+GoogleService-Info.plist

@@ -286,3 +286,10 @@ export type Suggestion = { item: Item; because?: string };
 export type SuggestInput = Taste & { categories: Category[]; /** Things you loved lately. */ seeds: string[] };
 export type Invite = { code: string; expiresAt: string };
 export type InviteFrom = { id: string; handle: string; displayName: string; avatarUrl?: string; already: boolean };
+
+/** Something that happened to you, ready to show as a notification. */
+export type Notice = { id: number; title: string; body: string; url: string; tag: string; pushed: boolean };
+/** instant: push works here. checks: the app looks by itself now and then. blocked: only the phone or browser settings help. */
+export type NoticeStatus = 'instant' | 'checks' | 'off' | 'blocked' | 'addToHome' | 'unsupported';
+export type NoticeKind = 'picks' | 'messages' | 'friends' | 'plans' | 'checkins';
+export type PushDevice = { token: string; platform: 'android' | 'web'; p256dh?: string; auth?: string };

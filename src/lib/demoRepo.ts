@@ -850,4 +850,22 @@ export const demoRepo: Repo = {
   async shareLocation() {
     // Nothing leaves the phone in the demo.
   },
+
+  // The demo has no server, so nothing arrives.
+  async latestNotice() {
+    return 0;
+  },
+  async newNotices() {
+    return [];
+  },
+  onNotice: () => () => {},
+  async mutedNotices() {
+    return [];
+  },
+  async muteNotices() {},
+  async registerDevice() {},
+  async forgetDevice() {},
+  async pushKey() {
+    return null;
+  },
 };

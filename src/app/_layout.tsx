@@ -17,6 +17,7 @@ import { AuthProvider, useAuth } from '@/state/auth';
 import { useLocationBeacon } from '@/state/location';
 import { FRAME_MAX, framed } from '@/lib/frame';
 import { loadSkiaWeb } from '@/lib/skiaWeb';
+import { NoticeListener } from '@/components/Notices';
 import { useUpdateWatcher } from '@/lib/appUpdate';
 import { display, ink, ThemeProvider, useTheme } from '@/theme';
 
@@ -75,6 +76,7 @@ function RootStack() {
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      {status === 'ready' ? <NoticeListener /> : null}
       {/* Spelled out so Android and iPhone move the same way. iPhone would otherwise use its own sheets and slides. */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}
         screenLayout={({ children, options }) => (options.presentation === 'fullScreenModal' ? <ModalFrame>{children}</ModalFrame> : children)}

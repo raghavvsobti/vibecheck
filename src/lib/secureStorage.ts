@@ -5,6 +5,8 @@ import { Platform } from 'react-native';
 // The sign-in session goes in the phone's keystore, not in plain app storage.
 // A session is larger than one keystore entry allows, so it is split into parts.
 const PART = 1800;
+// Readable while the phone is locked, once it was unlocked after a restart. Background checks for new notifications need the session.
+const OPT = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 const safe = (k: string) => k.replace(/[^A-Za-z0-9._-]/g, '_');
 
 async function clear(key: string) {
@@ -38,8 +40,8 @@ const native = {
     try {
       await clear(key);
       const n = Math.ceil(value.length / PART);
-      for (let i = 0; i < n; i++) await SecureStore.setItemAsync(`${key}.${i}`, value.slice(i * PART, (i + 1) * PART));
-      await SecureStore.setItemAsync(`${key}.n`, String(n));
+      for (let i = 0; i < n; i++) await SecureStore.setItemAsync(`${key}.${i}`, value.slice(i * PART, (i + 1) * PART), OPT);
+      await SecureStore.setItemAsync(`${key}.n`, String(n), OPT);
     } catch {
       // A phone without a working keystore still gets to stay signed in.
       await AsyncStorage.setItem(raw, value);

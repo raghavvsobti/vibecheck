@@ -3,3 +3,8 @@ project_id = "nextflix"
 
 [functions.media]
 verify_jwt = true
+
+
+# The database calls this one and proves itself with its own secret.
+[functions.push]
+verify_jwt = false
