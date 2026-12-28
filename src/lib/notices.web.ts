@@ -61,7 +61,16 @@ export async function turnOnNotices(): Promise<NoticeStatus> {
 
 export function startNotices(onNews: () => void): () => void {
   if (supported() && Notification.permission === 'granted' && flag.get()) connect().catch(() => {});
-  return repo.onNotice(onNews);
+  // A push also reaches open pages through the service worker.
+  const news = (e: MessageEvent) => {
+    if (e.data?.type === 'news') onNews();
+  };
+  if (supported()) navigator.serviceWorker.addEventListener('message', news);
+  const stop = repo.onNotice(onNews);
+  return () => {
+    stop();
+    if (supported()) navigator.serviceWorker.removeEventListener('message', news);
+  };
 }
 
 /** Tapping a notification while the site is open: the service worker says which screen. */

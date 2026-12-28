@@ -9,6 +9,7 @@ import { Toggle } from '@/components/Toggle';
 import { PressScale } from '@/components/ui';
 import { tell } from '@/lib/dialog';
 import { noticeStatus, setHere, startNotices, turnOnNotices, useNoticeTaps } from '@/lib/notices';
+import { startChat } from '@/lib/chatLive';
 import { repo } from '@/lib/repo';
 import type { NoticeKind, NoticeStatus } from '@/lib/types';
 import { useAuth } from '@/state/auth';
@@ -24,6 +25,10 @@ export function NoticeListener() {
   useEffect(() => {
     if (!me || demo) return;
     return startNotices(() => FRESH.forEach((k) => qc.invalidateQueries({ queryKey: [k] })));
+  }, [me, demo, qc]);
+  useEffect(() => {
+    if (!me || demo) return;
+    return startChat(qc);
   }, [me, demo, qc]);
   useNoticeTaps();
   const path = usePathname();

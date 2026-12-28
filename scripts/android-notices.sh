@@ -80,6 +80,28 @@ within 8 "Sara sent you a pick"; ok "shows with the app in the background" $?
 tap "Sara sent you a pick"; sleep 10; shot 6-tapped
 sees 'All caught up'; ok "a tap opens Activity from the background" $?
 
+# 6. Chat, live. The app fetches a new message the moment the server says so, with nobody touching the screen.
+CHAT=/chats/00000000-0000-0000-0000-0000000000c1
+say() { curl -fsS -X POST "$S/test/message" -H 'Content-Type: application/json' -d "{\"body\":\"$1\"}" >/dev/null; }
+now() { date +%s%3N; }
+# How long after $1 the app asked for messages, in ms.
+asked() { curl -fsS $S/test/calls | jq --argjson t "$1" '[.[] | select(.path == "/rest/v1/messages" and .at >= $t) | .at - $t][0] // 99999'; }
+say "hello there"
+adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 12; shot 7-chat
+sees 'hello there'; ok "a chat opens with its messages" $?
+for i in 1 2 3; do
+  T=$(now); say "live number $i"; sleep 6; MS=$(asked "$T"); echo "message $i fetched after $MS ms"
+  [ "$MS" -lt 1500 ] && sees "live number $i"; ok "message $i lands by itself" $?
+done
+adb shell input keyevent HOME; sleep 20
+curl -fsS -X POST "$S/test/live" -H 'Content-Type: application/json' -d '{"mode":"on","drop":true}' >/dev/null
+say "sent while away"; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot 8-back
+sees 'sent while away'; ok "coming back shows what was sent meanwhile" $?
+T=$(now); say "after coming back"; sleep 6; MS=$(asked "$T"); echo "after coming back: fetched after $MS ms"
+[ "$MS" -lt 1500 ] && sees 'after coming back'; ok "live again after coming back" $?
+shot 9-live
+
 adb logcat -d > shots/logcat.txt
 ! grep -qE "FATAL EXCEPTION|Fatal signal" shots/logcat.txt; ok "no crash" $?
 cat shots/result.txt

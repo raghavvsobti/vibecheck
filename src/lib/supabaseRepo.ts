@@ -5,6 +5,7 @@ import { shareRemoteFile } from './files';
 import { deviceRegion } from './format';
 import type { Repo } from './repoTypes';
 import { getNear } from './near';
+import { listen } from './live';
 import { supabase } from './supabase';
 import {
   listKindFor,
@@ -802,14 +803,9 @@ export const supabaseRepo: Repo = {
   async renameGroup(chatId, name) {
     check(await sb().rpc('rename_group', { cid: chatId, group_name: name }));
   },
-  onMessage(chatId, cb) {
-    const ch = sb()
-      .channel(`chat-${chatId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` }, () => cb())
-      .subscribe();
-    return () => {
-      sb().removeChannel(ch);
-    };
+  onChat(onNew, onState) {
+    // Every chat at once. The server only sends messages from chats you are in.
+    return listen('messages', undefined, (m) => onNew(m.chat_id, m.id), onState);
   },
 
   async mapPins() {
@@ -852,21 +848,16 @@ export const supabaseRepo: Repo = {
   },
   onNotice(cb) {
     let stopped = false;
-    let ch: ReturnType<ReturnType<typeof sb>['channel']> | null = null;
+    let stop = () => {};
     uid()
       .then((me) => {
         if (stopped) return;
-        ch = sb()
-          .channel(`notices-${me}`)
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notices', filter: `user_id=eq.${me}` }, ({ new: n }) =>
-            cb({ id: Number(n.id), title: n.title, body: n.body, url: n.url, tag: n.tag, pushed: !!n.pushed_at }),
-          )
-          .subscribe();
+        stop = listen('notices', `user_id=eq.${me}`, (n) => cb({ id: Number(n.id), title: n.title, body: n.body, url: n.url, tag: n.tag, pushed: !!n.pushed_at }));
       })
       .catch(() => {});
     return () => {
       stopped = true;
-      if (ch) sb().removeChannel(ch);
+      stop();
     };
   },
   async mutedNotices() {

@@ -822,7 +822,7 @@ export const demoRepo: Repo = {
     if (c) c.name = name.trim().slice(0, 60);
     await save();
   },
-  onMessage() {
+  onChat() {
     return () => {};
   },
 

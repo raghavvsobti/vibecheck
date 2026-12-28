@@ -13,6 +13,7 @@ self.addEventListener('push', (e) => {
     (async () => {
       // You are looking at that very chat or title right now.
       const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      open.forEach((c) => c.postMessage({ type: 'news' }));
       if (open.some((c) => c.focused && new URL(c.url).pathname === n.url)) return;
       await self.registration.showNotification(n.title, { body: n.body, tag: n.tag, renotify: true, icon: '/icon-192.png', data: { url: n.url } });
     })(),

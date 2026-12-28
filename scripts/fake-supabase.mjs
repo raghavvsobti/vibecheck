@@ -1,4 +1,5 @@
-// A stand-in for Supabase, for the notification checks. It knows one user, Raghav, and answers everything else with an empty list.
+// A stand-in for Supabase, for the notification and chat checks. It knows Raghav and his friend Asha, and answers everything else with an empty list.
+// POST /test/message sends one from Asha. POST /test/live sets how the live connection behaves: on, silent or off. POST /test/hang leaves the next request for a path unanswered.
 // POST /test/notice queues a notice. Over an open live connection it also arrives there. GET /test/calls lists what the app asked for.
 import http from 'node:http';
 import ws from 'ws';
@@ -9,6 +10,24 @@ const user = { id: ME, aud: 'authenticated', role: 'authenticated', email: 'ragh
 const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 export const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: ME, aud: 'authenticated', role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 86400 })}.c2ln`;
 const profile = { id: ME, handle: 'raghav', display_name: 'Raghav', avatar_url: null, city: null, is_public: true, created_at: '2026-01-01T00:00:00Z' };
+
+const ASHA = '00000000-0000-0000-0000-000000000002';
+const CHAT = '00000000-0000-0000-0000-0000000000c1';
+const asha = { ...profile, id: ASHA, handle: 'asha', display_name: 'Asha' };
+const people = [profile, asha];
+const messages = [];
+let readAt = '1970-01-01T00:00:00Z';
+let mode = 'on';
+let hang = '';
+const sockets = new Set();
+const joins = [];
+function addMessage(m) {
+  const row = { id: `00000000-0000-0000-0000-${String(messages.length + 1).padStart(12, '0')}`, item_id: null, created_at: new Date().toISOString(), chat_id: CHAT, ...m };
+  messages.push(row);
+  for (const s of liveMessages) s(row);
+  return row;
+}
+const liveMessages = new Set();
 
 const notices = [];
 const calls = [];
@@ -21,6 +40,11 @@ const rpc = {
   register_device: () => null,
   forget_device: () => null,
   invite_info: () => [],
+  open_dm: () => CHAT,
+  chat_list: () => {
+    const last = messages.at(-1);
+    return last ? [{ chat_id: CHAT, is_group: false, name: null, last_message_at: last.created_at, last_body: last.body, last_item: null, last_sender: last.sender, unread: messages.filter((m) => m.sender !== ME && m.created_at > readAt).length }] : [];
+  },
 };
 
 const server = http.createServer((req, res) => {
@@ -37,6 +61,23 @@ const server = http.createServer((req, res) => {
     if (!url.pathname.startsWith('/test')) calls.push({ path: url.pathname, body, at: Date.now() });
     if (url.pathname === '/test/calls') return send(calls);
     if (url.pathname === '/test/token') return send({ token });
+    if (url.pathname === '/test/joins') return send(joins);
+    if (url.pathname === '/test/message') return send(addMessage({ sender: ASHA, body: 'hello', ...body }));
+    if (url.pathname === '/test/hang') return send({ hang: (hang = body.path) });
+    if (url.pathname === '/test/live') {
+      mode = body.mode;
+      if (mode === 'off' || body.drop) sockets.forEach((s) => s.terminate());
+      return send({ mode });
+    }
+    if (hang && url.pathname === hang && req.method === 'GET') return void (hang = '');
+    if (url.pathname === '/rest/v1/messages') {
+      if (req.method === 'POST') return send([].concat(body).map(addMessage), 201);
+      return send([...messages].reverse().map((m) => ({ ...m, profile: people.find((p) => p.id === m.sender), item: null })));
+    }
+    if (url.pathname === '/rest/v1/chat_members') {
+      if (req.method === 'PATCH') readAt = body.last_read_at;
+      return send(people.map((p) => ({ chat_id: CHAT, user_id: p.id })));
+    }
     if (url.pathname === '/test/notice') {
       const n = { id: notices.length + 1, user_id: ME, kind: 'picks', pushed_at: null, created_at: new Date().toISOString(), ...body };
       notices.push(n);
@@ -47,7 +88,11 @@ const server = http.createServer((req, res) => {
     if (url.pathname.startsWith('/auth/v1/token')) return send({ access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user });
     if (url.pathname.startsWith('/rest/v1/rpc/')) return send((rpc[url.pathname.slice(13)] ?? (() => []))(body));
     const one = (req.headers.accept ?? '').includes('vnd.pgrst.object');
-    if (url.pathname === '/rest/v1/profiles') return send(one ? profile : [profile]);
+    if (url.pathname === '/rest/v1/profiles') {
+      const ids = url.searchParams.get('id') ?? '';
+      const found = people.filter((p) => !ids || ids.includes(p.id));
+      return send(one ? found[0] : found);
+    }
     if (url.pathname === '/rest/v1/notice_prefs') {
       if (req.method === 'POST') muted = (Array.isArray(body) ? body[0] : body).muted;
       return send(muted ? [{ muted }] : []);
@@ -59,20 +104,38 @@ const server = http.createServer((req, res) => {
 
 // Just enough of the live connection: join a channel, answer the heartbeat, pass on new notices.
 new (ws.WebSocketServer ?? ws.Server)({ server }).on('connection', (ws) => {
+  if (mode === 'off') return ws.terminate();
+  sockets.add(ws);
   const mine = new Set();
+  let signedIn = false;
   ws.on('message', (raw) => {
     const m = JSON.parse(raw);
     const [joinRef, ref, topic, event, payload] = Array.isArray(m) ? m : [m.join_ref, m.ref, m.topic, m.event, m.payload];
     const out = (ev, p, r = null) => ws.send(JSON.stringify(Array.isArray(m) ? [joinRef, r, topic, ev, p] : { topic, event: ev, payload: p, ref: r, join_ref: joinRef }));
+    if (payload?.access_token) signedIn = payload.access_token === token;
     const wants = payload?.config?.postgres_changes ?? [];
     const bound = wants.map((w, i) => ({ ...w, id: i + 1 }));
     out('phx_reply', { status: 'ok', response: { postgres_changes: bound } }, ref);
+    if (event === 'phx_join') joins.push({ topic, signedIn: payload?.access_token === token, at: Date.now() });
+    const chatWant = event === 'phx_join' && bound.find((w) => w.table === 'messages');
+    if (chatWant) {
+      // Like the real one: nothing for a connection that is not signed in, and nothing when the server does not announce the table.
+      const pass = (r) => {
+        if (!signedIn || mode === 'silent' || (chatWant.filter && chatWant.filter !== `chat_id=eq.${r.chat_id}`)) return;
+        out('postgres_changes', { ids: [chatWant.id], data: { schema: 'public', table: 'messages', type: 'INSERT', commit_timestamp: r.created_at, errors: null, record: r, columns: Object.keys(r).map((name) => ({ name, type: 'text' })) } });
+      };
+      liveMessages.add(pass);
+      mine.add(pass);
+    }
     if (event === 'phx_join' && wants.some((w) => w.table === 'notices')) {
       const pass = (n) => out('postgres_changes', { ids: [bound.find((w) => w.table === 'notices').id], data: { schema: 'public', table: 'notices', type: 'INSERT', commit_timestamp: n.created_at, errors: null, record: n, columns: Object.keys(n).map((name) => ({ name, type: name === 'id' ? 'int8' : 'text' })) } });
       live.add(pass);
       mine.add(pass);
     }
   });
-  ws.on('close', () => mine.forEach((p) => live.delete(p)));
+  ws.on('close', () => {
+    sockets.delete(ws);
+    mine.forEach((p) => live.delete(p) || liveMessages.delete(p));
+  });
 });
 server.listen(PORT, () => console.log(`fake supabase on ${PORT}`));

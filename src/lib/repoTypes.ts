@@ -143,8 +143,8 @@ export interface Repo {
   leaveChat(chatId: string): Promise<void>;
   addToGroup(chatId: string, userId: string): Promise<void>;
   renameGroup(chatId: string, name: string): Promise<void>;
-  /** Calls back when a new message lands in this chat. Returns a function that stops listening. */
-  onMessage(chatId: string, cb: () => void): () => void;
+  /** Calls back when a new message lands in any of your chats, and when the live connection comes up or goes down. Returns a function that stops listening. */
+  onChat(onNew: (chatId: string, messageId: string) => void, onState: (up: boolean) => void): () => void;
 
   /** Check-ins by you and friends at places that have a spot on the map. */
   mapPins(): Promise<CheckIn[]>;

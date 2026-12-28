@@ -156,13 +156,19 @@ export function startNotices(onNews: () => void): () => void {
     if (AppState.currentState === 'active' || !(await AsyncStorage.getItem(TOKEN))) await markSeen(n.id);
   });
   const state = AppState.addEventListener('change', (s) => {
-    if (s === 'active') checkNow(true).then(onNews, () => {});
+    if (s !== 'active') return;
+    // Refresh first. The check only decides which notifications count as seen.
+    onNews();
+    checkNow(true).catch(() => {});
   });
+  // A push that lands while the app is open: show what it is about, too.
+  const arrived = Notifications.addNotificationReceivedListener(onNews);
   const rotated = Notifications.addPushTokenListener(() => connect().catch(() => {}));
   return () => {
     alive = false;
     stop();
     state.remove();
+    arrived.remove();
     rotated.remove();
   };
 }

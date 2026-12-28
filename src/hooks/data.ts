@@ -4,6 +4,7 @@ import { cachedItem } from '@/lib/cachedItem';
 import { recommend } from '@/lib/recommend';
 import { usePassed } from '@/state/prefs';
 import { getNear, onNearChange, type NearPlace } from '@/lib/near';
+import { chatsEvery, checkHeard, messagesEvery } from '@/lib/chatLive';
 import { repo } from '@/lib/repo';
 import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
 import { useAuth } from '@/state/auth';
@@ -343,20 +344,28 @@ export function useReact() {
   });
 }
 
-/** Pass true from one place that stays open. Every other reader shares its answer, so the badge does not multiply the requests. */
-export const useChats = (poll = false) => useQuery({ queryKey: ['chats'], queryFn: () => repo.chats(), refetchInterval: poll ? 30_000 : false });
+/** Pass true from the screen that lists them: it looks again on opening and keeps checking. Every other reader shares its answer. */
+export const useChats = (poll = false) =>
+  useQuery({ queryKey: ['chats'], queryFn: () => repo.chats(), refetchInterval: poll ? chatsEvery : false, refetchOnMount: poll ? 'always' : true });
 /** Unread messages across all chats, for the header badge. */
 export const useUnreadChats = () => (useChats().data ?? []).reduce((n, c) => n + c.unread, 0);
 
-/** Messages of one chat. New ones arrive live. The slow check is a backup for a dropped connection. */
+/** Messages of one chat. New ones arrive live (see chatLive). Opening the chat always asks the server too. */
 export function useMessages(chatId: string) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['messages', chatId], queryFn: () => repo.messages(chatId), enabled: !!chatId, refetchInterval: 15_000 });
-  useEffect(() => {
-    if (!chatId) return;
-    return repo.onMessage(chatId, () => qc.invalidateQueries({ queryKey: ['messages', chatId] }));
-  }, [chatId, qc]);
-  return q;
+  const key = ['messages', chatId];
+  return useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const now = await repo.messages(chatId);
+      checkHeard(qc.getQueryData<Message[]>(key), now, () => qc.invalidateQueries({ queryKey: key }));
+      return now;
+    },
+    enabled: !!chatId,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchInterval: messagesEvery,
+  });
 }
 
 /** Send a message. The bubble shows at once and leaves again if the send fails. */
