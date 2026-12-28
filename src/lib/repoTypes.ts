@@ -16,7 +16,7 @@ import type {
   SuggestInput,
   Invite,
   InviteFrom,
-  ListEntry,
+  ListEntry, LiveMessage,
   ListKind,
   Notice,
   NoticeKind,
@@ -138,13 +138,14 @@ export interface Repo {
   createGroup(name: string, memberIds: string[]): Promise<string>;
   /** The latest messages, oldest first. */
   messages(chatId: string): Promise<Message[]>;
-  sendMessage(chatId: string, body: string, item?: Item): Promise<void>;
+  /** `id` is the message's own id, so sending it again after a lost answer never makes a second one. */
+  sendMessage(chatId: string, body: string, item?: Item, id?: string): Promise<void>;
   markRead(chatId: string): Promise<void>;
   leaveChat(chatId: string): Promise<void>;
   addToGroup(chatId: string, userId: string): Promise<void>;
   renameGroup(chatId: string, name: string): Promise<void>;
   /** Calls back when a new message lands in any of your chats, and when the live connection comes up or goes down. Returns a function that stops listening. */
-  onChat(onNew: (chatId: string, messageId: string) => void, onState: (up: boolean) => void): () => void;
+  onChat(onNew: (m: LiveMessage) => void, onState: (up: boolean) => void): () => void;
 
   /** Check-ins by you and friends at places that have a spot on the map. */
   mapPins(): Promise<CheckIn[]>;

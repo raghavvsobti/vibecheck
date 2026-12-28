@@ -785,9 +785,15 @@ export const supabaseRepo: Repo = {
       .map((r): Message => ({ id: r.id, chatId: r.chat_id, sender: toProfile(r.profile), mine: r.sender === me, body: r.body ?? '', item: r.item ? toItem(r.item) : undefined, createdAt: r.created_at }))
       .reverse();
   },
-  async sendMessage(chatId, body, item) {
+  async sendMessage(chatId, body, item, id) {
     const me = await uid();
-    check(await sb().from('messages').insert({ chat_id: chatId, sender: me, body: body.trim().slice(0, 2000), item_id: item?.id ?? null }));
+    const send = () => sb().from('messages').insert({ ...(id ? { id } : {}), chat_id: chatId, sender: me, body: body.trim().slice(0, 2000), item_id: item?.id ?? null });
+    let r = await send();
+    // No answer. The message carries its own id, so a second try cannot post it twice.
+    if (r.error && id && !r.error.code) r = await send();
+    // The first try did arrive after all.
+    if (r.error?.code === '23505') return;
+    check(r);
   },
   async markRead(chatId) {
     const me = await uid();
@@ -805,7 +811,7 @@ export const supabaseRepo: Repo = {
   },
   onChat(onNew, onState) {
     // Every chat at once. The server only sends messages from chats you are in.
-    return listen('messages', undefined, (m) => onNew(m.chat_id, m.id), onState);
+    return listen('messages', undefined, (m) => onNew({ id: m.id, chatId: m.chat_id, senderId: m.sender, body: m.body ?? '', hasItem: !!m.item_id, createdAt: m.created_at }), onState);
   },
 
   async mapPins() {

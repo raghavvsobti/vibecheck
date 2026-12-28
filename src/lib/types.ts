@@ -149,6 +149,8 @@ export type ReactionCount = { same: number; noway: number; mine?: Reaction };
 
 /** A direct chat with one friend, or a named group. `members` leaves you out. */
 export type Chat = { id: string; isGroup: boolean; name?: string; members: Profile[]; lastText?: string; lastSenderId?: string; lastAt: string; unread: number };
+/** A message as the live connection delivers it, before we know more about its sender. */
+export type LiveMessage = { id: string; chatId: string; senderId: string; body: string; hasItem: boolean; createdAt: string };
 export type Message = { id: string; chatId: string; sender: Profile; mine: boolean; body: string; item?: Item; createdAt: string };
 
 /** A friend who shares where they are right now. */

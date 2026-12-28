@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { router } from 'expo-router';
+import { showFromNotice } from './chatLive';
 import { safePath } from './noticePath';
 import { repo } from './repo';
 import type { NoticeStatus } from './types';
@@ -63,7 +64,9 @@ export function startNotices(onNews: () => void): () => void {
   if (supported() && Notification.permission === 'granted' && flag.get()) connect().catch(() => {});
   // A push also reaches open pages through the service worker.
   const news = (e: MessageEvent) => {
-    if (e.data?.type === 'news') onNews();
+    if (e.data?.type !== 'news') return;
+    showFromNotice(e.data.notice, Date.now());
+    onNews();
   };
   if (supported()) navigator.serviceWorker.addEventListener('message', news);
   const stop = repo.onNotice(onNews);

@@ -45,6 +45,22 @@ sleep 20; shot 3-tapped
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui2.xml >/dev/null
 grep -q 'All caught up' shots/ui2.xml; ok "a tap opens Activity" $?
 
+# A chat message, tapped with the app closed, while the server never answers the request for messages.
+# The notification holds the text, so the chat shows it anyway.
+curl -fsS -X POST "$S/test/stall" -H 'Content-Type: application/json' -d '{"on":true}'; echo
+adb shell input keyevent HOME; sleep 3
+adb shell am start -a android.settings.SETTINGS >/dev/null
+for _ in $(seq 1 30); do adb shell am kill $PKG; sleep 2; [ -z "$(adb shell pidof $PKG)" ] && break; done
+node scripts/check-firebase.mjs send "$PHONE" chat; ok "sent a chat message through Firebase" $?
+within 60 "Text from the push"; ok "the chat notification arrived with the app closed" $?
+adb shell cmd statusbar expand-notifications; sleep 3; shot 4-chat-arrived
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui3.xml >/dev/null
+XY=$(grep -oE 'text="Text from the push"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' shots/ui3.xml | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')
+[ -n "$XY" ] && { set -- $XY; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+sleep 15; shot 5-chat-opened
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui4.xml >/dev/null
+grep -q 'Text from the push, ' shots/ui4.xml; ok "tapping it opens the chat with the text in it" $?
+
 adb logcat -d > shots/logcat.txt
 ! grep -qE "FATAL EXCEPTION|Fatal signal" shots/logcat.txt; ok "no crash" $?
 cat shots/result.txt

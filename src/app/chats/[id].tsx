@@ -14,6 +14,7 @@ import { TitlePicker } from '@/components/TitlePicker';
 import { Avatar, EmptyState, PressScale } from '@/components/ui';
 import { useChats, useFriends, useMessages, useSendMessage } from '@/hooks/data';
 import { avatarColor, initials } from '@/lib/format';
+import { newId } from '@/lib/chatLive';
 import { repo } from '@/lib/repo';
 import { categoryLabel, type Message } from '@/lib/types';
 import { display, useTheme } from '@/theme';
@@ -98,7 +99,7 @@ export default function ChatScreen() {
     if (!body) return;
     setText('');
     setError('');
-    send.mutate({ body }, { onError: (e) => { setText(body); setError(e.message || 'Not sent. Try again.'); } });
+    send.mutate({ body, id: newId() }, { onError: (e) => { setText(body); setError(e.message || 'Not sent. Try again.'); } });
   };
   const run = (p: Promise<unknown>, after?: () => void) => {
     setError('');
@@ -154,11 +155,12 @@ export default function ChatScreen() {
         }}
         ListEmptyComponent={
           <View style={{ transform: [{ scaleY: -1 }] }}>
-            {messages.isLoading ? <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} /> : messages.isError ? <EmptyState title="Messages did not load" body="Check your connection and come back." /> : <EmptyState title="Nothing here yet" body="Say hi, or tap + to send a movie, a place or a book." />}
+            {messages.isLoading ? <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} /> : messages.isError ? <EmptyState title="Messages did not load" body="Check your connection. It keeps trying." /> : <EmptyState title="Nothing here yet" body="Say hi, or tap + to send a movie, a place or a book." />}
           </View>
         }
       />
 
+      {messages.data && (messages.isError || messages.failureCount > 0) ? <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, color: colors.muted, textAlign: 'center', paddingBottom: 4 }}>Slow connection. Trying again.</Text> : null}
       {error ? <Text style={{ fontSize: 13, color: colors.accent, paddingHorizontal: 16, paddingBottom: 4 }}>{error}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 10, paddingTop: 8, paddingBottom: (kbOpen ? 0 : insets.bottom) + 8 }}>
         <PressScale onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel="Send a pick" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
@@ -210,7 +212,7 @@ export default function ChatScreen() {
           <TitlePicker
             onPick={(item) => {
               setPicking(false);
-              send.mutate({ body: '', item }, { onError: (e) => setError(e.message || 'Not sent. Try again.') });
+              send.mutate({ body: '', item, id: newId() }, { onError: (e) => setError(e.message || 'Not sent. Try again.') });
             }}
           />
         </View>

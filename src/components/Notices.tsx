@@ -27,8 +27,10 @@ export function NoticeListener() {
     return startNotices(() => FRESH.forEach((k) => qc.invalidateQueries({ queryKey: [k] })));
   }, [me, demo, qc]);
   useEffect(() => {
-    if (!me || demo) return;
-    return startChat(qc);
+    if (!profile || demo) return;
+    return startChat(qc, profile);
+    // Only a different person starts it over, not a new profile photo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, demo, qc]);
   useNoticeTaps();
   const path = usePathname();

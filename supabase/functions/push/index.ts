@@ -6,7 +6,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { b64, seal, vapid } from '../_shared/webpush.ts';
 
-type Job = { id: number; title: string; body: string; url: string; tag: string; token: string; platform: 'android' | 'web'; p256dh: string | null; auth: string | null };
+type Job = { id: number; title: string; body: string; url: string; tag: string; message?: string | null; actor?: string | null; token: string; platform: 'android' | 'web'; p256dh: string | null; auth: string | null };
 type Result = 'sent' | 'dead' | 'failed';
 const CONTACT = 'https://github.com/raghavvsobti/vibecheck';
 const DAY = '86400';
@@ -43,7 +43,7 @@ async function toAndroid(j: Job): Promise<Result> {
     method: 'POST',
     headers: { Authorization: `Bearer ${await firebasePass()}`, 'Content-Type': 'application/json' },
     // Data only: the app's notification code draws it, the same way as the ones it makes itself.
-    body: JSON.stringify({ message: { token: j.token, android: { priority: 'HIGH', ttl: `${DAY}s` }, data: { title: j.title, message: j.body || ' ', channelId: 'updates', tag: j.tag, body: JSON.stringify({ url: j.url, id: j.id }) } } }),
+    body: JSON.stringify({ message: { token: j.token, android: { priority: 'HIGH', ttl: `${DAY}s` }, data: { title: j.title, message: j.body || ' ', channelId: 'updates', tag: j.tag, body: JSON.stringify({ url: j.url, id: j.id, message: j.message ?? undefined, actor: j.actor ?? undefined }) } } }),
   });
   if (r.ok) return 'sent';
   const why = await r.text();
@@ -53,7 +53,7 @@ async function toAndroid(j: Job): Promise<Result> {
 
 async function toBrowser(j: Job, pub: string, priv: string): Promise<Result> {
   if (!pub || !priv || !j.p256dh || !j.auth) return 'failed';
-  const body = await seal({ token: j.token, p256dh: j.p256dh, auth: j.auth }, JSON.stringify({ title: j.title, body: j.body, url: j.url, tag: j.tag }));
+  const body = await seal({ token: j.token, p256dh: j.p256dh, auth: j.auth }, JSON.stringify({ title: j.title, body: j.body, url: j.url, tag: j.tag, message: j.message ?? undefined, actor: j.actor ?? undefined }));
   const r = await fetch(j.token, {
     method: 'POST',
     redirect: 'error',

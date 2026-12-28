@@ -1,4 +1,5 @@
 // A stand-in for Supabase, for the notification and chat checks. It knows Raghav and his friend Asha, and answers everything else with an empty list.
+// POST /test/stall leaves every request for messages unanswered while on.
 // POST /test/freeze makes every open connection go dead without closing, like a phone network does while the phone sleeps. New ones work.
 // POST /test/message sends one from Asha. POST /test/live sets how the live connection behaves: on, silent or off. POST /test/hang leaves the next request for a path unanswered.
 // POST /test/notice queues a notice. Over an open live connection it also arrives there. GET /test/calls lists what the app asked for.
@@ -20,6 +21,7 @@ const messages = [];
 let readAt = '1970-01-01T00:00:00Z';
 let mode = 'on';
 let hang = '';
+let stall = false;
 const sockets = new Set();
 const wires = new Set();
 const joins = [];
@@ -75,6 +77,8 @@ const server = http.createServer((req, res) => {
       wires.forEach((w) => w !== req.socket && w.pause());
       return send({ frozen: wires.size - 1 });
     }
+    if (url.pathname === '/test/stall') return send({ stall: (stall = !!body.on) });
+    if (stall && url.pathname === '/rest/v1/messages' && req.method === 'GET') return;
     if (hang && url.pathname === hang && req.method === 'GET') return void (hang = '');
     if (url.pathname === '/rest/v1/messages') {
       if (req.method === 'POST') return send([].concat(body).map(addMessage), 201);

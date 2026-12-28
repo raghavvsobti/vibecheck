@@ -1246,7 +1246,7 @@ begin
   select * into cfg from private.push_config;
   if key is distinct from cfg.secret then raise exception 'No'; end if;
   return jsonb_build_object('vapidPublic', cfg.vapid_public, 'vapidPrivate', cfg.vapid_private, 'jobs', coalesce((
-    select jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'body', n.body, 'url', n.url, 'tag', n.tag,
+    select jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'body', n.body, 'url', n.url, 'tag', n.tag, 'message', n.message_id, 'actor', n.actor,
       'token', d.token, 'platform', d.platform, 'p256dh', d.p256dh, 'auth', d.auth))
     from notices n join push_devices d on d.user_id = n.user_id
     where n.id = any (notice_ids) and n.pushed_at is null), '[]'::jsonb));

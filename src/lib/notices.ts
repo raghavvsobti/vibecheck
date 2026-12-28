@@ -6,6 +6,7 @@ import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { repo } from './repo';
+import { showFromNotice } from './chatLive';
 import { safePath } from './noticePath';
 import type { Notice, NoticeStatus } from './types';
 
@@ -162,7 +163,10 @@ export function startNotices(onNews: () => void): () => void {
     checkNow(true).catch(() => {});
   });
   // A push that lands while the app is open: show what it is about, too.
-  const arrived = Notifications.addNotificationReceivedListener(onNews);
+  const arrived = Notifications.addNotificationReceivedListener((n) => {
+    fromNotice(n);
+    onNews();
+  });
   const rotated = Notifications.addPushTokenListener(() => connect().catch(() => {}));
   return () => {
     alive = false;
@@ -173,6 +177,12 @@ export function startNotices(onNews: () => void): () => void {
   };
 }
 
+/** The notification already holds the message. Put it in its chat, so it is there before the network answers. */
+function fromNotice(n: Notifications.Notification) {
+  const c = n.request.content;
+  showFromNotice({ ...c.data, title: c.title, body: c.body }, n.date);
+}
+
 /**
  * Taps. Android wakes the app without a screen for background checks, and that copy of the app sometimes gets the tap,
  * before any screen exists. So catch taps as soon as this file loads, and keep one until a screen is there to open it.
@@ -180,6 +190,7 @@ export function startNotices(onNews: () => void): () => void {
 const TAP = 'vibecheck-notice-tap';
 let open: ((url: string) => void) | null = null;
 function tapped(r: Notifications.NotificationResponse) {
+  fromNotice(r.notification);
   const url = safePath(r.notification.request.content.data?.url);
   Notifications.clearLastNotificationResponse();
   if (!url) return;

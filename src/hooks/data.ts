@@ -377,10 +377,9 @@ export function useSendMessage(chatId: string) {
     mutationKey: ['send', chatId],
     // One at a time, so messages land in the order you wrote them.
     scope: { id: `send-${chatId}` },
-    mutationFn: ({ body, item }: { body: string; item?: Item }) => repo.sendMessage(chatId, body, item),
-    onMutate: async ({ body, item }) => {
+    mutationFn: ({ body, item, id }: { body: string; item?: Item; id: string }) => repo.sendMessage(chatId, body, item, id),
+    onMutate: async ({ body, item, id }) => {
       await qc.cancelQueries({ queryKey: key });
-      const id = `sending-${Date.now()}-${Math.random()}`;
       if (profile) qc.setQueryData<Message[]>(key, (old) => (old ? [...old, { id, chatId, sender: profile, mine: true, body, item, createdAt: new Date().toISOString() }] : old));
       return { id };
     },
