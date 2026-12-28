@@ -18,6 +18,8 @@ const CHAT = '00000000-0000-0000-0000-0000000000c1';
 const asha = { ...profile, id: ASHA, handle: 'asha', display_name: 'Asha' };
 const people = [profile, asha];
 const messages = [];
+const checkins = [];
+const title = { id: '00000000-0000-0000-0000-0000000000a1', category: 'movie', title: 'Adhure Hum Adhure Tum', subtitle: '2016', image_url: null, source: 'x', external_id: '1', genres: [] };
 let readAt = '1970-01-01T00:00:00Z';
 let mode = 'on';
 let hang = '';
@@ -89,7 +91,15 @@ const server = http.createServer((req, res) => {
         const added = [].concat(body).map(addMessage);
         return send((req.headers.accept ?? '').includes('vnd.pgrst.object') ? added[0] : added, 201);
       }
-      return send([...messages].reverse().map((m) => ({ ...m, profile: people.find((p) => p.id === m.sender), item: null })));
+      return send([...messages].reverse().map((m) => ({ ...m, profile: people.find((p) => p.id === m.sender), item: m.item_id ? title : null })));
+    }
+    if (url.pathname === '/rest/v1/checkins') {
+      if (req.method === 'POST') {
+        const c = { id: `00000000-0000-0000-0000-${String(checkins.length + 900).padStart(12, '0')}`, created_at: new Date().toISOString(), note: null, ...[].concat(body)[0] };
+        checkins.push(c);
+        return send((req.headers.accept ?? '').includes('vnd.pgrst.object') ? c : [c], 201);
+      }
+      if (url.searchParams.get('select') === 'id,user_id,item_id,verdict,note') return send(checkins);
     }
     if (url.pathname === '/rest/v1/chat_members') {
       if (req.method === 'PATCH') readAt = body.last_read_at;
