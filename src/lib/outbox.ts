@@ -12,11 +12,12 @@ export const hearRefusals = (f: typeof onRefusal) => {
   onRefusal = f;
 };
 
-function queue(qc: QueryClient, chatId: string, out: Outgoing) {
+function queue(qc: QueryClient, chatId: string, out: Outgoing, quiet = false) {
   if (busy.has(out.id)) return;
   busy.add(out.id);
   const next = (lines.get(chatId) ?? Promise.resolve()).then(async () => {
-    patchMessage(qc, chatId, out.id, (m) => ({ ...m, status: 'sending' }));
+    // Trying again by itself changes nothing on screen until it works.
+    if (!quiet) patchMessage(qc, chatId, out.id, (m) => ({ ...m, status: 'sending' }));
     try {
       const createdAt = await repo.sendMessage(chatId, out);
       patchMessage(qc, chatId, out.id, (m) => ({ ...m, createdAt, status: undefined }));
@@ -45,7 +46,7 @@ export function flush(qc: QueryClient) {
   for (const [key, list] of qc.getQueriesData<Message[]>({ queryKey: ['messages'] })) {
     const chatId = String(key[1]);
     for (const m of (list ?? []).filter((x) => x.status === 'waiting' || (x.status === 'sending' && !busy.has(x.id))).sort((a, b) => time(a.createdAt) - time(b.createdAt)))
-      queue(qc, chatId, { id: m.id, body: m.body, item: m.item, media: m.media, replyTo: m.replyTo, quote: m.quote, forwarded: m.forwarded, mentions: m.mentions });
+      queue(qc, chatId, { id: m.id, body: m.body, item: m.item, media: m.media, replyTo: m.replyTo, quote: m.quote, forwarded: m.forwarded, mentions: m.mentions }, m.status === 'waiting');
   }
 }
 export const anyWaiting = (qc: QueryClient) => qc.getQueriesData<Message[]>({ queryKey: ['messages'] }).some(([, l]) => l?.some((m) => m.status === 'waiting'));
