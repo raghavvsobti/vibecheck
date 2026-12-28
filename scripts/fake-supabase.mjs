@@ -91,6 +91,7 @@ const server = http.createServer((req, res) => {
         const added = [].concat(body).map(addMessage);
         return send((req.headers.accept ?? '').includes('vnd.pgrst.object') ? added[0] : added, 201);
       }
+      if (url.searchParams.get('select') === 'id') return send([...messages].reverse().map(({ id }) => ({ id })));
       return send([...messages].reverse().map((m) => ({ ...m, profile: people.find((p) => p.id === m.sender), item: m.item_id ? title : null })));
     }
     if (url.pathname === '/rest/v1/checkins') {

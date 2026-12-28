@@ -1,4 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import type { Tick } from '@/lib/chatLive';
 import { useTheme } from '@/theme';
 
@@ -15,5 +17,16 @@ export const readBlue = (background: string) => (bright(background) ? '#0B57D0' 
 /** Clock, one tick, two ticks, two blue ticks. */
 export function Ticks({ tick, on, color, size = 16 }: { tick: Tick; on: string; color: string; size?: number }) {
   const { isDark } = useTheme();
+  // A send normally takes well under a second. A clock that flashes by only looks slow, so it waits a moment.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (tick !== 'sending') return;
+    const t = setTimeout(() => setSlow(true), 1200);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
+  }, [tick]);
+  if (tick === 'sending' && !slow) return <View accessibilityLabel={tickWords.sending} style={{ width: size, height: size }} />;
   return <Ionicons name={NAME[tick]} size={size} accessibilityLabel={tickWords[tick]} color={tick === 'read' ? readBlue(on) : tick === 'failed' ? (isDark ? '#FF6961' : '#D70015') : color} />;
 }

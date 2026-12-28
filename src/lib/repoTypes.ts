@@ -153,6 +153,8 @@ export interface Repo {
   reactMessage(m: Message, emoji: string): Promise<void>;
   /** What the people in this chat said about these titles: item id to verdicts, newest per person. Only what you may see. */
   chatVerdicts(userIds: string[], itemIds: string[]): Promise<Record<string, ChatVerdict[]>>;
+  /** Only the ids of the last 25. A small question that finds a message the live connection missed. */
+  newestIds(chatId: string): Promise<string[]>;
   searchMessages(chatId: string, text: string): Promise<Message[]>;
   /** Tells the sender that messages reached this phone. */
   markDelivered(): Promise<void>;

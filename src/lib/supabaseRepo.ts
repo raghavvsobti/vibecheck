@@ -837,6 +837,9 @@ export const supabaseRepo: Repo = {
     }
     return out;
   },
+  async newestIds(chatId) {
+    return (check(await sb().from('messages').select('id').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(25)) as any[]).map((r) => r.id);
+  },
   async searchMessages(chatId, text) {
     const like = text.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
     if (!like) return [];
@@ -864,9 +867,7 @@ export const supabaseRepo: Repo = {
       ...(media ? { media_path: path, media_kind: media.kind, media_ms: media.ms ? Math.round(media.ms) : null, media_w: media.w ? Math.round(media.w) : null, media_h: media.h ? Math.round(media.h) : null } : {}),
     };
     const send = () => sb().from('messages').insert(row).select('created_at').single();
-    let r = await send();
-    // No answer. The message carries its own id, so a second try cannot post it twice.
-    if (r.error && !r.error.code) r = await send();
+    const r = await send();
     if (r.error && !r.error.code) throw new NoSignal(r.error.message);
     // The first try did arrive after all.
     if (r.error?.code === '23505') return (check(await sb().from('messages').select('created_at').eq('id', id).single()) as any).created_at;

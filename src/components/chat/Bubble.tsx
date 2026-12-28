@@ -175,7 +175,7 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, group, flas
                     accessibilityHint={free ? 'Tap twice for a heart. Hold for reactions, reply and more' : undefined}
                     accessibilityActions={free ? [{ name: 'longpress', label: 'Message options' }] : undefined}
                     onAccessibilityAction={menu}
-                    style={[{ flexShrink: 1, borderRadius: 20, overflow: 'hidden', backgroundColor: big ? 'transparent' : bg, opacity: m.status === 'sending' ? 0.8 : 1 }, big ? null : tail]}
+                    style={[{ flexShrink: 1, borderRadius: 20, overflow: 'hidden', backgroundColor: big ? 'transparent' : bg }, big ? null : tail]}
                   >
                     {m.forwarded && !m.deleted ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingTop: 8 }}>
@@ -209,11 +209,13 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, group, flas
                         {meta(false)}
                       </View>
                     ) : m.body ? (
-                      <View style={{ paddingHorizontal: big ? 4 : 14, paddingTop: image ? 4 : 8, paddingBottom: 8, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'flex-end', columnGap: 10 }}>
-                        <Text style={{ flexGrow: 1, flexShrink: 1, fontSize: big ? 42 : 16, lineHeight: big ? 50 : 21, color: fg }}>
+                      <View style={{ paddingHorizontal: big ? 4 : 14, paddingTop: image ? 4 : 8, paddingBottom: big ? 20 : 8 }}>
+                        <Text style={{ fontSize: big ? 42 : 16, lineHeight: big ? 50 : 21, color: fg }}>
                           <Linked text={m.body} color={m.mine ? colors.onAccent : colors.link} />
+                          {/* Holds a place at the end of the last line, so the time fits next to it when there is room. */}
+                          {big ? null : <Text style={{ fontSize: 11, color: 'transparent' }}>{`\u00A0\u00A0\u00A0${m.editedAt ? 'Edited\u00A0' : ''}${clock(m.createdAt).replace(' ', '\u00A0')}${tick ? '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0' : ''}`}</Text>}
                         </Text>
-                        <View style={{ marginBottom: -2 }}>{meta(false)}</View>
+                        <View pointerEvents="none" style={{ position: 'absolute', right: big ? 4 : 12, bottom: big ? 2 : 7 }}>{meta(false)}</View>
                       </View>
                     ) : null}
                     <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.text }, lit]} />

@@ -363,7 +363,7 @@ export function useMessages(chatId: string) {
     enabled: !!chatId,
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchInterval: messagesEvery,
+    refetchInterval: () => messagesEvery(chatId),
   });
 }
 

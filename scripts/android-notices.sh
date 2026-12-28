@@ -136,6 +136,15 @@ curl -fsS -X POST "$S/test/message" -H 'Content-Type: application/json' -d '{"bo
 sees 'Watched it?'; ok "a shared title asks if you watched it" $?
 press 'Log Adhure Hum Adhure Tum: Loved it'; sleep 4; shot 17-logged
 sees 'You: Loved it'; ok "one tap logs it" $?
+# 8b. In the middle of a chat every connection goes dead without a word, as on 5G. The next message still goes out in a few seconds.
+for n in 1 2; do
+  press 'Message'; adb shell input text "dead%sline%s$n"; sleep 1
+  curl -fsS -X POST "$S/test/freeze"; echo; press 'Send'; T=$(now); sleep 10
+  MS=$(curl -fsS $S/test/calls | jq --arg b "dead line $n" --argjson t "$T" '[.[] | select(.path == "/rest/v1/messages" and .body.body == $b) | .at - $t][0] // 99999')
+  echo "dead connection $n: message out after $MS ms"; shot 24-dead-$n
+  [ "$MS" -lt 3500 ]; ok "a message goes out over dead connections, $n" $?
+  adb shell input keyevent BACK; sleep 1
+done
 # 9. A photo from the gallery.
 python3 -c "import struct,zlib;w,h=2400,1600;r=b''.join(b'\\0'+bytes((x*255//w,y*255//h,120))*1 if False else b'\\0'+b''.join(bytes((x*255//w,y*255//h,120)) for x in range(w)) for y in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));open('shots/test.png','wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(r))+c(b'IEND',b''))"
 adb push shots/test.png /sdcard/Pictures/test.png >/dev/null

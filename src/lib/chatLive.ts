@@ -19,7 +19,10 @@ const heard = new Set<string>();
 
 const good = () => up && !doubt;
 /** The whole chat again is a big download. While live works the small list of chats is the check (see checkLast). */
-export const messagesEvery = () => (good() ? 5 * 60_000 : 4_000);
+export const messagesEvery = (chatId: string) => (!whole.has(chatId) ? 3_000 : good() ? 5 * 60_000 : 4_000);
+/** Chats whose history came from the server since the app started. Until then a chat may hold only its newest message. */
+const whole = new Set<string>();
+export const isWhole = (chatId: string) => whole.has(chatId);
 export const chatsEvery = () => (good() ? 12_000 : 8_000);
 export const time = (iso: string) => Date.parse(iso);
 
@@ -75,6 +78,7 @@ export function mergeChats(old: Chat[] | undefined, now: Chat[]): Chat[] {
 
 export async function loadMessages(qc: QueryClient, chatId: string): Promise<Message[]> {
   const now = await repo.messages(chatId);
+  whole.add(chatId);
   return merge(qc.getQueryData<Message[]>(['messages', chatId]), now);
 }
 
@@ -187,11 +191,27 @@ function fetchSoon(qc: QueryClient, chatId: string) {
   }, 60));
 }
 
+/** While a chat is open: did the live connection skip one in the middle? */
+export async function checkTail(qc: QueryClient, chatId: string) {
+  const ids = await repo.newestIds(chatId);
+  const have = new Set(qc.getQueryData<Message[]>(['messages', chatId])?.map((m) => m.id));
+  const missed = ids.filter((id) => !have.has(id));
+  if (!missed.length) return;
+  fetchSoon(qc, chatId);
+  // It says it works, but it skipped one. Look more often until it proves itself again.
+  setTimeout(() => {
+    if (good() && missed.some((id) => !heard.has(id))) {
+      doubt = true;
+      qc.invalidateQueries({ queryKey: ['messages', chatId] });
+    }
+  }, 3000);
+}
+
 /** The list names the newest message of each chat. One that is not on this phone means the live connection missed it. */
 export function checkLast(qc: QueryClient, now: Chat[]) {
   for (const c of now) {
     const have = qc.getQueryData<Message[]>(['messages', c.id]);
-    if (!c.lastId || !have || have.some((m) => m.id === c.lastId)) continue;
+    if (!c.lastId || !have || (whole.has(c.id) && have.some((m) => m.id === c.lastId))) continue;
     fetchSoon(qc, c.id);
     if (good() && c.lastSenderId !== meId && !heard.has(c.lastId)) {
       const id = c.lastId;
@@ -255,7 +275,7 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
       }
       // It is all here already. Only what the live copy could not carry needs the server: a title, a file, a quote or a face we do not have.
       const known = !!qc.getQueryData(['messages', m.chatId]);
-      if (known && (!sender || m.hasItem || (m.media && !mine) || (m.replyTo && !quoted))) fetchSoon(qc, m.chatId);
+      if (known && (!whole.has(m.chatId) || !sender || m.hasItem || (m.media && !mine) || (m.replyTo && !quoted))) fetchSoon(qc, m.chatId);
       if (!listed || (m.hasItem && !m.body)) qc.invalidateQueries({ queryKey: ['chats'] });
     },
     member(r) {
@@ -296,7 +316,7 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
   // Still nothing after a while: try the waiting ones anyway.
   const again = setInterval(() => {
     if (here() && anyWaiting(qc)) flush(qc);
-  }, 12_000);
+  }, 5_000);
   const unkeep = keepChats(qc, me.id, () => flush(qc));
   const state = AppState.addEventListener('change', (s) => {
     if (s === 'active') {
@@ -314,6 +334,7 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
     up = false;
     doubt = false;
     heard.clear();
+    whole.clear();
     stop();
   };
 }

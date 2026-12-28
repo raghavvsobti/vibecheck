@@ -820,6 +820,9 @@ export const demoRepo: Repo = {
     }
     return out;
   },
+  async newestIds() {
+    return [];
+  },
   async searchMessages(chatId, text) {
     const s = await S();
     const q = text.trim().toLowerCase();

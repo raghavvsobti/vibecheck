@@ -1,3 +1,4 @@
+import * as Network from 'expo-network';
 import { AppState } from 'react-native';
 import { supabase } from './supabase';
 
@@ -60,15 +61,28 @@ export function listen(watch: Watch[], onState: (up: boolean) => void = () => {}
   };
 }
 
+async function startOver() {
+  if (!reopen.size || !supabase) return;
+  await Promise.resolve(supabase.realtime.disconnect()).catch(() => {});
+  reopen.forEach((open) => open());
+}
+
 let left = 0;
-AppState.addEventListener('change', async (s) => {
+AppState.addEventListener('change', (s) => {
   if (s !== 'active') {
     left ||= Date.now();
     return;
   }
   const away = left ? Date.now() - left : 0;
   left = 0;
-  if (away < 10_000 || !reopen.size || !supabase) return;
-  await Promise.resolve(supabase.realtime.disconnect()).catch(() => {});
-  reopen.forEach((open) => open());
+  if (away >= 10_000) startOver();
+});
+
+// From Wi-Fi to 5G or back: the old connection is dead, but nothing says so for a while.
+let net: string | undefined;
+Network.addNetworkStateListener((n) => {
+  const now = n.isConnected ? String(n.type) : 'none';
+  const was = net;
+  net = now;
+  if (was !== undefined && now !== 'none' && now !== was) startOver();
 });

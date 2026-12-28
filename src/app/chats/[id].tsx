@@ -15,7 +15,7 @@ import { Text, TextInput } from '@/components/Text';
 import { TitlePicker } from '@/components/TitlePicker';
 import { EmptyState, PressScale } from '@/components/ui';
 import { useChats, useChatVerdicts, useFriends, useFriendsSeen, useMessages } from '@/hooks/data';
-import { lookAt, newId, patchMessage, quoteOf, readLocally, tickOf, time, useTyping } from '@/lib/chatLive';
+import { checkTail, isWhole, lookAt, newId, patchMessage, quoteOf, readLocally, tickOf, time, useTyping } from '@/lib/chatLive';
 import { hearRefusals, post } from '@/lib/outbox';
 import { repo } from '@/lib/repo';
 import type { ChatVerdict, Message, Outgoing } from '@/lib/types';
@@ -31,7 +31,7 @@ export default function ChatScreen() {
   const kbOpen = useKeyboardOpen();
   const qc = useQueryClient();
   const { id, draft } = useLocalSearchParams<{ id: string; draft?: string }>();
-  const { profile } = useAuth();
+  const { profile, demo } = useAuth();
   const me = profile?.id ?? '';
   const chats = useChats();
   const chat = chats.data?.find((c) => c.id === id);
@@ -67,6 +67,12 @@ export default function ChatScreen() {
   }, []);
   const newest = messages.data?.findLast((m) => !m.mine)?.id;
   const looking = focused && front;
+
+  useEffect(() => {
+    if (!looking) return;
+    const t = setInterval(() => checkTail(qc, id).catch(() => {}), 10_000);
+    return () => clearInterval(t);
+  }, [id, looking, qc]);
 
   // The line above what is new stays where it was when you came in.
   const [divider, setDivider] = useState<{ id: string; n: number } | null | undefined>(undefined);
@@ -285,7 +291,7 @@ export default function ChatScreen() {
           renderItem={({ item: { m, day, first, last } }) => (
             <Bubble m={m} tick={m.mine && !m.deleted ? tickOf(m, receipts) : null} startsDay={day} fresh={divider && divider.id === m.id ? (divider.n === 1 ? '1 new message' : `${divider.n} new messages`) : undefined} group={!!chat?.isGroup} showName={!!chat?.isGroup && !m.mine && first} showFace={last} flash={flash && flash.id === m.id ? flash.n : 0} act={act} me={me} members={m.item ? chat?.members : undefined} verdicts={m.item && verdicts.data ? (verdicts.data[m.item.id] ?? NO_VERDICTS) : undefined} />
           )}
-          ListFooterComponent={older === 'loading' ? <ActivityIndicator color={colors.muted} style={{ marginVertical: 16 }} /> : undefined}
+          ListFooterComponent={older === 'loading' || (rows.length > 0 && rows.length < 25 && !isWhole(id) && !demo) ? <ActivityIndicator accessibilityLabel="Loading older messages" color={colors.muted} style={{ marginVertical: 16 }} /> : undefined}
           ListEmptyComponent={
             <View style={{ transform: [{ scaleY: -1 }] }}>
               {messages.isLoading ? <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} /> : messages.isError ? <EmptyState title="Messages did not load" body="Check your connection. It keeps trying." /> : <EmptyState title="Nothing here yet" body="Say hi, or tap + to send a photo, a movie or a place." />}

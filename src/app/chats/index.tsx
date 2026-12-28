@@ -13,7 +13,7 @@ import { Text, TextInput } from '@/components/Text';
 import { EmptyState, PressScale, RetryButton } from '@/components/ui';
 import { useChats, useFriendsSeen } from '@/hooks/data';
 import { useRefresh } from '@/hooks/refresh';
-import { loadMessages, tickOf, useTyping } from '@/lib/chatLive';
+import { isWhole, loadMessages, tickOf, useTyping } from '@/lib/chatLive';
 import { draftOf } from '@/lib/chatStore';
 import { GONE } from '@/lib/chatText';
 import { tell } from '@/lib/dialog';
@@ -84,7 +84,7 @@ export default function Chats() {
   const focused = useIsFocused();
   const top = (chats.data ?? []).slice(0, 5).map((c) => c.id).join();
   useEffect(() => {
-    if (focused) top.split(',').filter(Boolean).forEach((id) => { if (!qc.getQueryData(['messages', id])) qc.prefetchQuery({ queryKey: ['messages', id], queryFn: () => loadMessages(qc, id) }); });
+    if (focused) top.split(',').filter(Boolean).forEach((id) => { if (!isWhole(id)) qc.prefetchQuery({ queryKey: ['messages', id], queryFn: () => loadMessages(qc, id) }); });
   }, [focused, top, qc]);
   const change = (p: Promise<unknown>) => p.catch(() => tell('That did not work', 'Check your connection and try again.')).finally(() => qc.invalidateQueries({ queryKey: ['chats'] }));
   const hold = useCallback((c: Chat) => {
