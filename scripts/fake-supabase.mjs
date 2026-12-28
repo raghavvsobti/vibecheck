@@ -1,4 +1,5 @@
 // A stand-in for Supabase, for the notification and chat checks. It knows Raghav and his friend Asha, and answers everything else with an empty list.
+// POST /test/freeze makes every open connection go dead without closing, like a phone network does while the phone sleeps. New ones work.
 // POST /test/message sends one from Asha. POST /test/live sets how the live connection behaves: on, silent or off. POST /test/hang leaves the next request for a path unanswered.
 // POST /test/notice queues a notice. Over an open live connection it also arrives there. GET /test/calls lists what the app asked for.
 import http from 'node:http';
@@ -20,6 +21,7 @@ let readAt = '1970-01-01T00:00:00Z';
 let mode = 'on';
 let hang = '';
 const sockets = new Set();
+const wires = new Set();
 const joins = [];
 function addMessage(m) {
   const row = { id: `00000000-0000-0000-0000-${String(messages.length + 1).padStart(12, '0')}`, item_id: null, created_at: new Date().toISOString(), chat_id: CHAT, ...m };
@@ -69,6 +71,10 @@ const server = http.createServer((req, res) => {
       if (mode === 'off' || body.drop) sockets.forEach((s) => s.terminate());
       return send({ mode });
     }
+    if (url.pathname === '/test/freeze') {
+      wires.forEach((w) => w !== req.socket && w.pause());
+      return send({ frozen: wires.size - 1 });
+    }
     if (hang && url.pathname === hang && req.method === 'GET') return void (hang = '');
     if (url.pathname === '/rest/v1/messages') {
       if (req.method === 'POST') return send([].concat(body).map(addMessage), 201);
@@ -100,6 +106,12 @@ const server = http.createServer((req, res) => {
     if (one) return send({ code: 'PGRST116', message: 'no rows', details: 'The result contains 0 rows' }, 406);
     send([]);
   });
+});
+
+server.on('connection', (w) => {
+  wires.add(w);
+  w.on('close', () => wires.delete(w));
+  w.on('error', () => {});
 });
 
 // Just enough of the live connection: join a channel, answer the heartbeat, pass on new notices.

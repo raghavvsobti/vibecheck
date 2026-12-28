@@ -103,6 +103,17 @@ T=$(now); say "after coming back"; sleep 6; MS=$(asked "$T"); echo "after coming
 [ "$MS" -lt 1500 ] && sees 'after coming back'; ok "live again after coming back" $?
 shot 9-live
 
+# 7. The phone slept and its connections went dead without a word. A chat opened then still shows the new message at once.
+adb shell am start -a android.intent.action.VIEW -d 'vibecheck://lists' $PKG >/dev/null; sleep 6
+adb shell input keyevent HOME; sleep 15
+curl -fsS -X POST "$S/test/freeze"; echo
+say "sent while asleep"
+T=$(now)
+adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null
+for _ in $(seq 1 20); do sees 'sent while asleep' && break; sleep 1; done
+sees 'sent while asleep'; R=$?; W=$((($(now) - T) / 1000)); echo "after sleep: on screen within $W s, asked after $(asked "$T") ms"; shot 10-asleep
+[ $R = 0 ] && [ $W -lt 13 ]; ok "after sleep the chat shows the new message" $?
+
 adb logcat -d > shots/logcat.txt
 ! grep -qE "FATAL EXCEPTION|Fatal signal" shots/logcat.txt; ok "no crash" $?
 cat shots/result.txt
