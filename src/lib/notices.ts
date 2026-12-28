@@ -17,6 +17,7 @@ import type { Notice, NoticeStatus } from './types';
  */
 const CHANNEL = 'updates';
 const TASK = 'vibecheck-new-notices';
+const ARRIVED = 'vibecheck-message-arrived';
 const SEEN = 'vibecheck-notice-seen';
 const TOKEN = 'vibecheck-push-token';
 /** Android reopens a closed app on the link that first started it, often the sign-in link. That page then moves on to Home. */
@@ -92,6 +93,11 @@ TaskManager.defineTask(TASK, async () => {
   }
 });
 
+// A message push wakes the app for a moment, also when it is closed. The sender then gets two ticks.
+TaskManager.defineTask(ARRIVED, async () => {
+  await repo.markDelivered().catch(() => {});
+});
+
 export async function noticeStatus(): Promise<NoticeStatus> {
   const p = await Notifications.getPermissionsAsync();
   // eslint-disable-next-line import/namespace
@@ -131,6 +137,7 @@ async function connect() {
   }
   await repo.registerDevice({ token, platform: 'android' });
   await AsyncStorage.setItem(TOKEN, token);
+  await Notifications.registerTaskAsync(ARRIVED).catch(() => {});
 }
 
 /** Runs while you are signed in. `onNews` refreshes the screens. Returns a function that stops it. */
@@ -238,5 +245,6 @@ export async function stopNotices() {
   await AsyncStorage.multiRemove([TOKEN, SEEN]);
   await Notifications.dismissAllNotificationsAsync().catch(() => {});
   await BackgroundTask.unregisterTaskAsync(TASK).catch(() => {});
+  await Notifications.unregisterTaskAsync(ARRIVED).catch(() => {});
   if (token) await repo.forgetDevice(token).catch(() => {});
 }

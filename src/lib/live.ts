@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import { supabase } from './supabase';
 
 /**
- * One listener for new rows in a table, over the live connection. It looks after itself:
+ * One listener for new and changed rows, over the live connection. It looks after itself:
  * it tries again when the server or the network drops it, and starts fresh when you come back to the app,
  * because a phone cuts the connection in the background without telling anyone.
  */
@@ -10,7 +10,9 @@ type Row = Record<string, any>;
 const reopen = new Set<() => void>();
 let n = 0;
 
-export function listen(table: string, filter: string | undefined, onRow: (row: Row) => void, onState: (up: boolean) => void = () => {}): () => void {
+export type Watch = { table: string; filter?: string; onRow: (row: Row, isNew: boolean) => void };
+
+export function listen(watch: Watch[], onState: (up: boolean) => void = () => {}): () => void {
   const sb = supabase!;
   let stopped = false;
   let ch: ReturnType<typeof sb.channel> | null = null;
@@ -27,7 +29,7 @@ export function listen(table: string, filter: string | undefined, onRow: (row: R
     close();
     onState(false);
     // A fresh name each time: the old one is still saying goodbye.
-    const mine = sb.channel(`${table}-${++n}`);
+    const mine = sb.channel(`${watch[0].table}-${++n}`);
     ch = mine;
     const retry = () => {
       if (stopped || ch !== mine) return;
@@ -37,15 +39,17 @@ export function listen(table: string, filter: string | undefined, onRow: (row: R
     // The server only passes on rows you are allowed to see, so it needs your current sign-in first.
     await sb.realtime.setAuth().catch(() => {});
     if (stopped || ch !== mine) return void sb.removeChannel(mine).catch(() => {});
-    mine
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter }, (e) => onRow(e.new))
-      .subscribe((status) => {
-        if (stopped || ch !== mine) return;
-        if (status !== 'SUBSCRIBED') return retry();
-        if (again) clearTimeout(again);
-        again = null;
-        onState(true);
+    for (const w of watch)
+      mine.on('postgres_changes', { event: '*', schema: 'public', table: w.table, filter: w.filter }, (e) => {
+        if (e.eventType !== 'DELETE') w.onRow(e.new, e.eventType === 'INSERT');
       });
+    mine.subscribe((status) => {
+      if (stopped || ch !== mine) return;
+      if (status !== 'SUBSCRIBED') return retry();
+      if (again) clearTimeout(again);
+      again = null;
+      onState(true);
+    });
   };
   open();
   reopen.add(open);

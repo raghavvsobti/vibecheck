@@ -8,6 +8,7 @@ import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Segmented, SectionLabel } from '@/components/ui';
 import { Refresher } from '@/components/Refresher';
+import { ChatPrivacyRows } from '@/components/chat/PrivacyRows';
 import { NoticeRows } from '@/components/Notices';
 import { useFriendBirthdays, useImportHistory } from '@/hooks/data';
 import { useRefresh } from '@/hooks/refresh';
@@ -188,6 +189,7 @@ export default function Settings() {
             detail={profile.isPublic ? 'Anyone can see your Top 10 lists.' : 'Only friends can see your lists and check-ins.'}
             right={<Toggle value={profile.isPublic} onValueChange={(v) => saveProfile({ handle: profile.handle, displayName: profile.displayName, city: profile.city, isPublic: v })} trackColor={{ true: colors.accent }} />}
           />
+          <ChatPrivacyRows Row={Row} />
           <Row
             label="Share my location with friends"
             detail={sharing ? 'Friends see the area you are in on the map, while the app is open. It hides 8 hours after you close it.' : 'Off. Nobody sees where you are (ghost mode).'}

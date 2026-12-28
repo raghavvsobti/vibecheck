@@ -1,4 +1,8 @@
 import type {
+  ChatEvents,
+  ChatPrivacy,
+  Outgoing,
+  Seen,
   ActivityEvent,
   Category,
   CheckIn,
@@ -16,7 +20,7 @@ import type {
   SuggestInput,
   Invite,
   InviteFrom,
-  ListEntry, LiveMessage,
+  ListEntry,
   ListKind,
   Notice,
   NoticeKind,
@@ -137,15 +141,31 @@ export interface Repo {
   openDm(userId: string): Promise<string>;
   createGroup(name: string, memberIds: string[]): Promise<string>;
   /** The latest messages, oldest first. */
-  messages(chatId: string): Promise<Message[]>;
-  /** `id` is the message's own id, so sending it again after a lost answer never makes a second one. */
-  sendMessage(chatId: string, body: string, item?: Item, id?: string): Promise<void>;
+  /** The newest 100, oldest first. `before` gives the page before that time. */
+  messages(chatId: string, before?: string): Promise<Message[]>;
+  /** Uploads the photo or voice first. Resolves to the time the server gave it. Safe to repeat with the same id. */
+  sendMessage(chatId: string, out: Outgoing): Promise<string>;
+  editMessage(id: string, body: string): Promise<void>;
+  /** For everyone. A line that says so stays. */
+  deleteMessage(m: Message): Promise<void>;
+  /** An empty emoji takes yours back. */
+  reactMessage(m: Message, emoji: string): Promise<void>;
+  searchMessages(chatId: string, text: string): Promise<Message[]>;
+  /** Tells the sender that messages reached this phone. */
+  markDelivered(): Promise<void>;
+  setTyping(chatId: string, on: boolean): Promise<void>;
+  iAm(online: boolean): Promise<void>;
+  /** Friends who share it: whether they are online, and when they last were. */
+  friendsSeen(): Promise<Record<string, Seen>>;
+  chatPrivacy(): Promise<ChatPrivacy>;
+  saveChatPrivacy(p: ChatPrivacy): Promise<void>;
+  setChatPrefs(chatId: string, p: { muted?: boolean; pinned?: boolean }): Promise<void>;
   markRead(chatId: string): Promise<void>;
   leaveChat(chatId: string): Promise<void>;
   addToGroup(chatId: string, userId: string): Promise<void>;
   renameGroup(chatId: string, name: string): Promise<void>;
-  /** Calls back when a new message lands in any of your chats, and when the live connection comes up or goes down. Returns a function that stops listening. */
-  onChat(onNew: (m: LiveMessage) => void, onState: (up: boolean) => void): () => void;
+  /** Live: messages, ticks, typing, reactions and who is online. Returns a function that stops listening. */
+  onChat(on: ChatEvents): () => void;
 
   /** Check-ins by you and friends at places that have a spot on the map. */
   mapPins(): Promise<CheckIn[]>;

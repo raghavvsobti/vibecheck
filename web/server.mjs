@@ -93,8 +93,8 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    // Location only for this site (the friends map). No camera or microphone.
-    'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()',
+    // Location only for this site (the friends map). Microphone for voice messages. No camera.
+    'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(self), payment=(), usb=()',
     'Cross-Origin-Resource-Policy': 'same-origin',
   });
   next();

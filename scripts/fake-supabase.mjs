@@ -61,6 +61,10 @@ const server = http.createServer((req, res) => {
       res.end(req.method === 'HEAD' ? '' : JSON.stringify(body));
     };
     if (req.method === 'OPTIONS') return send({});
+    if (url.pathname.startsWith('/storage/v1/object/chat/')) {
+      calls.push({ path: url.pathname, bytes: raw.length, at: Date.now() });
+      return send({ Key: url.pathname });
+    }
     const body = raw ? JSON.parse(raw) : {};
     if (!url.pathname.startsWith('/test')) calls.push({ path: url.pathname, body, at: Date.now() });
     if (url.pathname === '/test/calls') return send(calls);
@@ -81,7 +85,10 @@ const server = http.createServer((req, res) => {
     if (stall && url.pathname === '/rest/v1/messages' && req.method === 'GET') return;
     if (hang && url.pathname === hang && req.method === 'GET') return void (hang = '');
     if (url.pathname === '/rest/v1/messages') {
-      if (req.method === 'POST') return send([].concat(body).map(addMessage), 201);
+      if (req.method === 'POST') {
+        const added = [].concat(body).map(addMessage);
+        return send((req.headers.accept ?? '').includes('vnd.pgrst.object') ? added[0] : added, 201);
+      }
       return send([...messages].reverse().map((m) => ({ ...m, profile: people.find((p) => p.id === m.sender), item: null })));
     }
     if (url.pathname === '/rest/v1/chat_members') {

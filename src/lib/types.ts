@@ -148,10 +148,65 @@ export type Reaction = 'same' | 'noway';
 export type ReactionCount = { same: number; noway: number; mine?: Reaction };
 
 /** A direct chat with one friend, or a named group. `members` leaves you out. */
-export type Chat = { id: string; isGroup: boolean; name?: string; members: Profile[]; lastText?: string; lastSenderId?: string; lastAt: string; unread: number };
+/** How far one person got in a chat. Everything up to these times reached them, or was read. */
+export type Receipt = { userId: string; deliveredAt: string; readAt: string };
+export type Chat = {
+  id: string;
+  isGroup: boolean;
+  name?: string;
+  members: Profile[];
+  lastId?: string;
+  lastText?: string;
+  lastSenderId?: string;
+  lastAt: string;
+  unread: number;
+  receipts?: Receipt[];
+  muted?: boolean;
+  pinned?: boolean;
+};
+export type Media = {
+  kind: 'image' | 'audio';
+  /** Where the file sits on the server. Empty while it is still on its way. */
+  path?: string;
+  /** Something the app can show or play right now. */
+  url?: string;
+  ms?: number;
+  w?: number;
+  h?: number;
+};
+export type Quote = { id: string; senderId: string; name: string; text: string; kind?: Media['kind']; url?: string };
+export type Message = {
+  id: string;
+  chatId: string;
+  sender: Profile;
+  mine: boolean;
+  body: string;
+  item?: Item;
+  createdAt: string;
+  media?: Media;
+  replyTo?: string;
+  quote?: Quote;
+  forwarded?: boolean;
+  editedAt?: string;
+  deleted?: boolean;
+  reactions?: { userId: string; emoji: string }[];
+  /** Only on your own phone: still going out, or it did not go through. */
+  status?: 'sending' | 'failed';
+};
+/** A message on its way out. Its id is made here, so sending twice never makes two. */
+export type Outgoing = { id: string; body: string; item?: Item; media?: Media & { mimeType?: string }; replyTo?: string; quote?: Quote; forwarded?: boolean };
+export type Seen = { online: boolean; at: string };
+export type ChatPrivacy = { lastSeen: boolean; read: boolean };
 /** A message as the live connection delivers it, before we know more about its sender. */
-export type LiveMessage = { id: string; chatId: string; senderId: string; body: string; hasItem: boolean; createdAt: string };
-export type Message = { id: string; chatId: string; sender: Profile; mine: boolean; body: string; item?: Item; createdAt: string };
+export type LiveMessage = { id: string; chatId: string; senderId: string; body: string; hasItem: boolean; createdAt: string; media?: Media; replyTo?: string; forwarded?: boolean; editedAt?: string; deleted?: boolean };
+/** What the live connection reports. */
+export type ChatEvents = {
+  message: (m: LiveMessage, isNew: boolean) => void;
+  member: (m: { chatId: string; userId: string; deliveredAt: string; readAt: string; typingAt: string | null }) => void;
+  reaction: (r: { chatId: string; messageId: string; userId: string; emoji: string }) => void;
+  seen: (userId: string, s: Seen) => void;
+  state: (up: boolean) => void;
+};
 
 /** A friend who shares where they are right now. */
 export type LivePerson = { profile: Profile; lat: number; lon: number; updatedAt: string };

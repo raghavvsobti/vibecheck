@@ -114,6 +114,24 @@ for _ in $(seq 1 20); do sees 'sent while asleep' && break; sleep 1; done
 sees 'sent while asleep'; R=$?; W=$((($(now) - T) / 1000)); echo "after sleep: on screen within $W s, asked after $(asked "$T") ms"; shot 10-asleep
 [ $R = 0 ] && [ $W -lt 13 ]; ok "after sleep the chat shows the new message" $?
 
+# 8. The rest of the chat, by hand: slide to reply, hold for the menu, a voice message.
+where() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui8.xml >/dev/null; grep -oE "(content-desc|text)=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" shots/ui8.xml | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   '; }
+press() { set -- $(where "$1"); [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+adb shell pm grant $PKG android.permission.RECORD_AUDIO
+set -- $(where 'sent while asleep, ')
+Y=$((($2 + $4) / 2)); adb shell input swipe $(($1 + 60)) $Y $(($1 + 620)) $Y 350; sleep 2; shot 11-slide
+sees 'Do not reply'; ok "sliding a message to the right quotes it" $?
+adb shell input text 'my%sanswer'; sleep 2; press 'Send'; sleep 4; shot 12-reply
+curl -fsS $S/test/calls | jq -e '[.[] | select(.path == "/rest/v1/messages" and .body.reply_to != null and .body.body == "my answer")] | length == 1' >/dev/null; ok "the reply goes out with its quote" $?
+adb shell input keyevent BACK; sleep 1
+set -- $(where 'sent while asleep, '); [ $# = 4 ] && adb shell input swipe $((($1 + $3) / 2)) $((($2 + $4) / 2)) $((($1 + $3) / 2)) $((($2 + $4) / 2)) 700; sleep 2; shot 13-menu
+sees 'Forward'; ok "holding a message opens its menu" $?
+adb shell input keyevent BACK; sleep 2
+press 'Record a voice message'; sleep 4; shot 14-recording; press 'Send voice message'; sleep 5; shot 15-voice
+curl -fsS $S/test/calls | jq -e '[.[] | select(.path | test("object/chat/.*m4a"))][0].bytes > 1000' >/dev/null; ok "a voice message records and uploads" $?
+sees 'Play voice message'; ok "and shows in the chat" $?
+grep -q 'mark_read' <(curl -fsS $S/test/calls); ok "the friend is told you read it" $?
+
 adb logcat -d > shots/logcat.txt
 ! grep -qE "FATAL EXCEPTION|Fatal signal" shots/logcat.txt; ok "no crash" $?
 cat shots/result.txt

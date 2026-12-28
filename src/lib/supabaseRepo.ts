@@ -1,10 +1,12 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
 import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { shareRemoteFile } from './files';
 import { deviceRegion } from './format';
 import type { Repo } from './repoTypes';
 import { getNear } from './near';
+import { GONE, mediaName } from './chatText';
 import { listen } from './live';
 import { supabase } from './supabase';
 import {
@@ -15,7 +17,9 @@ import {
   type CheckInInput,
   type Chat,
   type LivePerson,
+  type Media,
   type Message,
+  type Quote,
   type ReactionCount,
   mapCategories,
   type Party,
@@ -43,6 +47,43 @@ async function uid(): Promise<string> {
   // With no signal an expired session cannot refresh. You are offline then, not signed out.
   if (!id) throw new Error(error && isAuthRetryableFetchError(error) ? 'Network request failed' : 'Not signed in');
   return id;
+}
+
+const MESSAGE = '*, profile:profiles(*), item:items(*), reactions:message_reactions(user_id,emoji)';
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3' };
+const toMedia = (r: any): Media | undefined => (r.media_path ? { kind: r.media_kind, path: r.media_path, url: links.get(r.media_path)?.url, ms: r.media_ms ?? undefined, w: r.media_w ?? undefined, h: r.media_h ?? undefined } : undefined);
+
+/** Chat files are private. The server hands out links that work for a day, and we keep them for that long. */
+const links = new Map<string, { url: string; until: number }>();
+async function signFiles(paths: string[]) {
+  const now = Date.now();
+  const need = [...new Set(paths)].filter((p) => (links.get(p)?.until ?? 0) < now);
+  if (!need.length) return;
+  const { data } = await sb().storage.from('chat').createSignedUrls(need, 86400);
+  data?.forEach((d) => d.path && d.signedUrl && links.set(d.path, { url: d.signedUrl, until: now + 20 * 3600_000 }));
+}
+
+/** Rows, newest first, to messages, oldest first. Looks up what the replies quote. */
+async function toMessages(rows: any[]): Promise<Message[]> {
+  const me = await uid();
+  const known = new Map(rows.map((r) => [r.id, r]));
+  const missing = [...new Set(rows.map((r) => r.reply_to).filter((id) => id && !known.has(id)))];
+  if (missing.length) ((await sb().from('messages').select('*, profile:profiles(*), item:items(*)').in('id', missing)).data ?? []).forEach((r: any) => known.set(r.id, r));
+  await signFiles([...known.values()].map((r) => r.media_path).filter(Boolean)).catch(() => {});
+  const quote = (id: string | null): Quote | undefined => {
+    const r = id ? known.get(id) : null;
+    if (!r) return undefined;
+    const media = toMedia(r);
+    return { id: r.id, senderId: r.sender, name: r.sender === me ? 'You' : (r.profile?.display_name ?? 'Someone'), text: r.deleted_at ? GONE : r.body || (media ? mediaName[media.kind] : (r.item?.title ?? 'A pick')), kind: media?.kind, url: media?.kind === 'image' ? media.url : undefined };
+  };
+  return rows
+    .filter((r) => r.profile)
+    .map((r): Message => ({
+      id: r.id, chatId: r.chat_id, sender: toProfile(r.profile), mine: r.sender === me, body: r.body ?? '', item: r.item ? toItem(r.item) : undefined, createdAt: r.created_at,
+      media: toMedia(r), replyTo: r.reply_to ?? undefined, quote: quote(r.reply_to), forwarded: !!r.forwarded, editedAt: r.edited_at ?? undefined, deleted: !!r.deleted_at,
+      reactions: ((r.reactions ?? []) as any[]).filter((x) => x.emoji).map((x) => ({ userId: x.user_id, emoji: x.emoji })),
+    }))
+    .reverse();
 }
 
 const pair = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a]);
@@ -756,7 +797,7 @@ export const supabaseRepo: Repo = {
     const rows = (check(await sb().rpc('chat_list')) ?? []) as any[];
     if (!rows.length) return [];
     const members = async () => {
-      const m = check(await sb().from('chat_members').select('chat_id,user_id').in('chat_id', rows.map((r) => r.chat_id))) as any[];
+      const m = check(await sb().from('chat_members').select('chat_id,user_id,last_delivered_at,last_read_at').in('chat_id', rows.map((r) => r.chat_id))) as any[];
       return [m, await profilesByIds(m.map((x) => x.user_id))] as const;
     };
     const [[mem, people], items] = await Promise.all([members(), itemsByIds(rows.filter((r) => !r.last_body && r.last_item).map((r) => r.last_item))]);
@@ -765,7 +806,11 @@ export const supabaseRepo: Repo = {
       isGroup: !!r.is_group,
       name: r.name ?? undefined,
       members: mem.filter((m) => m.chat_id === r.chat_id && m.user_id !== me).map((m) => people.get(m.user_id)).filter((p): p is Profile => !!p),
-      lastText: r.last_body || (r.last_item ? `Sent ${items.get(r.last_item)?.title ?? 'a pick'}` : undefined),
+      receipts: mem.filter((m) => m.chat_id === r.chat_id && m.user_id !== me).map((m) => ({ userId: m.user_id, deliveredAt: m.last_delivered_at, readAt: m.last_read_at })),
+      lastId: r.last_id ?? undefined,
+      muted: !!r.muted,
+      pinned: !!r.pinned,
+      lastText: r.last_deleted ? GONE : r.last_body || (r.last_kind ? mediaName[r.last_kind as Media['kind']] : r.last_item ? `Sent ${items.get(r.last_item)?.title ?? 'a pick'}` : undefined),
       lastSenderId: r.last_sender ?? undefined,
       lastAt: r.last_message_at,
       unread: Number(r.unread ?? 0),
@@ -777,27 +822,79 @@ export const supabaseRepo: Repo = {
   async createGroup(name, memberIds) {
     return check(await sb().rpc('create_group', { group_name: name, member_ids: memberIds })) as string;
   },
-  async messages(chatId) {
-    const me = await uid();
-    const rows = check(await sb().from('messages').select('*, profile:profiles(*), item:items(*)').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(100)) as any[];
-    return rows
-      .filter((r) => r.profile)
-      .map((r): Message => ({ id: r.id, chatId: r.chat_id, sender: toProfile(r.profile), mine: r.sender === me, body: r.body ?? '', item: r.item ? toItem(r.item) : undefined, createdAt: r.created_at }))
-      .reverse();
+  async messages(chatId, before) {
+    let q = sb().from('messages').select(MESSAGE).eq('chat_id', chatId).order('created_at', { ascending: false }).limit(100);
+    if (before) q = q.lt('created_at', before);
+    return toMessages(check(await q) as any[]);
   },
-  async sendMessage(chatId, body, item, id) {
+  async searchMessages(chatId, text) {
+    const like = text.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+    if (!like) return [];
+    return (await toMessages(check(await sb().from('messages').select(MESSAGE).eq('chat_id', chatId).ilike('body', `%${like}%`).order('created_at', { ascending: false }).limit(50)) as any[])).reverse();
+  },
+  async sendMessage(chatId, out) {
     const me = await uid();
-    const send = () => sb().from('messages').insert({ ...(id ? { id } : {}), chat_id: chatId, sender: me, body: body.trim().slice(0, 2000), item_id: item?.id ?? null });
+    const { id, media } = out;
+    let path: string | null = null;
+    if (media) {
+      const type = media.mimeType?.split(';')[0] || (media.kind === 'image' ? 'image/jpeg' : 'audio/mp4');
+      path = `${chatId}/${me}/${id}.${EXT[type] ?? (media.kind === 'image' ? 'jpg' : 'm4a')}`;
+      // Forwarding: the server copies the file into the other chat's folder.
+      const up = media.path
+        ? await sb().storage.from('chat').copy(media.path, path)
+        : await sb().storage.from('chat').upload(path, Platform.OS === 'web' ? await (await fetch(media.url!)).arrayBuffer() : await new File(media.url!).arrayBuffer(), { contentType: type });
+      // A second try finds the file already there.
+      if (up.error && !/exists|duplicate/i.test(up.error.message)) throw new Error(media.kind === 'image' ? 'The photo did not upload. Try again.' : 'The voice message did not upload. Try again.');
+    }
+    const row = {
+      id, chat_id: chatId, sender: me, body: out.body.trim().slice(0, 2000), item_id: out.item?.id ?? null, reply_to: out.replyTo ?? null, forwarded: !!out.forwarded,
+      ...(media ? { media_path: path, media_kind: media.kind, media_ms: media.ms ? Math.round(media.ms) : null, media_w: media.w ? Math.round(media.w) : null, media_h: media.h ? Math.round(media.h) : null } : {}),
+    };
+    const send = () => sb().from('messages').insert(row).select('created_at').single();
     let r = await send();
     // No answer. The message carries its own id, so a second try cannot post it twice.
-    if (r.error && id && !r.error.code) r = await send();
+    if (r.error && !r.error.code) r = await send();
     // The first try did arrive after all.
-    if (r.error?.code === '23505') return;
-    check(r);
+    if (r.error?.code === '23505') return (check(await sb().from('messages').select('created_at').eq('id', id).single()) as any).created_at;
+    return (check(r) as any).created_at;
+  },
+  async editMessage(id, body) {
+    check(await sb().rpc('edit_message', { mid: id, new_body: body }));
+  },
+  async deleteMessage(m) {
+    check(await sb().rpc('delete_message', { mid: m.id }));
+    if (m.media?.path) await sb().storage.from('chat').remove([m.media.path]);
+  },
+  async reactMessage(m, emoji) {
+    check(await sb().rpc('react_message', { mid: m.id, e: emoji }));
+  },
+  async markDelivered() {
+    check(await sb().rpc('mark_delivered'));
+  },
+  async setTyping(chatId, on) {
+    check(await sb().rpc('set_typing', { cid: chatId, on_now: on }));
+  },
+  async iAm(online) {
+    check(await sb().rpc('i_am', { online_now: online }));
+  },
+  async friendsSeen() {
+    const rows = (check(await sb().rpc('friends_seen')) ?? []) as any[];
+    return Object.fromEntries(rows.map((r) => [r.user_id, { online: r.online, at: r.at }]));
+  },
+  async chatPrivacy() {
+    const r = check(await sb().from('chat_settings').select('show_last_seen,show_read').eq('user_id', await uid()).maybeSingle()) as any;
+    return { lastSeen: r?.show_last_seen ?? true, read: r?.show_read ?? true };
+  },
+  async saveChatPrivacy(p) {
+    check(await sb().from('chat_settings').upsert({ user_id: await uid(), show_last_seen: p.lastSeen, show_read: p.read }));
+    // Hidden from now on, or visible at once.
+    await sb().rpc('i_am', { online_now: true });
+  },
+  async setChatPrefs(chatId, p) {
+    check(await sb().from('chat_prefs').upsert({ chat_id: chatId, user_id: await uid(), ...p }));
   },
   async markRead(chatId) {
-    const me = await uid();
-    check(await sb().from('chat_members').update({ last_read_at: new Date().toISOString() }).eq('chat_id', chatId).eq('user_id', me));
+    check(await sb().rpc('mark_read', { cid: chatId }));
   },
   async leaveChat(chatId) {
     const me = await uid();
@@ -809,9 +906,17 @@ export const supabaseRepo: Repo = {
   async renameGroup(chatId, name) {
     check(await sb().rpc('rename_group', { cid: chatId, group_name: name }));
   },
-  onChat(onNew, onState) {
-    // Every chat at once. The server only sends messages from chats you are in.
-    return listen('messages', undefined, (m) => onNew({ id: m.id, chatId: m.chat_id, senderId: m.sender, body: m.body ?? '', hasItem: !!m.item_id, createdAt: m.created_at }), onState);
+  onChat(on) {
+    // Every chat at once. The server only sends rows from chats you are in, and friends who share when they were here.
+    return listen(
+      [
+        { table: 'messages', onRow: (m, isNew) => on.message({ id: m.id, chatId: m.chat_id, senderId: m.sender, body: m.body ?? '', hasItem: !!m.item_id, createdAt: m.created_at, media: toMedia(m), replyTo: m.reply_to ?? undefined, forwarded: !!m.forwarded, editedAt: m.edited_at ?? undefined, deleted: !!m.deleted_at }, isNew) },
+        { table: 'chat_members', onRow: (m) => on.member({ chatId: m.chat_id, userId: m.user_id, deliveredAt: m.last_delivered_at, readAt: m.last_read_at, typingAt: m.typing_at }) },
+        { table: 'message_reactions', onRow: (r) => on.reaction({ chatId: r.chat_id, messageId: r.message_id, userId: r.user_id, emoji: r.emoji }) },
+        { table: 'last_seen', onRow: (r) => on.seen(r.user_id, { online: r.online, at: r.at }) },
+      ],
+      on.state,
+    );
   },
 
   async mapPins() {
@@ -858,7 +963,7 @@ export const supabaseRepo: Repo = {
     uid()
       .then((me) => {
         if (stopped) return;
-        stop = listen('notices', `user_id=eq.${me}`, (n) => cb({ id: Number(n.id), title: n.title, body: n.body, url: n.url, tag: n.tag, pushed: !!n.pushed_at }));
+        stop = listen([{ table: 'notices', filter: `user_id=eq.${me}`, onRow: (n, isNew) => isNew && cb({ id: Number(n.id), title: n.title, body: n.body, url: n.url, tag: n.tag, pushed: !!n.pushed_at }) }]);
       })
       .catch(() => {});
     return () => {

@@ -5,6 +5,7 @@ import { emptyInfo, freeDetails, freeSearch, freeTrending, isFreeSource, type Me
 import { cuisineGroup } from '../../supabase/functions/_shared/taste';
 import { deviceRegion, slug } from './format';
 import { keepLocalFile, shareLocalFile } from './files';
+import { GONE, mediaName } from './chatText';
 import type { Repo } from './repoTypes';
 import {
   listKindFor,
@@ -13,6 +14,8 @@ import {
   type CheckIn,
   type Chat,
   type LivePerson,
+  type ChatPrivacy,
+  type Media,
   type Message,
   type Reaction,
   mapCategories,
@@ -57,7 +60,9 @@ type State = {
   recs: { id: string; fromId: string; toId: string; itemId: string; message?: string; createdAt: string }[];
   reactions?: Record<string, Reaction>;
   chats?: { id: string; isGroup: boolean; name?: string; memberIds: string[]; readAt: string }[];
-  messages?: { id: string; chatId: string; senderId: string; body: string; itemId?: string; createdAt: string }[];
+  messages?: DemoMessage[];
+  chatPrefs?: Record<string, { muted?: boolean; pinned?: boolean }>;
+  privacy?: ChatPrivacy;
 };
 
 // Demo places get a spot on the map from this table.
@@ -80,6 +85,17 @@ const withSpot = (i: Item): Item => (i.lat === undefined && DEMO_SPOTS[i.id] ? {
 const DEMO_LIVE: [string, number, number, number][] = [['aisha', 25.1972, 55.2744, 6], ['omar', 24.4539, 54.3773, 50], ['sara', 25.3463, 55.4209, 140]];
 
 /** The first chats in the demo: one friend and one group. */
+type DemoMessage = { id: string; chatId: string; senderId: string; body: string; itemId?: string; createdAt: string; media?: Media; replyTo?: string; forwarded?: boolean; editedAt?: string; deleted?: boolean; reactions?: { userId: string; emoji: string }[] };
+const demoText = (s: State, m: DemoMessage) => (m.deleted ? GONE : m.body || (m.media ? mediaName[m.media.kind] : `Sent ${itemOf(s, m.itemId ?? '').title}`));
+function demoMessage(s: State, m: DemoMessage): Message {
+  const q = m.replyTo ? s.messages?.find((x) => x.id === m.replyTo) : undefined;
+  return {
+    id: m.id, chatId: m.chatId, sender: profileOf(s, m.senderId), mine: m.senderId === ME, body: m.body, item: m.itemId ? itemOf(s, m.itemId) : undefined, createdAt: m.createdAt,
+    media: m.media, replyTo: m.replyTo, forwarded: m.forwarded, editedAt: m.editedAt, deleted: m.deleted, reactions: m.reactions?.filter((r) => r.emoji),
+    quote: q ? { id: q.id, senderId: q.senderId, name: q.senderId === ME ? 'You' : profileOf(s, q.senderId).displayName, text: demoText(s, q), kind: q.media?.kind, url: q.media?.kind === 'image' ? q.media.url : undefined } : undefined,
+  };
+}
+
 function demoChats(s: State) {
   if (s.chats) return;
   const t = (h: number) => new Date(Date.now() - h * HOUR).toISOString();
@@ -749,13 +765,17 @@ export const demoRepo: Repo = {
           isGroup: c.isGroup,
           name: c.name,
           members: c.memberIds.map((id) => profileOf(s, id)),
-          lastText: last ? last.body || `Sent ${itemOf(s, last.itemId ?? '').title}` : undefined,
+          lastText: last ? demoText(s, last) : undefined,
+          lastId: last?.id,
+          ...s.chatPrefs?.[c.id],
+          // Demo friends read everything a minute later.
+          receipts: c.memberIds.map((userId) => ({ userId, deliveredAt: new Date().toISOString(), readAt: new Date(Date.now() - 60_000).toISOString() })),
           lastSenderId: last?.senderId,
           lastAt: last?.createdAt ?? c.readAt,
           unread: msgs.filter((m) => m.senderId !== ME && m.createdAt > c.readAt).length,
         };
       })
-      .sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+      .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.lastAt.localeCompare(a.lastAt));
   },
   async openDm(userId) {
     const s = await S();
@@ -776,22 +796,63 @@ export const demoRepo: Repo = {
     await save();
     return id;
   },
-  async messages(chatId) {
+  async messages(chatId, before) {
     const s = await S();
     demoChats(s);
-    return (s.messages ?? [])
-      .filter((m) => m.chatId === chatId)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .map((m): Message => ({ id: m.id, chatId, sender: profileOf(s, m.senderId), mine: m.senderId === ME, body: m.body, item: m.itemId ? itemOf(s, m.itemId) : undefined, createdAt: m.createdAt }));
+    if (before) return [];
+    return (s.messages ?? []).filter((m) => m.chatId === chatId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((m) => demoMessage(s, m));
   },
-  async sendMessage(chatId, body, item) {
+  async searchMessages(chatId, text) {
+    const s = await S();
+    const q = text.trim().toLowerCase();
+    return q ? (s.messages ?? []).filter((m) => m.chatId === chatId && m.body.toLowerCase().includes(q)).map((m) => demoMessage(s, m)).reverse() : [];
+  },
+  async sendMessage(chatId, out) {
     const s = await S();
     demoChats(s);
-    if (item) keep(s, item);
+    if (out.item) keep(s, out.item);
     const now = new Date().toISOString();
-    s.messages!.push({ id: `m${Date.now()}`, chatId, senderId: ME, body: body.trim().slice(0, 2000), itemId: item?.id, createdAt: now });
+    if (!s.messages!.some((m) => m.id === out.id))
+      s.messages!.push({ id: out.id, chatId, senderId: ME, body: out.body.trim().slice(0, 2000), itemId: out.item?.id, createdAt: now, media: out.media, replyTo: out.replyTo, forwarded: out.forwarded });
     const c = s.chats!.find((x) => x.id === chatId);
     if (c) c.readAt = now;
+    await save();
+    return now;
+  },
+  async editMessage(id, body) {
+    const s = await S();
+    const m = s.messages?.find((x) => x.id === id);
+    if (m) Object.assign(m, { body: body.trim(), editedAt: new Date().toISOString() });
+    await save();
+  },
+  async deleteMessage({ id }) {
+    const s = await S();
+    const m = s.messages?.find((x) => x.id === id);
+    if (m) Object.assign(m, { body: '', deleted: true, itemId: undefined, media: undefined, replyTo: undefined, reactions: [] });
+    await save();
+  },
+  async reactMessage({ id }, emoji) {
+    const s = await S();
+    const m = s.messages?.find((x) => x.id === id);
+    if (m) m.reactions = [...(m.reactions ?? []).filter((r) => r.userId !== ME), ...(emoji ? [{ userId: ME, emoji }] : [])];
+    await save();
+  },
+  async markDelivered() {},
+  async setTyping() {},
+  async iAm() {},
+  async friendsSeen() {
+    return { aisha: { online: true, at: new Date().toISOString() }, omar: { online: false, at: new Date(Date.now() - 2 * HOUR).toISOString() } };
+  },
+  async chatPrivacy() {
+    return (await S()).privacy ?? { lastSeen: true, read: true };
+  },
+  async saveChatPrivacy(p) {
+    (await S()).privacy = p;
+    await save();
+  },
+  async setChatPrefs(chatId, p) {
+    const s = await S();
+    s.chatPrefs = { ...s.chatPrefs, [chatId]: { ...s.chatPrefs?.[chatId], ...p } };
     await save();
   },
   async markRead(chatId) {

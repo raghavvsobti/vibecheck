@@ -4,11 +4,11 @@ import { cachedItem } from '@/lib/cachedItem';
 import { recommend } from '@/lib/recommend';
 import { usePassed } from '@/state/prefs';
 import { getNear, onNearChange, type NearPlace } from '@/lib/near';
-import { chatsEvery, checkHeard, messagesEvery } from '@/lib/chatLive';
+import { chatsEvery, checkHeard, merge, mergeChats, messagesEvery, patchMessage } from '@/lib/chatLive';
 import { repo } from '@/lib/repo';
 import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
 import { useAuth } from '@/state/auth';
-import { listKindFor, type Category, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Provider, Item, ListKind, PartyInput, type Reaction, type Taste, WatchEventInput } from '@/lib/types';
+import { listKindFor, type Category, type Chat, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Outgoing, type Provider, Item, ListKind, PartyInput, type Reaction, type Taste, WatchEventInput } from '@/lib/types';
 
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -345,8 +345,10 @@ export function useReact() {
 }
 
 /** Pass true from the screen that lists them: it looks again on opening and keeps checking. Every other reader shares its answer. */
-export const useChats = (poll = false) =>
-  useQuery({ queryKey: ['chats'], queryFn: () => repo.chats(), refetchInterval: poll ? chatsEvery : false, refetchOnMount: poll ? 'always' : true });
+export function useChats(poll = false) {
+  const qc = useQueryClient();
+  return useQuery({ queryKey: ['chats'], queryFn: async () => { const now = await repo.chats(); return mergeChats(qc.getQueryData<Chat[]>(['chats']), now); }, refetchInterval: poll ? chatsEvery : false, refetchOnMount: poll ? 'always' : true });
+}
 /** Unread messages across all chats, for the header badge. */
 export const useUnreadChats = () => (useChats().data ?? []).reduce((n, c) => n + c.unread, 0);
 
@@ -359,7 +361,7 @@ export function useMessages(chatId: string) {
     queryFn: async () => {
       const now = await repo.messages(chatId);
       checkHeard(qc.getQueryData<Message[]>(key), now, () => qc.invalidateQueries({ queryKey: key }));
-      return now;
+      return merge(qc.getQueryData<Message[]>(key), now);
     },
     enabled: !!chatId,
     staleTime: 0,
@@ -368,7 +370,7 @@ export function useMessages(chatId: string) {
   });
 }
 
-/** Send a message. The bubble shows at once and leaves again if the send fails. */
+/** Send a message. The bubble shows at once with a clock, and stays with a retry when it does not go through. */
 export function useSendMessage(chatId: string) {
   const qc = useQueryClient();
   const { profile } = useAuth();
@@ -377,13 +379,17 @@ export function useSendMessage(chatId: string) {
     mutationKey: ['send', chatId],
     // One at a time, so messages land in the order you wrote them.
     scope: { id: `send-${chatId}` },
-    mutationFn: ({ body, item, id }: { body: string; item?: Item; id: string }) => repo.sendMessage(chatId, body, item, id),
-    onMutate: async ({ body, item, id }) => {
+    // With no signal, say so at once instead of waiting quietly.
+    networkMode: 'always',
+    mutationFn: (out: Outgoing) => repo.sendMessage(chatId, out),
+    onMutate: async (out) => {
       await qc.cancelQueries({ queryKey: key });
-      if (profile) qc.setQueryData<Message[]>(key, (old) => (old ? [...old, { id, chatId, sender: profile, mine: true, body, item, createdAt: new Date().toISOString() }] : old));
-      return { id };
+      if (!profile) return;
+      const m: Message = { ...out, chatId, sender: profile, mine: true, createdAt: new Date().toISOString(), status: 'sending', reactions: [] };
+      qc.setQueryData<Message[]>(key, (old) => [...(old ?? []).filter((x) => x.id !== out.id), m]);
     },
-    onError: (_e, _v, ctx) => qc.setQueryData<Message[]>(key, (old) => old?.filter((m) => m.id !== ctx?.id)),
+    onSuccess: (createdAt, out) => patchMessage(qc, chatId, out.id, (m) => ({ ...m, createdAt, status: undefined })),
+    onError: (_e, out) => patchMessage(qc, chatId, out.id, (m) => ({ ...m, status: 'failed' })),
     onSettled: () => {
       if (qc.isMutating({ mutationKey: ['send', chatId] }) !== 1) return;
       qc.invalidateQueries({ queryKey: key });
@@ -391,6 +397,10 @@ export function useSendMessage(chatId: string) {
     },
   });
 }
+
+/** Who is online and when friends were last here. Updates arrive live; the slow check notices who left without a word. */
+export const useFriendsSeen = () => useQuery({ queryKey: ['seen'], queryFn: () => repo.friendsSeen(), refetchInterval: 60_000, staleTime: 20_000 });
+export const useChatPrivacy = () => useQuery({ queryKey: ['chat-privacy'], queryFn: () => repo.chatPrivacy() });
 
 export const useMapPins = () => useQuery({ queryKey: ['map-pins'], queryFn: () => repo.mapPins(), staleTime: 60_000 });
 export const useLiveFriends = () => useQuery({ queryKey: ['live-friends'], queryFn: () => repo.liveFriends(), refetchInterval: 60_000 });
