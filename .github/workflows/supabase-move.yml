@@ -1,0 +1,115 @@
+name: Move to another Supabase project
+
+# Moves everything from the project in SUPABASE_PROJECT_REF to the one named in supabase/move.json:
+#   {"to": "<new project ref>", "mode": "copy"}      builds and fills the new project. Nobody uses it yet.
+#   {"to": "<new project ref>", "mode": "catchup"}   after the switch, brings over what old app versions still saved.
+# The old project is only read, never changed. The log shows counts, no names or texts.
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/move.json']
+
+concurrency:
+  group: supabase-move
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      OLD: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read where to
+        run: |
+          NEW=$(jq -r .to supabase/move.json); MODE=$(jq -r .mode supabase/move.json)
+          echo "$NEW" | grep -Eq '^[a-z0-9]{20}$' || { echo "::error::supabase/move.json needs the ref of the new project: 20 letters"; exit 1; }
+          [ "$NEW" != "$OLD" ] || { echo "::error::That is the project we are on already"; exit 1; }
+          # A copy empties the new project first. Never once the app uses it.
+          if [ "$MODE" != catchup ] && grep -q "$NEW" .github/workflows/android-apk.yml; then echo "::error::The app uses that project already. Only catchup is allowed"; exit 1; fi
+          echo "NEW=$NEW" >> "$GITHUB_ENV"; echo "MODE=$MODE" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do
+            curl -sS -o p.json "https://api.supabase.com/v1/projects/$NEW" -H "Authorization: Bearer $TOKEN"
+            jq -c '{region, status, message}' p.json
+            [ "$(jq -r '.status // ""' p.json)" = ACTIVE_HEALTHY ] && exit 0
+            sleep 15
+          done
+          echo "::error::The new project is not ready, or SUPABASE_ACCESS_TOKEN may not see it"; exit 1
+
+      - name: Make the tables
+        if: env.MODE == 'copy'
+        run: |
+          run() {
+            for i in 1 2 3 4 5; do
+              code=$(jq -Rs '{query: .}' "$1" | curl -sS -o out.json -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$NEW/database/query" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @-)
+              echo "$1: HTTP $code"
+              [ "$code" -ge 200 ] && [ "$code" -lt 300 ] && return 0
+              [ "$code" = 429 ] || [ "$code" -ge 500 ] || break
+              sleep 20
+            done
+            head -c 600 out.json; return 1
+          }
+          echo "select to_regclass('public.profiles') is not null as there" > q.sql; run q.sql
+          grep -q '"there":true' out.json || run supabase/schema.sql
+          for f in supabase/upgrade-*.sql supabase/grants.sql; do run "$f"; done
+
+      - uses: supabase/setup-cli@v1
+        if: env.MODE == 'copy'
+        with:
+          version: latest
+
+      - name: Put up the functions
+        if: env.MODE == 'copy'
+        env:
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+          GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
+          GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            FIREBASE_SERVICE_ACCOUNT=$(echo "$FIREBASE_SERVICE_ACCOUNT_JSON" | base64 -w0); echo "::add-mask::$FIREBASE_SERVICE_ACCOUNT"
+          fi
+          args=()
+          for k in TMDB_READ_TOKEN GOOGLE_BOOKS_KEY GOOGLE_PLACES_KEY TWITCH_CLIENT_ID TWITCH_CLIENT_SECRET FIREBASE_SERVICE_ACCOUNT; do
+            [ -n "${!k}" ] && { args+=("$k=${!k}"); echo "Saving $k"; }
+          done
+          [ ${#args[@]} -gt 0 ] && supabase secrets set --project-ref "$NEW" --yes "${args[@]}"
+          supabase functions deploy media --project-ref "$NEW" --use-api --yes
+          supabase functions deploy push --project-ref "$NEW" --use-api --no-verify-jwt --yes
+
+      - name: Bring everything over
+        run: node scripts/move-server.mjs
+
+      - name: Google sign-in
+        if: env.MODE == 'copy'
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ] || { echo "No Google keys set."; exit 0; }
+          code=$(jq -n '{external_google_enabled: true, external_google_client_id: env.GOOGLE_CLIENT_ID, external_google_secret: env.GOOGLE_CLIENT_SECRET}' | curl -sS -o out.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$NEW/config/auth" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @-)
+          rm -f out.json; echo "HTTP $code"; [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
+          echo "Google also has to know the new address: https://$NEW.supabase.co/auth/v1/callback"
+
+      # The public key is part of every app and website, so it may be in this log. How far away is it?
+      - name: Check
+        if: env.MODE == 'copy'
+        run: |
+          curl -sS "https://api.supabase.com/v1/projects/$NEW/api-keys" -H "Authorization: Bearer $TOKEN" | jq -r '.[] | select(.name == "anon" or .type == "publishable") | "\(.name): \(.api_key)"' | tee keys.txt
+          ANON=$(sed -n 's/^anon: //p' keys.txt | head -1); [ -n "$ANON" ] || ANON=$(head -1 keys.txt | cut -d' ' -f2)
+          code=$(curl -sS -o x.json -w '%{http_code}' "https://$NEW.supabase.co/rest/v1/messages?select=*,profile:profiles(*),item:items(*)&limit=1" -H "apikey: $ANON")
+          echo "chat query: HTTP $code, rows for a stranger: $(jq 'if type == "array" then length else . end' x.json)"
+          [ "$code" = 200 ]

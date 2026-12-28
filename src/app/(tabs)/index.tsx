@@ -12,6 +12,7 @@ import { GuessVibe } from '@/components/home/GuessVibe';
 import { Throwback } from '@/components/home/Throwback';
 import { MatchBanner } from '@/components/home/MatchBanner';
 import { TuneCard, useTuneCard } from '@/components/home/TuneCard';
+import { NowStrip } from '@/components/NowStrip';
 import { NudgeCard } from '@/components/Nudges';
 import { UpdateCard } from '@/components/UpdateCard';
 import { Screen } from '@/components/Screen';
@@ -85,6 +86,8 @@ export default function Home() {
       }
     >
       <Text accessibilityRole="header" style={{ ...display, fontSize: 38, lineHeight: 39, letterSpacing: -1.4, color: colors.text, marginTop: 4 }}>{`What are we doing ${dayWord()}?`}</Text>
+
+      <NowStrip />
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
         {intents.map((m, i) => <Chip key={m.key} label={m.label} active={i === intent} onPress={() => setPicked(i)} />)}

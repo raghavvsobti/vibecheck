@@ -1,6 +1,7 @@
 // A stand-in for Supabase, for the notification and chat checks. It knows Raghav and his friend Asha, and answers everything else with an empty list.
 // POST /test/stall leaves every request for messages unanswered while on.
 // POST /test/freeze makes every open connection go dead without closing, like a phone network does while the phone sleeps. New ones work.
+// POST /test/doing puts Raghav on a title that ends after some seconds. POST /test/cut closes every connection.
 // POST /test/message sends one from Asha. POST /test/live sets how the live connection behaves: on, silent or off. POST /test/hang leaves the next request for a path unanswered.
 // POST /test/notice queues a notice. Over an open live connection it also arrives there. GET /test/calls lists what the app asked for.
 import http from 'node:http';
@@ -39,7 +40,10 @@ const notices = [];
 const calls = [];
 const live = new Set();
 let muted = null;
+let doing = null;
 const rpc = {
+  doing_now: () => (doing ? [{ ...doing, due: Date.parse(doing.ask_at) <= Date.now() }] : []),
+  answer_doing: () => void (doing = null) ?? null,
   latest_notice: () => notices.at(-1)?.id ?? 0,
   new_notices: ({ seen }) => notices.filter((n) => n.id > seen).map(({ id, title, body, url, tag }) => ({ id, title, body, url, tag, pushed: false })),
   push_key: () => process.env.VAPID ?? null,
@@ -79,6 +83,14 @@ const server = http.createServer((req, res) => {
       if (mode === 'off' || body.drop) sockets.forEach((s) => s.terminate());
       return send({ mode });
     }
+    if (url.pathname === '/test/doing') {
+      doing = { id: '00000000-0000-0000-0000-0000000000d1', user_id: ME, item_id: title.id, started_at: new Date().toISOString(), ask_at: new Date(Date.now() + body.seconds * 1000).toISOString() };
+      return send(doing);
+    }
+    if (url.pathname === '/test/cut') {
+      wires.forEach((w) => w !== req.socket && w.destroy());
+      return send({});
+    }
     if (url.pathname === '/test/freeze') {
       wires.forEach((w) => w !== req.socket && w.pause());
       return send({ frozen: wires.size - 1 });
@@ -102,6 +114,7 @@ const server = http.createServer((req, res) => {
       }
       if (url.searchParams.get('select') === 'id,user_id,item_id,verdict,note') return send(checkins);
     }
+    if (url.pathname === '/rest/v1/items' && (url.searchParams.get('id') ?? '').includes(title.id)) return send((req.headers.accept ?? '').includes('vnd.pgrst.object') ? title : [title]);
     if (url.pathname === '/rest/v1/chat_members') {
       if (req.method === 'PATCH') readAt = body.last_read_at;
       return send(people.map((p) => ({ chat_id: CHAT, user_id: p.id, last_read_at: '2026-01-01T00:00:00Z', last_delivered_at: '2026-01-01T00:00:00Z', profile: p })));

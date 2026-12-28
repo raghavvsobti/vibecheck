@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
+import { getLinkingURL } from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { repo } from './repo';
 import { showFromNotice } from './chatLive';
+import { DOING_TRAY, VERDICT } from './doing';
 import { safePath } from './noticePath';
-import type { Notice, NoticeStatus } from './types';
+import type { Notice, NoticeStatus, Verdict } from './types';
 
 /**
  * Notifications on phones. Two ways in:
@@ -146,9 +148,29 @@ function idFrom(text: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
+/** "How was it?" answered on the notification. */
+function logged(r: Notifications.NotificationResponse): Promise<void> {
+  const tray = r.notification.request.identifier;
+  const key = `${r.actionIdentifier}|${tray}`;
+  const had = answers.get(key);
+  if (had) return had;
+  const work = (async () => {
+    try {
+      await repo.answerDoing(tray.slice(DOING_TRAY.length), r.actionIdentifier.slice(VERDICT.length) as Verdict);
+      await Notifications.dismissNotificationAsync(tray);
+    } catch {
+      answers.delete(key);
+      await Notifications.scheduleNotificationAsync({ identifier: tray, content: { title: 'That did not save', body: 'Tap to answer in the app.', data: { url: '/activity' } }, trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null });
+    }
+  })();
+  answers.set(key, work);
+  return work;
+}
+
 const answers = new Map<string, Promise<void>>();
 /** A reply or "read" from the notification. Null when it was a normal tap. */
 function answered(r: Notifications.NotificationResponse): Promise<void> | null {
+  if (r.actionIdentifier?.startsWith(VERDICT)) return logged(r);
   if (r.actionIdentifier !== 'reply' && r.actionIdentifier !== 'read') return null;
   const chatId = urlOf(r)?.match(/^\/chats\/(.+)$/)?.[1];
   const tray = r.notification.request.identifier;
@@ -200,6 +222,8 @@ async function connect() {
   // You are in the app now, so what came in before counts as seen.
   if (AppState.currentState === 'active' || (await lastSeen()) === null) await checkNow(true);
   if (!(await TaskManager.isTaskRegisteredAsync(TASK))) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 }).catch(() => {});
+  // Also carries answers from notifications the phone made itself, so it does not wait for Firebase.
+  await Notifications.registerTaskAsync(ARRIVED).catch(() => {});
   if (Platform.OS !== 'android') return;
   let token: string;
   try {
@@ -211,7 +235,6 @@ async function connect() {
   }
   await repo.registerDevice({ token, platform: 'android' });
   await AsyncStorage.setItem(TOKEN, token);
-  await Notifications.registerTaskAsync(ARRIVED).catch(() => {});
 }
 
 /** Runs while you are signed in. `onNews` refreshes the screens. Returns a function that stops it. */
@@ -285,6 +308,25 @@ const early = Notifications.getLastNotificationResponse();
 if (early) tapped(early);
 
 /** Tapping a notification opens the right screen, also when the tap is what started the app. */
+let linkChecked = false;
+/**
+ * A link that Android hands over too early or too late. When it closed the app by itself, it reopens it on the link of
+ * last time, and the new one arrives before anybody listens. On a busy phone it also takes longer to name the link than
+ * the app waits. Both end on the wrong screen, so look once more after the start.
+ */
+async function lostLink(go: (path: string) => void) {
+  if (Platform.OS !== 'android' || linkChecked) return;
+  linkChecked = true;
+  const newest = getLinkingURL();
+  const first = await Linking.getInitialURL();
+  // Friend invites come this way too.
+  const m = newest?.match(/^vibecheck:\/\/+((?:chats|item|friend|invite|party)\/[\w-]+)$/);
+  if (!m) return;
+  await new Promise((r) => setTimeout(r, 800));
+  // The same link as at the start, and we are somewhere else: you went there yourself.
+  if (newest !== first || here === '/') go(`/${m[1]}`);
+}
+
 export function useNoticeTaps() {
   useEffect(() => {
     const go = (url: string) => {
@@ -302,6 +344,7 @@ export function useNoticeTaps() {
     const look = () => saved().catch(() => {});
     open = go;
     look();
+    lostLink(go).catch(() => {});
     // The other copy may still be writing it down.
     const again = [setTimeout(look, 700), setTimeout(look, 2500)];
     const state = AppState.addEventListener('change', (s) => {

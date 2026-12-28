@@ -14,7 +14,8 @@ import { KeyboardSafe, useKeyboardOpen } from '@/components/KeyboardSafe';
 import { Text, TextInput } from '@/components/Text';
 import { TitlePicker } from '@/components/TitlePicker';
 import { EmptyState, PressScale } from '@/components/ui';
-import { useChats, useChatVerdicts, useFriends, useFriendsSeen, useMessages } from '@/hooks/data';
+import { doingWord } from '@/lib/doing';
+import { useChats, useChatVerdicts, useDoing, useFriends, useFriendsSeen, useMessages } from '@/hooks/data';
 import { checkTail, isWhole, lookAt, newId, patchMessage, quoteOf, readLocally, tickOf, time, useTyping } from '@/lib/chatLive';
 import { pickGroupPhoto } from '@/lib/groupPhoto';
 import { hearRefusals, post } from '@/lib/outbox';
@@ -41,6 +42,7 @@ export default function ChatScreen() {
   const friends = useFriends();
   const verdicts = useChatVerdicts(chat, messages.data);
   const seen = useFriendsSeen();
+  const doing = useDoing();
   const typists = useTyping(id);
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -229,10 +231,11 @@ export default function ChatScreen() {
   const setPref = (p: { muted?: boolean; pinned?: boolean }) => run(repo.setChatPrefs(id, p));
 
   const friend = chat && !chat.isGroup ? chat.members[0] : undefined;
+  const now = friend && doing.data?.friends.find((d) => d.user.id === friend.id);
   const typingNames = typists.map((u) => chat?.members.find((m) => m.id === u)?.displayName.split(' ')[0]).filter(Boolean);
   const under = typingNames.length
     ? chat?.isGroup ? `${typingNames.slice(0, 2).join(' and ')} ${typingNames.length === 1 ? 'is' : 'are'} typing…` : 'typing…'
-    : chat?.isGroup ? ['You', ...chat.members.map((m) => m.displayName.split(' ')[0])].join(', ') : seenText(friend && seen.data?.[friend.id]);
+    : chat?.isGroup ? ['You', ...chat.members.map((m) => m.displayName.split(' ')[0])].join(', ') : [seenText(friend && seen.data?.[friend.id]), now && `${doingWord[now.item.category]} ${now.item.title}`].filter(Boolean).join(', ') || undefined;
 
   const outside = (friends.data ?? []).filter((f) => !chat?.members.some((m) => m.id === f.id));
   const options: SheetOption[] = chat?.isGroup
@@ -266,7 +269,7 @@ export default function ChatScreen() {
               <Text numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1, fontSize: 17, fontWeight: '700', color: colors.text }}>{chat ? chatTitle(chat) : 'Chat'}</Text>
               {chat?.muted ? <Ionicons name="notifications-off" size={14} color={colors.muted} accessibilityLabel="Muted" /> : null}
             </View>
-            {under ? <Text numberOfLines={1} style={{ fontSize: 13, color: typingNames.length || under === 'online' ? colors.ok : colors.muted, fontWeight: typingNames.length ? '600' : '400' }}>{under}</Text> : null}
+            {under ? <Text numberOfLines={1} style={{ fontSize: 13, color: typingNames.length || under?.startsWith('online') ? colors.ok : colors.muted, fontWeight: typingNames.length ? '600' : '400' }}>{under}</Text> : null}
           </View>
         </PressScale>
         <PressScale onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Chat options" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>

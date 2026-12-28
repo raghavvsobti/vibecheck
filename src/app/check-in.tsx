@@ -17,6 +17,7 @@ import { Poster } from '@/components/Poster';
 import { fade, settle } from '@/theme/motion';
 import { Avatar, Chip, PressScale, SectionLabel, Separator } from '@/components/ui';
 import { Refresher } from '@/components/Refresher';
+import { StillOnIt } from '@/components/NowStrip';
 import { useAuth } from '@/state/auth';
 import { useDeleteCheckIn, useFriends, useNear, useMediaSearch, usePostCheckIn, useTrending, useUpdateCheckIn } from '@/hooks/data';
 import { useRefresh } from '@/hooks/refresh';
@@ -263,6 +264,7 @@ export default function CheckInSheet() {
 
       {item ? (
         <>
+          {editing ? null : <StillOnIt item={item} />}
           <View>
             <SectionLabel>How was the vibe?</SectionLabel>
             <View style={{ flexDirection: 'row', gap: 4 }}>

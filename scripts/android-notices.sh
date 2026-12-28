@@ -128,7 +128,9 @@ adb shell input keyevent BACK; sleep 1
 set -- $(where 'sent while asleep, '); [ $# = 4 ] && adb shell input swipe $((($1 + $3) / 2)) $((($2 + $4) / 2)) $((($1 + $3) / 2)) $((($2 + $4) / 2)) 700; sleep 2; shot 13-menu
 sees 'Forward'; ok "holding a message opens its menu" $?
 adb shell input keyevent BACK; sleep 2
-press 'Record a voice message'; sleep 4; shot 14-recording; press 'Send voice message'; sleep 5; shot 15-voice
+# The clock keeps ticking, so the screen never holds still long enough to be read. The send button is where the microphone was.
+set -- $(where 'Record a voice message'); MIC="$((($1 + $3) / 2)) $((($2 + $4) / 2))"
+adb shell input tap $MIC; sleep 4; shot 14-recording; adb shell input tap $MIC; sleep 6; shot 15-voice
 curl -fsS $S/test/calls | jq -e '[.[] | select(.path | test("object/chat/.*m4a"))][0].bytes > 1000' >/dev/null; ok "a voice message records and uploads" $?
 sees 'Play voice message'; ok "and shows in the chat" $?
 # A shared title: the card asks whether you watched it, and one tap logs it.
@@ -141,7 +143,7 @@ adb shell dumpsys input_method | grep -iq 'contentMimeTypes=.*image/'; ok "the k
 adb shell input keyevent BACK; sleep 1
 # 8b. In the middle of a chat every connection goes dead without a word, as on 5G. The next message still goes out in a few seconds.
 for n in 1 2; do
-  press 'Message'; adb shell input text "dead%sline%s$n"; sleep 1
+  press 'Message'; sleep 2; adb shell input text "dead%sline%s$n"; sleep 2
   curl -fsS -X POST "$S/test/freeze"; echo; press 'Send'; T=$(now); sleep 10
   MS=$(curl -fsS $S/test/calls | jq --arg b "dead line $n" --argjson t "$T" '[.[] | select(.path == "/rest/v1/messages" and .body.body == $b) | .at - $t][0] // 99999')
   echo "dead connection $n: message out after $MS ms"; shot 24-dead-$n
@@ -163,9 +165,28 @@ adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/de
 press 'Message'; sleep 2; shot 26-field
 set -- $(where 'Message'); W=$(($3 - $1)); echo "the message field is $W wide"; [ "$W" -gt 500 ]; ok "the message field keeps its width" $?
 adb shell input keyevent BACK; sleep 1
+# 9c. You are on a title. The phone asks how it was when the time is up, with the app closed, and a button on it logs the answer.
+curl -fsS -X POST "$S/test/doing" -H 'Content-Type: application/json' -d '{"seconds":100}'; echo
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -a android.intent.action.VIEW -d 'vibecheck:///' $PKG >/dev/null; sleep 25; shot 27-now
+sees 'You are watching Adhure'; ok "Home shows what you are on" $?
+adb shell input keyevent HOME; sleep 3
+adb shell am start -a android.settings.SETTINGS >/dev/null
+for _ in $(seq 1 30); do adb shell am kill $PKG; sleep 2; [ -z "$(adb shell pidof $PKG)" ] && break; done
+[ -z "$(adb shell pidof $PKG)" ]; ok "the app is closed again" $?
+within 150 "How was Adhure"; ok "the phone asks how it was" $?
+adb shell cmd statusbar expand-notifications; sleep 3; shot 28-asked
+press 'Loved it|LOVED IT'; sleep 15; shot 29-answered
+curl -fsS $S/test/calls | jq -c '[.[] | select(.path | endswith("answer_doing")) | .body]'
+curl -fsS $S/test/calls | jq -e '[.[] | select((.path | endswith("answer_doing")) and .body.v == "loved")] | length == 1' >/dev/null; ok "one tap on the notification logs it, once" $?
+! showing "How was Adhure"; ok "and the question goes away" $?
+adb shell cmd statusbar collapse; sleep 1
+adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 15; shot 30-link
+sees 'sent while asleep'; ok "a link opens its chat right after an answer from the notification" $?
 # 10. No signal: the message waits. Close the app, get the signal back, open it: it goes by itself, and the chat was there all along.
-adb reverse --remove tcp:54399; sleep 2
-press 'Message'; adb shell input text 'written%soffline'; sleep 1; press 'Send'; sleep 14; shot 21-waiting
+# Without the cut, a line already open keeps working and the message goes out.
+adb reverse --remove tcp:54399; curl -s -X POST "$S/test/cut"; sleep 2
+press 'Message'; sleep 2; adb shell input text 'written%soffline'; sleep 2; press 'Send'; sleep 14; shot 21-waiting
 sees 'Sends when you have a signal'; ok "with no signal the message waits" $?
 adb shell input keyevent BACK; sleep 2; adb shell am force-stop $PKG; sleep 2
 adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 12; shot 22-offline-open

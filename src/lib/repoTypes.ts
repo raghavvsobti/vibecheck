@@ -1,6 +1,8 @@
 import type {
+  Verdict,
   ChatEvents,
   ChatVerdict,
+  DoingNow,
   MessageInfo,
   ChatPrivacy,
   Outgoing,
@@ -185,6 +187,13 @@ export interface Repo {
   shareLocation(at: { lat: number; lon: number } | null): Promise<void>;
 
   activity(): Promise<ActivityEvent[]>;
+  doingNow(): Promise<DoingNow>;
+  /** One at a time. Four hours later the app asks how it was. */
+  startDoing(item: Item): Promise<void>;
+  /** Ends it. `ask` brings the question now, otherwise it never comes. */
+  stopDoing(id: string, ask: boolean): Promise<void>;
+  /** Logs the verdict. Twice is the same as once. */
+  answerDoing(id: string, verdict: Verdict): Promise<void>;
   watchPrompts(): Promise<WatchPrompt[]>;
   dismissPrompt(id: string): Promise<void>;
   importWatchHistory(events: WatchEventInput[]): Promise<number>;
