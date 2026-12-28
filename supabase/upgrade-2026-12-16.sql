@@ -306,6 +306,8 @@ end;
 $$;
 
 -- Your chats, newest first, with the last message and how many you have not read.
+-- Later upgrades give this list more columns, so it has to go before it comes back.
+drop function if exists public.chat_list();
 create or replace function public.chat_list()
 returns table (chat_id uuid, is_group boolean, name text, last_message_at timestamptz, last_body text, last_item uuid, last_sender uuid, unread int)
 language sql stable security definer set search_path = public as $$
