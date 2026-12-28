@@ -17,8 +17,8 @@ const RELEASES = `https://github.com/${REPO}/releases`;
 export const BUILD = Number(process.env.EXPO_PUBLIC_BUILD ?? 0) || 0;
 const MODE = process.env.EXPO_PUBLIC_SUPABASE_URL ? 'live' : 'demo';
 const LATER_KEY = 'vibecheck-update-later';
-/** GitHub allows 60 unsigned calls an hour per network. One check every 3 hours stays far below that. */
-const EVERY = 3 * 60 * 60 * 1000;
+/** GitHub allows 60 unsigned calls an hour per network. One check every 30 minutes stays far below that. */
+const EVERY = 30 * 60 * 1000;
 
 export const updatesSupported = Platform.OS === 'android' && BUILD > 0;
 
@@ -55,7 +55,7 @@ async function newest(): Promise<Release | null> {
   return null;
 }
 
-/** Ask GitHub for a newer build. `force` skips the 3-hour wait, for the Settings row. */
+/** Ask GitHub for a newer build. `force` skips the wait, for the Settings row. */
 export async function checkForUpdate(force = false) {
   if (!updatesSupported) return;
   if (state.phase === 'downloading' || state.phase === 'installing' || state.phase === 'checking') return;

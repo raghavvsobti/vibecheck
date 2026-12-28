@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { imgSource, NetImage, Poster } from '@/components/Poster';
 import { Sticker } from '@/components/fx/Sticker';
 import { VibeCheckHeader } from '@/components/Vibe';
+import { SentToYou } from '@/components/FriendNote';
 import { TrailerPlayer } from '@/components/TrailerPlayer';
 import { Bone } from '@/components/Skeleton';
 import { Avatar, PressScale, Separator, usePop } from '@/components/ui';
@@ -53,7 +54,7 @@ export default function ItemDetail() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { data, isLoading, loadingMore } = useItemDetails(id);
-  const pull = useRefresh('item', 'item-extra', 'saved', 'friends');
+  const pull = useRefresh('item', 'item-extra', 'saved', 'friends', 'activity');
   const { data: savedMap } = useSavedIds();
   const toggle = useToggleSave();
   const [playing, setPlaying] = useState(false);
@@ -112,6 +113,8 @@ export default function ItemDetail() {
               {item.category === 'movie' || item.category === 'tv' ? <PillAction icon="people-outline" label="Watch party" onPress={() => router.push({ pathname: '/party/new', params: { itemId: item.id } })} /> : null}
             </ScrollView>
           </View>
+
+          <SentToYou item={item} />
 
           {playing && trailer ? (
             <Animated.View entering={fade()}>

@@ -72,13 +72,13 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const kbOpen = useKeyboardOpen();
   const qc = useQueryClient();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, draft } = useLocalSearchParams<{ id: string; draft?: string }>();
   const chats = useChats();
   const chat = chats.data?.find((c) => c.id === id);
   const messages = useMessages(id);
   const send = useSendMessage(id);
   const friends = useFriends();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(draft ?? '');
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -171,6 +171,7 @@ export default function ChatScreen() {
           onChangeText={setText}
           placeholder="Message"
           placeholderTextColor={colors.muted}
+          autoFocus={!!draft}
           multiline
           maxLength={2000}
           accessibilityLabel="Message"

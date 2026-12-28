@@ -1,32 +1,72 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/Text';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { BirthdaysSection } from '@/components/Birthdays';
+import { FriendNote, ReplyButton } from '@/components/FriendNote';
 import { NoticeCard } from '@/components/Notices';
 import { PartiesSection } from '@/components/Parties';
 import { Poster } from '@/components/Poster';
 import { RowsSkeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { Avatar, EmptyState, PressScale, SectionLabel, Separator } from '@/components/ui';
-import { useActivity, useFriendBirthdays, useDismissPrompt, useFriendActions, usePostCheckIn, useWatchPrompts } from '@/hooks/data';
+import { useActivity, useFriendBirthdays, useDismissPrompt, useFriendActions, usePostCheckIn, useSavedIds, useToggleSave, useWatchPrompts } from '@/hooks/data';
 import { useRefresh } from '@/hooks/refresh';
+import { markActivitySeen, useActivitySeen } from '@/lib/activitySeen';
 import { upcoming } from '@/lib/birthdays';
 import { avatarColor, initials, timeAgo } from '@/lib/format';
-import type { ActivityEvent, WatchPrompt } from '@/lib/types';
+import type { ActivityEvent, Item, WatchPrompt } from '@/lib/types';
+import { useAuth } from '@/state/auth';
 import { fade, layout } from '@/theme/motion';
 import { display, useTheme, verdictLabel, verdicts, type Verdict } from '@/theme';
 
 const providerLabel: Record<string, string> = { netflix: 'Netflix', prime: 'Prime Video', trakt: 'Trakt', other: 'your history' };
+
+/** Today, Yesterday, This week, Earlier. */
+function group(events: ActivityEvent[]): { label: string; events: ActivityEvent[] }[] {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const out: { label: string; events: ActivityEvent[] }[] = [];
+  for (const e of events) {
+    const at = Date.parse(e.createdAt);
+    const label = at >= today ? 'Today' : at >= today - 86400000 ? 'Yesterday' : at >= today - 6 * 86400000 ? 'This week' : 'Earlier';
+    if (out.at(-1)?.label !== label) out.push({ label, events: [] });
+    out.at(-1)!.events.push(e);
+  }
+  return out;
+}
 
 export default function Activity() {
   const { colors } = useTheme();
   const prompts = useWatchPrompts();
   const events = useActivity();
   const pull = useRefresh('prompts', 'activity', 'birthdays', 'parties');
+  const seen = useActivitySeen(useAuth().profile?.id);
+  // What was new when you came in keeps its dot until you leave.
+  const newSince = useRef<number | null>(null);
+  const [dotsFrom, setDotsFrom] = useState<number | null>(null);
+  const newest = Math.max(0, ...(events.data ?? []).map((e) => Date.parse(e.createdAt)));
+  useFocusEffect(
+    useCallback(() => {
+      if (seen === null) return;
+      if (newSince.current === null) {
+        newSince.current = seen;
+        setDotsFrom(seen);
+      }
+      markActivitySeen(newest);
+    }, [seen, newest]),
+  );
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        newSince.current = null;
+      },
+      [],
+    ),
+  );
   const first = prompts.data?.[0];
   const rest = (prompts.data?.length ?? 1) - 1;
   const loading = prompts.isLoading || events.isLoading;
@@ -49,19 +89,19 @@ export default function Activity() {
           ) : null}
         </View>
       ) : null}
-      {(events.data?.length ?? 0) > 0 ? (
-        <View>
-          <SectionLabel>Recent</SectionLabel>
-          <View style={{ backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' }}>
-            {events.data!.map((e, i) => (
+      {group(events.data ?? []).map((g) => (
+        <View key={g.label}>
+          <SectionLabel>{g.label}</SectionLabel>
+          <View style={{ backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden' }}>
+            {g.events.map((e, i) => (
               <View key={e.id}>
                 {i > 0 ? <Separator /> : null}
-                <EventRow event={e} />
+                <EventRow event={e} fresh={dotsFrom !== null && Date.parse(e.createdAt) > dotsFrom} />
               </View>
             ))}
           </View>
         </View>
-      ) : null}
+      ))}
       {empty ? <EmptyState title="All caught up" body="Friend picks and watch prompts show up here. Import your Netflix history in Settings." /> : null}
     </Screen>
   );
@@ -128,31 +168,31 @@ function B({ children }: { children: string }) {
   return <Text style={{ fontWeight: '600' }}>{children}</Text>;
 }
 
-function EventRow({ event }: { event: ActivityEvent }) {
+function EventRow({ event, fresh }: { event: ActivityEvent; fresh: boolean }) {
   const { colors } = useTheme();
   const { accept, remove } = useFriendActions();
   const [state, setState] = useState<'open' | 'accepted' | 'deleted'>('open');
   const who = event.type === 'rec-seen' ? event.by : event.from;
   const first = who.displayName.split(' ')[0];
   let title: ReactNode;
-  let sub = timeAgo(event.createdAt);
-  let subColor: string | undefined;
+  const when = timeAgo(event.createdAt);
+  let verdict: Verdict | null = null;
+  let note: string | undefined;
   let action: ReactNode = null;
   let href: string | null = null;
 
   if (event.type === 'rec') {
     title = <><B>{first}</B> sent you a pick: <B>{event.item.title}</B></>;
-    if (event.message) sub = `"${event.message}" · ${sub}`;
+    note = event.message;
     href = `/item/${event.item.id}`;
   } else if (event.type === 'rec-seen') {
     title = <><B>{first}</B> tried your pick <B>{event.item.title}</B></>;
-    sub = `${verdictLabel[event.verdict]} · ${sub}`;
-    subColor = colors.verdictFg[event.verdict];
+    verdict = event.verdict;
     href = `/item/${event.item.id}`;
   } else if (event.type === 'checkin') {
     title = <><B>{first}</B> checked in <B>{event.item.title}</B></>;
-    sub = `${verdictLabel[event.verdict]}${event.note ? ` · "${event.note}"` : ''} · ${sub}`;
-    subColor = colors.verdictFg[event.verdict];
+    verdict = event.verdict;
+    note = event.note;
     href = `/item/${event.item.id}`;
   } else if (event.type === 'joined') {
     title = <><B>{first}</B> accepted your invite. You are friends now.</>;
@@ -163,10 +203,10 @@ function EventRow({ event }: { event: ActivityEvent }) {
     if (state === 'open') {
       action = (
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <PressScale onPress={() => accept.mutate(event.from.id, { onSuccess: () => setState('accepted') })} accessibilityRole="button" style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center', backgroundColor: colors.accent }}>
+          <PressScale onPress={() => accept.mutate(event.from.id, { onSuccess: () => setState('accepted') })} accessibilityRole="button" style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: 'center', backgroundColor: colors.accent }}>
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onAccent }}>Confirm</Text>
           </PressScale>
-          <PressScale onPress={() => remove.mutate(event.from.id, { onSuccess: () => setState('deleted') })} accessibilityRole="button" style={{ minHeight: 32, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: colors.fill }}>
+          <PressScale onPress={() => remove.mutate(event.from.id, { onSuccess: () => setState('deleted') })} accessibilityRole="button" style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: colors.fill }}>
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>Delete</Text>
           </PressScale>
         </View>
@@ -175,17 +215,51 @@ function EventRow({ event }: { event: ActivityEvent }) {
   }
 
   const profileHref = `/friend/${who.id}`;
-  // The photo always opens their profile. The text opens the title, or the profile for friend requests.
+  const item = 'item' in event ? event.item : null;
+  const open = () => router.push((href ?? profileHref) as never);
+  // The photo always opens their profile. The text and the poster open the title, or the profile for friend requests.
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingHorizontal: 16 }}>
-      <PressScale haptic={false} onPress={() => router.push(profileHref as never)} accessibilityRole="button" accessibilityLabel={`${who.displayName}, open profile`}>
-        <Avatar initials={initials(who.displayName)} color={avatarColor(who.id)} uri={who.avatarUrl} size={40} />
+    <View style={{ flexDirection: 'row', gap: 12, padding: 16 }}>
+      <PressScale haptic={false} onPress={() => router.push(profileHref as never)} accessibilityRole="button" accessibilityLabel={`${who.displayName}, open profile`} style={{ alignSelf: 'flex-start' }}>
+        <Avatar initials={initials(who.displayName)} color={avatarColor(who.id)} uri={who.avatarUrl} size={44} />
       </PressScale>
-      <PressScale haptic={false} style={{ flex: 1 }} onPress={() => router.push((href ?? profileHref) as never)} accessibilityRole="button">
-        <Text style={{ fontSize: 15, lineHeight: 20, color: colors.text }}>{title}</Text>
-        <Text numberOfLines={2} style={{ fontSize: 13, color: subColor ?? colors.muted, fontWeight: subColor ? '600' : '400' }}>{sub}</Text>
-      </PressScale>
-      {action}
+      <View style={{ flex: 1, gap: 10 }}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <PressScale haptic={false} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }} onPress={open} accessibilityRole="button">
+            <Text style={{ fontSize: 16, lineHeight: 21, color: colors.text }}>{title}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
+              {fresh ? <View accessibilityLabel="New" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} /> : null}
+              {verdict ? <Text style={{ fontSize: 13, fontWeight: '700', color: colors.verdictFg[verdict] }}>{verdictLabel[verdict]}</Text> : null}
+              <Text style={{ fontSize: 13, color: colors.muted }}>{when}</Text>
+            </View>
+          </PressScale>
+          {item ? (
+            <PressScale haptic={false} onPress={open} importantForAccessibility="no" aria-hidden tabIndex={-1} style={{ alignSelf: 'flex-start' }}>
+              <Poster item={item} width={48} height={70} radius={10} />
+            </PressScale>
+          ) : null}
+        </View>
+        {note ? <FriendNote text={note} /> : null}
+        {event.type === 'rec' ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <ReplyButton to={event.from} item={event.item} />
+            <SaveButton item={event.item} />
+          </View>
+        ) : null}
+        {action}
+      </View>
     </View>
+  );
+}
+
+function SaveButton({ item }: { item: Item }) {
+  const { colors } = useTheme();
+  const on = !!useSavedIds().data?.[item.id];
+  const toggle = useToggleSave();
+  return (
+    <PressScale onPress={() => toggle.mutate({ item, saved: on })} accessibilityRole="button" accessibilityLabel={on ? `${item.title} is saved. Remove it.` : `Save ${item.title}`} accessibilityState={{ selected: on }} hitSlop={4} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? colors.chip : colors.fill }}>
+      <Ionicons name={on ? 'checkmark' : 'bookmark-outline'} size={16} color={on ? colors.onChip : colors.text} />
+      <Text style={{ fontSize: 14, fontWeight: '700', color: on ? colors.onChip : colors.text }}>{on ? 'Saved' : 'Save'}</Text>
+    </PressScale>
   );
 }

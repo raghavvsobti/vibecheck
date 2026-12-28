@@ -44,7 +44,7 @@ export function PartiesSection() {
       {list.length === 0 ? (
         <PressScale onPress={() => router.push('/party/new')} accessibilityRole="button" style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Ionicons name="people-outline" size={24} color={colors.muted} />
-          <Text style={{ flex: 1, fontSize: 15, color: colors.text2 }}>Watch party, dinner, outing or activity. Pick a time and place, and friends say going or not.</Text>
+          <Text style={{ flex: 1, fontSize: 15, color: colors.text2 }}>No plans yet. Pick a time and a place, and friends answer.</Text>
         </PressScale>
       ) : (
         <View style={{ gap: 10 }}>
