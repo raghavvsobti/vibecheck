@@ -25,7 +25,8 @@ grep -q latest_notice shots/calls-1.txt; ok "the app signed in and started count
 
 # 1. App open.
 notice '{"title":"Omar sent you a pick","body":"Live one","url":"/activity","tag":"pick-live"}'
-within 8 "Omar sent you a pick"; ok "shows while the app is open" $?
+# A freshly started emulator sometimes takes 20 seconds to pass a notification on.
+within 25 "Omar sent you a pick"; ok "shows while the app is open" $?
 shot 2-open
 
 # 2. App in the background and its process gone. Android has to start it again by itself.
