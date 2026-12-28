@@ -1,0 +1,31 @@
+name: SQL check
+
+# The live database runs every upgrade file again each time. So all of them, in order, must run twice without an error.
+on:
+  push:
+    branches: [main, 'check/**']
+    paths: ['supabase/*.sql', '.github/workflows/sql-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  twice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    env:
+      PGPASSWORD: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          q() { psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -1 -f "$1"; }
+          q scripts/sql-stubs.sql
+          q supabase/schema.sql
+          for round in 1 2; do for f in supabase/upgrade-*.sql supabase/grants.sql; do echo "$round $f"; q "$f"; done; done
