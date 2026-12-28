@@ -6,7 +6,7 @@ name: Android notifications
 on:
   push:
     branches: [main, 'check/**']
-    paths: ['src/lib/notices.ts', 'src/lib/live.ts', 'src/lib/chatLive.ts', 'plugins/**', 'modules/**', 'app.json', 'src/components/chat/**', 'src/app/chats/**', 'src/lib/supabase.ts', 'src/components/Notices.tsx', 'index.js', 'package.json', 'scripts/android-notices.sh', 'scripts/android-push.sh', 'scripts/check-firebase.mjs', 'scripts/fake-supabase.mjs', '.github/workflows/android-notices.yml']
+    paths: ['src/lib/notices.ts', 'src/lib/doingNotice.ts', 'src/lib/live.ts', 'src/lib/chatLive.ts', 'plugins/**', 'modules/**', 'app.json', 'src/components/chat/**', 'src/app/chats/**', 'src/lib/supabase.ts', 'src/components/Notices.tsx', 'index.js', 'package.json', 'scripts/android-notices.sh', 'scripts/android-push.sh', 'scripts/check-firebase.mjs', 'scripts/fake-supabase.mjs', '.github/workflows/android-notices.yml']
   workflow_dispatch:
 
 permissions:

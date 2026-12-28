@@ -18,6 +18,7 @@ import {
   type CheckInInput,
   type Chat,
   type ChatVerdict,
+  type Doing,
   type LivePerson,
   type Media,
   type Message,
@@ -763,6 +764,22 @@ export const supabaseRepo: Repo = {
     }
     return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
+  async doingNow() {
+    const me = await uid();
+    const rows = (check(await sb().rpc('doing_now')) ?? []) as any[];
+    const [items, people] = await Promise.all([itemsByIds(rows.map((r) => r.item_id)), profilesByIds(rows.map((r) => r.user_id))]);
+    const all = rows.filter((r) => items.has(r.item_id) && people.has(r.user_id)).map((r) => ({ due: r.due as boolean, d: { id: r.id, user: people.get(r.user_id)!, item: items.get(r.item_id)!, startedAt: r.started_at, askAt: r.ask_at } satisfies Doing }));
+    return { mine: all.find((x) => x.d.user.id === me && !x.due)?.d, due: all.filter((x) => x.d.user.id === me && x.due).map((x) => x.d), friends: all.filter((x) => x.d.user.id !== me).map((x) => x.d) };
+  },
+  async startDoing(item) {
+    check(await sb().rpc('start_doing', { item: item.id }));
+  },
+  async stopDoing(id, ask) {
+    check(await sb().rpc('stop_doing', { did: id, ask }));
+  },
+  async answerDoing(id, verdict) {
+    check(await sb().rpc('answer_doing', { did: id, v: verdict }));
+  },
   async watchPrompts() {
     const me = await uid();
     const rows = check(await sb().from('watch_events').select('id,item_id,provider,finished_at').eq('user_id', me).is('answered_checkin', null).eq('dismissed', false).order('finished_at', { ascending: false }).limit(10)) as any[];
@@ -944,6 +961,7 @@ export const supabaseRepo: Repo = {
         { table: 'messages', onRow: (m, isNew) => on.message({ id: m.id, chatId: m.chat_id, senderId: m.sender, body: m.body ?? '', hasItem: !!m.item_id, createdAt: m.created_at, media: toMedia(m), replyTo: m.reply_to ?? undefined, forwarded: !!m.forwarded, editedAt: m.edited_at ?? undefined, deleted: !!m.deleted_at, mentions: m.mentions ?? [] }, isNew) },
         { table: 'chat_members', onRow: (m) => on.member({ chatId: m.chat_id, userId: m.user_id, deliveredAt: m.last_delivered_at, readAt: m.last_read_at, typingAt: m.typing_at }) },
         { table: 'message_reactions', onRow: (r) => on.reaction({ chatId: r.chat_id, messageId: r.message_id, userId: r.user_id, emoji: r.emoji }) },
+        { table: 'doing', onRow: () => on.doing() },
         { table: 'checkins', onRow: (r) => on.verdict(r.item_id) },
         { table: 'last_seen', onRow: (r) => on.seen(r.user_id, { online: r.online, at: r.at }) },
       ],

@@ -7,8 +7,9 @@ import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { repo } from './repo';
 import { showFromNotice } from './chatLive';
+import { DOING_TRAY, VERDICT } from './doing';
 import { safePath } from './noticePath';
-import type { Notice, NoticeStatus } from './types';
+import type { Notice, NoticeStatus, Verdict } from './types';
 
 /**
  * Notifications on phones. Two ways in:
@@ -146,9 +147,29 @@ function idFrom(text: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
+/** "How was it?" answered on the notification. */
+function logged(r: Notifications.NotificationResponse): Promise<void> {
+  const tray = r.notification.request.identifier;
+  const key = `${r.actionIdentifier}|${tray}`;
+  const had = answers.get(key);
+  if (had) return had;
+  const work = (async () => {
+    try {
+      await repo.answerDoing(tray.slice(DOING_TRAY.length), r.actionIdentifier.slice(VERDICT.length) as Verdict);
+      await Notifications.dismissNotificationAsync(tray);
+    } catch {
+      answers.delete(key);
+      await Notifications.scheduleNotificationAsync({ identifier: tray, content: { title: 'That did not save', body: 'Tap to answer in the app.', data: { url: '/activity' } }, trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null });
+    }
+  })();
+  answers.set(key, work);
+  return work;
+}
+
 const answers = new Map<string, Promise<void>>();
 /** A reply or "read" from the notification. Null when it was a normal tap. */
 function answered(r: Notifications.NotificationResponse): Promise<void> | null {
+  if (r.actionIdentifier?.startsWith(VERDICT)) return logged(r);
   if (r.actionIdentifier !== 'reply' && r.actionIdentifier !== 'read') return null;
   const chatId = urlOf(r)?.match(/^\/chats\/(.+)$/)?.[1];
   const tray = r.notification.request.identifier;
@@ -200,6 +221,8 @@ async function connect() {
   // You are in the app now, so what came in before counts as seen.
   if (AppState.currentState === 'active' || (await lastSeen()) === null) await checkNow(true);
   if (!(await TaskManager.isTaskRegisteredAsync(TASK))) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 }).catch(() => {});
+  // Also carries answers from notifications the phone made itself, so it does not wait for Firebase.
+  await Notifications.registerTaskAsync(ARRIVED).catch(() => {});
   if (Platform.OS !== 'android') return;
   let token: string;
   try {
@@ -211,7 +234,6 @@ async function connect() {
   }
   await repo.registerDevice({ token, platform: 'android' });
   await AsyncStorage.setItem(TOKEN, token);
-  await Notifications.registerTaskAsync(ARRIVED).catch(() => {});
 }
 
 /** Runs while you are signed in. `onNews` refreshes the screens. Returns a function that stops it. */

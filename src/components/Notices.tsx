@@ -11,6 +11,8 @@ import { tell } from '@/lib/dialog';
 import { noticeStatus, setHere, startNotices, turnOnNotices, useNoticeTaps } from '@/lib/notices';
 import { bannerPath } from '@/lib/banner';
 import { startChat } from '@/lib/chatLive';
+import { useDoing } from '@/hooks/data';
+import { syncQuestion } from '@/lib/doingNotice';
 import { syncNudges } from '@/lib/nudges';
 import { repo } from '@/lib/repo';
 import type { NoticeKind, NoticeStatus } from '@/lib/types';
@@ -38,6 +40,11 @@ export function NoticeListener() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, demo, qc]);
   useNoticeTaps();
+  // The question in four hours sits on this phone, and goes when you answered it somewhere else.
+  const doing = useDoing().data;
+  useEffect(() => {
+    if (me && !demo && doing) syncQuestion(doing);
+  }, [me, demo, doing]);
   const path = usePathname();
   useEffect(() => {
     setHere(path);

@@ -214,6 +214,8 @@ export type ChatEvents = {
   member: (m: { chatId: string; userId: string; deliveredAt: string; readAt: string; typingAt: string | null }) => void;
   reaction: (r: { chatId: string; messageId: string; userId: string; emoji: string }) => void;
   seen: (userId: string, s: Seen) => void;
+  /** You or a friend started or stopped something. */
+  doing: () => void;
   /** Someone logged or changed a verdict. */
   verdict: (itemId: string) => void;
   state: (up: boolean) => void;
@@ -265,6 +267,10 @@ export type ActivityEvent =
   | { type: 'joined'; id: string; from: Profile; createdAt: string }
   | { type: 'checkin'; id: string; from: Profile; item: Item; verdict: Verdict; note?: string; createdAt: string };
 
+/** What someone is on right now: watching, eating at, visiting. */
+export type Doing = { id: string; user: Profile; item: Item; startedAt: string; askAt: string };
+/** `due`: yours that ended and wait for a verdict. */
+export type DoingNow = { mine?: Doing; due: Doing[]; friends: Doing[] };
 export type WatchPrompt = { id: string; item: Item; provider: string; finishedAt: string };
 
 export type Provider = { name: string; type: 'flatrate' | 'rent' | 'buy'; logoUrl?: string; link?: string };

@@ -64,6 +64,7 @@ type State = {
   messages?: DemoMessage[];
   chatPrefs?: Record<string, { muted?: boolean; pinned?: boolean }>;
   privacy?: ChatPrivacy;
+  doing?: { id: string; itemId: string; at: string };
 };
 
 // Demo places get a spot on the map from this table.
@@ -723,6 +724,30 @@ export const demoRepo: Repo = {
     }
     s.incoming.forEach((id, i) => out.push({ type: 'request', id: `req-${id}`, from: profileOf(s, id), createdAt: new Date(Date.now() - (6 + i) * HOUR).toISOString() }));
     return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+  async doingNow() {
+    const s = await S();
+    const mk = (d: { id: string; userId: string; itemId: string; at: string }) => ({ id: d.id, user: profileOf(s, d.userId), item: itemOf(s, d.itemId), startedAt: d.at, askAt: new Date(Date.parse(d.at) + 4 * HOUR).toISOString() });
+    const mine = s.doing ? mk({ ...s.doing, userId: ME }) : undefined;
+    const over = !!mine && Date.parse(mine.askAt) <= Date.now();
+    return { mine: over ? undefined : mine, due: over ? [mine!] : [], friends: s.friendIds.includes('aisha') ? [mk({ id: 'demo-now', userId: 'aisha', itemId: itemId('tv', 'Panchayat'), at: new Date(Date.now() - 40 * 60_000).toISOString() })] : [] };
+  },
+  async startDoing(item) {
+    const s = await S();
+    keep(s, item);
+    s.doing = { id: `d-${Date.now()}`, itemId: item.id, at: new Date().toISOString() };
+    await save();
+  },
+  async stopDoing(_id, ask) {
+    const s = await S();
+    if (s.doing) s.doing = ask ? { ...s.doing, at: new Date(Date.now() - 4 * HOUR).toISOString() } : undefined;
+    await save();
+  },
+  async answerDoing(_id, verdict) {
+    const s = await S();
+    if (s.doing) s.checkIns.push({ id: `c-${Date.now()}`, userId: ME, itemId: s.doing.itemId, verdict, visibility: 'friends', createdAt: new Date().toISOString() });
+    s.doing = undefined;
+    await save();
   },
   async watchPrompts() {
     const s = await S();

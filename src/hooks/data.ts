@@ -7,7 +7,7 @@ import { getNear, onNearChange, type NearPlace } from '@/lib/near';
 import { chatsEvery, checkLast, loadMessages, mergeChats, messagesEvery } from '@/lib/chatLive';
 import { repo } from '@/lib/repo';
 import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
-import { listKindFor, type Category, type Chat, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Provider, Item, ListKind, PartyInput, type Reaction, type Taste, WatchEventInput } from '@/lib/types';
+import { listKindFor, type Category, type Chat, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Provider, Item, ListKind, PartyInput, type Reaction, type Taste, type Verdict, WatchEventInput, type WatchPrompt } from '@/lib/types';
 
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -23,7 +23,25 @@ export const useFriendBirthdays = () => useQuery({ queryKey: ['birthdays'], quer
 export const useMyBirthday = () => useQuery({ queryKey: ['my-birthday'], queryFn: () => repo.myBirthday() });
 export const useFriendsPicks = (enabled = true) => useQuery({ queryKey: ['picks'], queryFn: () => repo.friendsPicks(), enabled });
 export const useActivity = () => useQuery({ queryKey: ['activity'], queryFn: () => repo.activity() });
-export const useWatchPrompts = () => useQuery({ queryKey: ['prompts'], queryFn: () => repo.watchPrompts() });
+/** What you and your friends are on right now. It looks every minute, so an ended one leaves by itself. */
+export const useDoing = () => useQuery({ queryKey: ['doing'], queryFn: () => repo.doingNow(), refetchInterval: 60_000 });
+export const DOING = 'doing:';
+/** Titles that wait for your verdict: what you were on, then what your watch history says. */
+export function useWatchPrompts() {
+  const history = useQuery({ queryKey: ['prompts'], queryFn: () => repo.watchPrompts() });
+  const due = useDoing().data?.due;
+  const data = useMemo<WatchPrompt[] | undefined>(() => (due?.length || history.data ? [...(due ?? []).map((d) => ({ id: DOING + d.id, item: d.item, provider: 'now', finishedAt: d.askAt })), ...(history.data ?? [])] : undefined), [due, history.data]);
+  return { data, isLoading: history.isLoading };
+}
+export function useDoingActions() {
+  const inv = useInvalidate();
+  const onSettled = () => inv('doing');
+  return {
+    start: useMutation({ mutationFn: (item: Item) => repo.startDoing(item), onSettled }),
+    stop: useMutation({ mutationFn: (a: { id: string; ask: boolean }) => repo.stopDoing(a.id, a.ask), onSettled }),
+    answer: useMutation({ mutationFn: (a: { id: string; verdict: Verdict }) => repo.answerDoing(a.id, a.verdict), onSettled: () => inv('doing', 'feed', 'item', 'profile', 'history', 'my-items', 'chat-verdicts') }),
+  };
+}
 export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => repo.friends() });
 export const useLists = (kind: ListKind) => useQuery({ queryKey: ['lists', kind], queryFn: () => repo.lists(kind) });
 export const useMatches = () => useQuery({ queryKey: ['matches'], queryFn: () => repo.matches() });
@@ -171,8 +189,8 @@ export function useSetDone() {
 export function usePostCheckIn() {
   const inv = useInvalidate();
   return useMutation({
-    mutationFn: (i: CheckInInput) => repo.postCheckIn(i),
-    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts']), 'item', 'profile', 'history', 'my-items', 'chat-verdicts'),
+    mutationFn: (i: CheckInInput) => (i.promptId?.startsWith(DOING) ? repo.answerDoing(i.promptId.slice(DOING.length), i.verdict) : repo.postCheckIn(i)),
+    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts', 'doing']), 'item', 'profile', 'history', 'my-items', 'chat-verdicts'),
   });
 }
 
@@ -273,7 +291,7 @@ export function usePartyActions() {
 
 export function useDismissPrompt() {
   const inv = useInvalidate();
-  return useMutation({ mutationFn: (id: string) => repo.dismissPrompt(id), onSuccess: () => inv('prompts') });
+  return useMutation({ mutationFn: (id: string) => (id.startsWith(DOING) ? repo.stopDoing(id.slice(DOING.length), false) : repo.dismissPrompt(id)), onSuccess: () => inv('prompts', 'doing') });
 }
 
 export function useImportHistory() {

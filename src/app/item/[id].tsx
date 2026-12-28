@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { imgSource, NetImage, Poster } from '@/components/Poster';
 import { Sticker } from '@/components/fx/Sticker';
 import { VibeCheckHeader } from '@/components/Vibe';
+import { NowPill } from '@/components/NowStrip';
 import { SentToYou } from '@/components/FriendNote';
 import { TrailerPlayer } from '@/components/TrailerPlayer';
 import { Bone } from '@/components/Skeleton';
@@ -106,6 +107,7 @@ export default function ItemDetail() {
               {data.myVerdict ? <Text style={{ fontSize: 14, fontWeight: '600', color: colors.link }}>Change</Text> : null}
             </PressScale>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} style={{ marginHorizontal: -16 }}>
+              <NowPill item={item} />
               <PillAction icon={on ? 'checkmark' : 'bookmark-outline'} label={on ? 'Saved' : 'Save'} active={on} onPress={() => toggle.mutate({ item, saved: on })} />
               {trailer ? <PillAction icon={playing ? 'close' : 'play'} label={playing ? 'Close trailer' : 'Trailer'} onPress={() => setPlaying((p) => !p)} /> : null}
               {isPlace ? <PillAction icon="navigate-outline" label="Directions" onPress={() => Linking.openURL(mapUrl)} /> : null}

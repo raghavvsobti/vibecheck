@@ -43,7 +43,7 @@ export default function Activity() {
   const { colors } = useTheme();
   const prompts = useWatchPrompts();
   const events = useActivity();
-  const pull = useRefresh('prompts', 'activity', 'birthdays', 'parties');
+  const pull = useRefresh('prompts', 'doing', 'activity', 'birthdays', 'parties');
   const seen = useActivitySeen(useAuth().profile?.id);
   // What was new when you came in keeps its dot until you leave.
   const newSince = useRef<number | null>(null);
@@ -119,7 +119,7 @@ function PromptCard({ prompt }: { prompt: WatchPrompt }) {
     post.mutate(
       { item: prompt.item, verdict: v, visibility: 'friends', recommendTo: [], promptId: prompt.id },
       {
-        onSuccess: () => setTimeout(() => qc.invalidateQueries({ queryKey: ['prompts'] }), 1600),
+        onSuccess: () => setTimeout(() => ['prompts', 'doing'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })), 1600),
         onError: () => setChoice(null),
       },
     );
@@ -130,13 +130,13 @@ function PromptCard({ prompt }: { prompt: WatchPrompt }) {
       <View>
         <Poster item={prompt.item} height={150} radius={0} backdrop />
         <View style={{ position: 'absolute', left: 14, top: 12, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)' }}>
-          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>{`From ${providerLabel[prompt.provider] ?? 'your history'}`}</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>{prompt.provider === 'now' ? 'You were on this' : `From ${providerLabel[prompt.provider] ?? 'your history'}`}</Text>
         </View>
       </View>
       <View style={{ padding: 16, gap: 12 }}>
         {choice === null ? (
           <Animated.View key="ask" entering={FadeIn} exiting={FadeOut} style={{ gap: 12 }}>
-            <Text style={{ ...display, fontSize: 20, lineHeight: 25, color: colors.text }}>{`You finished watching ${prompt.item.title}. How was it?`}</Text>
+            <Text style={{ ...display, fontSize: 20, lineHeight: 25, color: colors.text }}>{prompt.provider === 'now' ? `${prompt.item.title}. How was it?` : `You finished watching ${prompt.item.title}. How was it?`}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {verdicts.map((v) => (
                 <PressScale key={v} onPress={() => pick(v)} accessibilityRole="button" style={{ width: '48.5%', minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.verdictBg[v] }}>
