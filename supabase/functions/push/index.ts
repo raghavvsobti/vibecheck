@@ -43,7 +43,7 @@ async function toAndroid(j: Job): Promise<Result> {
     method: 'POST',
     headers: { Authorization: `Bearer ${await firebasePass()}`, 'Content-Type': 'application/json' },
     // Data only: the app's notification code draws it, the same way as the ones it makes itself.
-    body: JSON.stringify({ message: { token: j.token, android: { priority: 'HIGH', ttl: `${DAY}s` }, data: { title: j.title, message: j.body || ' ', channelId: 'updates', tag: j.tag, body: JSON.stringify({ url: j.url, id: j.id, message: j.message ?? undefined, actor: j.actor ?? undefined }) } } }),
+    body: JSON.stringify({ message: { token: j.token, android: { priority: 'HIGH', ttl: `${DAY}s` }, data: { title: j.title, message: j.body || ' ', channelId: 'updates', tag: j.tag, ...(j.url.startsWith('/chats/') ? { categoryId: 'message' } : {}), body: JSON.stringify({ url: j.url, id: j.id, message: j.message ?? undefined, actor: j.actor ?? undefined }) } } }),
   });
   if (r.ok) return 'sent';
   const why = await r.text();

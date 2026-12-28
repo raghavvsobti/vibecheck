@@ -45,7 +45,7 @@ export function flush(qc: QueryClient) {
   for (const [key, list] of qc.getQueriesData<Message[]>({ queryKey: ['messages'] })) {
     const chatId = String(key[1]);
     for (const m of (list ?? []).filter((x) => x.status === 'waiting' || (x.status === 'sending' && !busy.has(x.id))).sort((a, b) => time(a.createdAt) - time(b.createdAt)))
-      queue(qc, chatId, { id: m.id, body: m.body, item: m.item, media: m.media, replyTo: m.replyTo, quote: m.quote, forwarded: m.forwarded });
+      queue(qc, chatId, { id: m.id, body: m.body, item: m.item, media: m.media, replyTo: m.replyTo, quote: m.quote, forwarded: m.forwarded, mentions: m.mentions });
   }
 }
 export const anyWaiting = (qc: QueryClient) => qc.getQueriesData<Message[]>({ queryKey: ['messages'] }).some(([, l]) => l?.some((m) => m.status === 'waiting'));

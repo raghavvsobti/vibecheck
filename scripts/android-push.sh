@@ -64,6 +64,21 @@ sleep 15; shot 5-chat-opened
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui4.xml >/dev/null
 grep -q 'Text from the push, ' shots/ui4.xml; ok "tapping it opens the chat with the text in it" $?
 
+# Answer from the notification itself, with the app closed.
+curl -fsS -X POST "$S/test/stall" -H 'Content-Type: application/json' -d '{"on":false}'; echo
+adb shell input keyevent HOME; sleep 3
+adb shell am start -a android.settings.SETTINGS >/dev/null
+for _ in $(seq 1 30); do adb shell am kill $PKG; sleep 2; [ -z "$(adb shell pidof $PKG)" ] && break; done
+where() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui5.xml >/dev/null; grep -oE "(content-desc|text)=\"($1)\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" shots/ui5.xml | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   '; }
+press() { set -- $(where "$1"); [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+node scripts/check-firebase.mjs send "$PHONE" chat; within 60 "chat-test"
+[ -z "$(adb shell dumpsys activity activities | grep -i ResumedActivity | grep $PKG)" ]; ok "no screen of the app is open" $?
+adb shell cmd statusbar expand-notifications; sleep 3; press 'Reply|REPLY'; sleep 2; adb shell input text 'from%sthe%sshade'; sleep 1; shot 6-replying
+press 'Send|SEND' || adb shell input keyevent ENTER; sleep 12; shot 7-replied
+curl -fsS $S/test/calls | jq -c '[.[] | select(.path == "/rest/v1/messages" and .body.body != null) | .body]'
+curl -fsS $S/test/calls | jq -e '[.[] | select(.path == "/rest/v1/messages" and .body.body == "from the shade")] | length == 1' >/dev/null; ok "a reply typed into the notification goes out, once" $?
+! showing "chat-test"; ok "and the notification goes away" $?
+
 adb logcat -d > shots/logcat.txt
 ! grep -qE "FATAL EXCEPTION|Fatal signal" shots/logcat.txt; ok "no crash" $?
 cat shots/result.txt

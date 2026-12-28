@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { View } from 'react-native';
 import { Avatar } from './ui';
 import { avatarColor, initials } from '@/lib/format';
@@ -13,9 +14,10 @@ export function chatTitle(c: Pick<Chat, 'isGroup' | 'name' | 'members'>): string
 }
 
 /** One face for a direct chat. Two overlapped faces for a group. */
-export function ChatAvatar({ chat, size = 52 }: { chat: Pick<Chat, 'isGroup' | 'members'>; size?: number }) {
+export function ChatAvatar({ chat, size = 52 }: { chat: Pick<Chat, 'isGroup' | 'members' | 'photo'>; size?: number }) {
   const { colors } = useTheme();
   const [a, b] = chat.members;
+  if (chat.isGroup && chat.photo?.url) return <Image source={{ uri: chat.photo.url, cacheKey: chat.photo.path }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.fill }} contentFit="cover" cachePolicy="memory-disk" />;
   if (!chat.isGroup || !b) {
     return <Avatar initials={initials(a?.displayName ?? '?')} color={avatarColor(a?.id ?? 'x')} uri={a?.avatarUrl} size={size} />;
   }

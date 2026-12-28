@@ -56,6 +56,11 @@ function Row({ chat, seen, onHold }: { chat: Chat; seen?: Seen; onHold: (c: Chat
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 20 }}>
           {chat.muted ? <Ionicons name="notifications-off" size={15} color={colors.muted} accessibilityLabel="Muted" /> : null}
           {chat.pinned ? <Ionicons name="pin" size={15} color={colors.muted} accessibilityLabel="Pinned" /> : null}
+          {chat.mentioned && fresh ? (
+            <View accessibilityLabel="You were mentioned" style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: ink.magenta, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '800', color: '#FFFFFF' }}>@</Text>
+            </View>
+          ) : null}
           {fresh ? (
             <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: chat.muted ? colors.muted : ink.magenta, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>{chat.unread > 99 ? '99+' : chat.unread}</Text>

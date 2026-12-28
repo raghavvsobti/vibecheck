@@ -60,7 +60,7 @@ type State = {
   parties?: { id: string; kind?: PartyKind; hostId: string; itemId?: string; title: string; place?: string; startsAt: string; note?: string; guests: { id: string; status: PartyStatus }[] }[];
   recs: { id: string; fromId: string; toId: string; itemId: string; message?: string; createdAt: string }[];
   reactions?: Record<string, Reaction>;
-  chats?: { id: string; isGroup: boolean; name?: string; memberIds: string[]; readAt: string }[];
+  chats?: { id: string; isGroup: boolean; name?: string; memberIds: string[]; readAt: string; photo?: string }[];
   messages?: DemoMessage[];
   chatPrefs?: Record<string, { muted?: boolean; pinned?: boolean }>;
   privacy?: ChatPrivacy;
@@ -86,13 +86,13 @@ const withSpot = (i: Item): Item => (i.lat === undefined && DEMO_SPOTS[i.id] ? {
 const DEMO_LIVE: [string, number, number, number][] = [['aisha', 25.1972, 55.2744, 6], ['omar', 24.4539, 54.3773, 50], ['sara', 25.3463, 55.4209, 140]];
 
 /** The first chats in the demo: one friend and one group. */
-type DemoMessage = { id: string; chatId: string; senderId: string; body: string; itemId?: string; createdAt: string; media?: Media; replyTo?: string; forwarded?: boolean; editedAt?: string; deleted?: boolean; reactions?: { userId: string; emoji: string }[] };
+type DemoMessage = { id: string; chatId: string; senderId: string; body: string; itemId?: string; createdAt: string; media?: Media; replyTo?: string; forwarded?: boolean; editedAt?: string; deleted?: boolean; mentions?: string[]; reactions?: { userId: string; emoji: string }[] };
 const demoText = (s: State, m: DemoMessage) => (m.deleted ? GONE : m.body || (m.media ? mediaName[m.media.kind] : `Sent ${itemOf(s, m.itemId ?? '').title}`));
 function demoMessage(s: State, m: DemoMessage): Message {
   const q = m.replyTo ? s.messages?.find((x) => x.id === m.replyTo) : undefined;
   return {
     id: m.id, chatId: m.chatId, sender: profileOf(s, m.senderId), mine: m.senderId === ME, body: m.body, item: m.itemId ? itemOf(s, m.itemId) : undefined, createdAt: m.createdAt,
-    media: m.media, replyTo: m.replyTo, forwarded: m.forwarded, editedAt: m.editedAt, deleted: m.deleted, reactions: m.reactions?.filter((r) => r.emoji),
+    media: m.media, replyTo: m.replyTo, forwarded: m.forwarded, editedAt: m.editedAt, deleted: m.deleted, mentions: m.mentions, reactions: m.reactions?.filter((r) => r.emoji),
     quote: q ? { id: q.id, senderId: q.senderId, name: q.senderId === ME ? 'You' : profileOf(s, q.senderId).displayName, text: demoText(s, q), kind: q.media?.kind, url: q.media?.kind === 'image' ? q.media.url : undefined } : undefined,
   };
 }
@@ -775,6 +775,7 @@ export const demoRepo: Repo = {
           members: c.memberIds.map((id) => profileOf(s, id)),
           lastText: last ? demoText(s, last) : undefined,
           lastId: last?.id,
+          photo: c.photo ? { path: c.photo, url: c.photo } : undefined,
           ...s.chatPrefs?.[c.id],
           // Demo friends read everything a minute later.
           receipts: c.memberIds.map((userId) => ({ userId, deliveredAt: new Date().toISOString(), readAt: new Date(Date.now() - 60_000).toISOString() })),
@@ -834,7 +835,7 @@ export const demoRepo: Repo = {
     if (out.item) keep(s, out.item);
     const now = new Date().toISOString();
     if (!s.messages!.some((m) => m.id === out.id))
-      s.messages!.push({ id: out.id, chatId, senderId: ME, body: out.body.trim().slice(0, 2000), itemId: out.item?.id, createdAt: now, media: out.media, replyTo: out.replyTo, forwarded: out.forwarded });
+      s.messages!.push({ id: out.id, chatId, senderId: ME, body: out.body.trim().slice(0, 2000), itemId: out.item?.id, createdAt: now, media: out.media, replyTo: out.replyTo, forwarded: out.forwarded, mentions: out.mentions });
     const c = s.chats!.find((x) => x.id === chatId);
     if (c) c.readAt = now;
     await save();
@@ -844,6 +845,15 @@ export const demoRepo: Repo = {
     const s = await S();
     const m = s.messages?.find((x) => x.id === id);
     if (m) Object.assign(m, { body: body.trim(), editedAt: new Date().toISOString() });
+    await save();
+  },
+  async messageInfo() {
+    return [];
+  },
+  async setGroupPhoto(chatId, file) {
+    const s = await S();
+    const c = s.chats?.find((x) => x.id === chatId);
+    if (c) c.photo = file?.uri;
     await save();
   },
   async deleteMessage({ id }) {

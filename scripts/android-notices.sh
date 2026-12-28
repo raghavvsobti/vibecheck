@@ -136,6 +136,9 @@ curl -fsS -X POST "$S/test/message" -H 'Content-Type: application/json' -d '{"bo
 sees 'Watched it?'; ok "a shared title asks if you watched it" $?
 press 'Log Adhure Hum Adhure Tum: Loved it'; sleep 4; shot 17-logged
 sees 'You: Loved it'; ok "one tap logs it" $?
+press 'Message'; sleep 2; adb shell dumpsys input_method | grep -i contentMimeTypes | head -3
+adb shell dumpsys input_method | grep -iq 'contentMimeTypes=.*image/'; ok "the keyboard is told that pictures are welcome" $?
+adb shell input keyevent BACK; sleep 1
 # 8b. In the middle of a chat every connection goes dead without a word, as on 5G. The next message still goes out in a few seconds.
 for n in 1 2; do
   press 'Message'; adb shell input text "dead%sline%s$n"; sleep 1
@@ -153,6 +156,10 @@ press 'Attach a photo or a pick'; sleep 2; shot 18-attach; press 'Photo'; sleep 
 press 'Photo taken|Media taken'; sleep 2; press 'Add|Done|Select'; sleep 8; shot 20-photo
 curl -fsS $S/test/calls | jq -e '[.[] | select(.path | test("object/chat/.*jpg"))][0].bytes > 3000' >/dev/null; ok "a photo from the gallery goes out, made smaller" $?
 
+# 9b. A message while you are elsewhere in the app slides in from the top.
+adb shell am start -a android.intent.action.VIEW -d 'vibecheck://lists' $PKG >/dev/null; sleep 5
+say "from another chat"; sleep 2; shot 25-banner; sees 'from another chat. Open the chat'; ok "a message slides in over another screen" $?
+adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 5
 # 10. No signal: the message waits. Close the app, get the signal back, open it: it goes by itself, and the chat was there all along.
 adb reverse --remove tcp:54399; sleep 2
 press 'Message'; adb shell input text 'written%soffline'; sleep 1; press 'Send'; sleep 14; shot 21-waiting

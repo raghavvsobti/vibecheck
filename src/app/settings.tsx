@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PressScale, Segmented, SectionLabel } from '@/components/ui';
 import { Refresher } from '@/components/Refresher';
 import { ChatPrivacyRows } from '@/components/chat/PrivacyRows';
+import { NudgeRow } from '@/components/Nudges';
 import { NoticeRows } from '@/components/Notices';
 import { useFriendBirthdays, useImportHistory } from '@/hooks/data';
 import { useRefresh } from '@/hooks/refresh';
@@ -160,6 +161,7 @@ export default function Settings() {
         <SectionLabel>Notifications</SectionLabel>
         <Group>
           {demo ? null : <NoticeRows Row={Row} />}
+          {demo ? null : <NudgeRow Row={Row} />}
           {Platform.OS === 'web' ? null : (
           <Row
             label="Birthday reminders"

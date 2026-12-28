@@ -46,7 +46,9 @@ async function clearFor(path: string) {
 
 Notifications.setNotificationHandler({
   handleNotification: async (n) => {
-    const show = !(AppState.currentState === 'active' && n.request.content.data?.url === here);
+    // While you use the app, chat messages slide in from the top (see banner). No second one from the phone.
+    const url = n.request.content.data?.url;
+    const show = !(AppState.currentState === 'active' && (url === here || (typeof url === 'string' && url.startsWith('/chats/'))));
     return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
   },
 });
@@ -54,7 +56,7 @@ Notifications.setNotificationHandler({
 async function show(n: Notice) {
   await Notifications.scheduleNotificationAsync({
     identifier: n.tag,
-    content: { title: n.title, body: n.body, data: { url: n.url, id: n.id } },
+    content: { title: n.title, body: n.body, data: { url: n.url, id: n.id }, ...(n.url.startsWith('/chats/') ? { categoryIdentifier: MESSAGE } : {}) },
     trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,
   });
 }
@@ -99,9 +101,75 @@ TaskManager.defineTask(TASK, async () => {
 });
 
 // A message push wakes the app for a moment, also when it is closed. The sender then gets two ticks.
-TaskManager.defineTask(ARRIVED, async () => {
-  await repo.markDelivered().catch(() => {});
+// The same task gets the answer you type into a notification while the app is closed.
+TaskManager.defineTask(ARRIVED, async ({ data }) => {
+  const r = data as Notifications.NotificationResponse | undefined;
+  if (r?.actionIdentifier) await answered(r);
+  else await repo.markDelivered().catch(() => {});
 });
+
+/** Reply and Mark as read, on the notification itself. */
+const MESSAGE = 'message';
+const setButtons = () =>
+  Notifications.setNotificationCategoryAsync(MESSAGE, [
+    { identifier: 'reply', buttonTitle: 'Reply', textInput: { submitButtonTitle: 'Send', placeholder: 'Message' }, options: { opensAppToForeground: false } },
+    { identifier: 'read', buttonTitle: 'Mark as read', options: { opensAppToForeground: false } },
+  ]);
+
+const parse = (v: unknown): Record<string, unknown> => {
+  try {
+    const o = typeof v === 'string' ? JSON.parse(v) : v;
+    return o && typeof o === 'object' ? (o as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+/** Where the notification leads. In the background the phone hands it over in a rawer form. */
+function urlOf(r: Notifications.NotificationResponse): string | null {
+  const c = r.notification?.request?.content as unknown as Record<string, unknown> | undefined;
+  const t = r.notification?.request?.trigger as unknown as { remoteMessage?: { data?: unknown } } | undefined;
+  for (const v of [c?.data, c?.dataString, t?.remoteMessage?.data]) {
+    const o = parse(v);
+    const url = safePath(o.url) ?? safePath(parse(o.body).url) ?? safePath(parse(o.dataString).url);
+    if (url) return url;
+  }
+  return null;
+}
+/** The same answer always gets the same id, so when the phone reports it twice, it is one message. */
+function idFrom(text: string): string {
+  let hex = '';
+  for (let n = 0; n < 4; n++) {
+    let h = 0x811c9dc5 ^ (n * 0x9e3779b1);
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+    hex += ((h ^ (h >>> 15)) >>> 0).toString(16).padStart(8, '0');
+  }
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+const answers = new Map<string, Promise<void>>();
+/** A reply or "read" from the notification. Null when it was a normal tap. */
+function answered(r: Notifications.NotificationResponse): Promise<void> | null {
+  if (r.actionIdentifier !== 'reply' && r.actionIdentifier !== 'read') return null;
+  const chatId = urlOf(r)?.match(/^\/chats\/(.+)$/)?.[1];
+  const tray = r.notification.request.identifier;
+  const text = r.userText?.trim() ?? '';
+  const key = `${r.actionIdentifier}|${tray}|${r.notification.date}|${text}`;
+  const had = answers.get(key);
+  if (had) return had;
+  const work = (async () => {
+    if (!chatId) return;
+    try {
+      if (r.actionIdentifier === 'reply' && text) await repo.sendMessage(chatId, { id: idFrom(key), body: text });
+      await repo.markRead(chatId).catch(() => {});
+      await Notifications.dismissNotificationAsync(tray);
+    } catch {
+      // Taking its place also stops the little circle that spins after you send.
+      await Notifications.scheduleNotificationAsync({ identifier: tray, content: { title: 'Your reply did not go out', body: `"${text}". Tap to open the chat.`, data: { url: `/chats/${chatId}` } }, trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null });
+    }
+  })();
+  answers.set(key, work);
+  return work;
+}
 
 export async function noticeStatus(): Promise<NoticeStatus> {
   const p = await Notifications.getPermissionsAsync();
@@ -128,6 +196,7 @@ async function makeChannel() {
 
 /** Signs this phone up for push when the build has Firebase, and for background checks either way. */
 async function connect() {
+  await setButtons().catch(() => {});
   // You are in the app now, so what came in before counts as seen.
   if (AppState.currentState === 'active' || (await lastSeen()) === null) await checkNow(true);
   if (!(await TaskManager.isTaskRegisteredAsync(TASK))) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 }).catch(() => {});
@@ -203,6 +272,7 @@ function fromNotice(n: Notifications.Notification) {
 const TAP = 'vibecheck-notice-tap';
 let open: ((url: string) => void) | null = null;
 function tapped(r: Notifications.NotificationResponse) {
+  if (answered(r)) return Notifications.clearLastNotificationResponse();
   fromNotice(r.notification);
   const url = safePath(r.notification.request.content.data?.url);
   Notifications.clearLastNotificationResponse();

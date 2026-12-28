@@ -163,6 +163,10 @@ export type Chat = {
   receipts?: Receipt[];
   muted?: boolean;
   pinned?: boolean;
+  /** A group's own photo. */
+  photo?: { path: string; url?: string };
+  /** Someone tagged you in a message you did not read yet. */
+  mentioned?: boolean;
 };
 export type Media = {
   kind: 'image' | 'audio';
@@ -190,16 +194,20 @@ export type Message = {
   editedAt?: string;
   deleted?: boolean;
   reactions?: { userId: string; emoji: string }[];
+  /** People tagged with @. */
+  mentions?: string[];
   /** Only on your own phone: going out, waiting for a signal, or refused. */
   status?: 'sending' | 'waiting' | 'failed';
 };
 /** A message on its way out. Its id is made here, so sending twice never makes two. */
-export type Outgoing = { id: string; body: string; item?: Item; media?: Media & { mimeType?: string }; replyTo?: string; quote?: Quote; forwarded?: boolean };
+export type Outgoing = { id: string; body: string; item?: Item; media?: Media & { mimeType?: string }; replyTo?: string; quote?: Quote; forwarded?: boolean; mentions?: string[] };
+/** When one person got a message, and when they read it. */
+export type MessageInfo = { userId: string; deliveredAt?: string; readAt?: string };
 export type ChatVerdict = { /** The check-in it came from. */ id: string; userId: string; verdict: Verdict; note?: string };
 export type Seen = { online: boolean; at: string };
 export type ChatPrivacy = { lastSeen: boolean; read: boolean };
 /** A message as the live connection delivers it, before we know more about its sender. */
-export type LiveMessage = { id: string; chatId: string; senderId: string; body: string; hasItem: boolean; createdAt: string; media?: Media; replyTo?: string; forwarded?: boolean; editedAt?: string; deleted?: boolean };
+export type LiveMessage = { id: string; chatId: string; senderId: string; body: string; hasItem: boolean; createdAt: string; media?: Media; replyTo?: string; forwarded?: boolean; editedAt?: string; deleted?: boolean; mentions?: string[] };
 /** What the live connection reports. */
 export type ChatEvents = {
   message: (m: LiveMessage, isNew: boolean) => void;

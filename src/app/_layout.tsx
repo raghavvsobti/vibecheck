@@ -18,6 +18,7 @@ import { useLocationBeacon } from '@/state/location';
 import { FRAME_MAX, framed } from '@/lib/frame';
 import { loadSkiaWeb } from '@/lib/skiaWeb';
 import { NoticeListener } from '@/components/Notices';
+import { BannerStrip } from '@/components/chat/BannerStrip';
 import { useUpdateWatcher } from '@/lib/appUpdate';
 import { display, ink, ThemeProvider, useTheme } from '@/theme';
 
@@ -111,6 +112,7 @@ function RootStack() {
           <Stack.Screen name="friend/[id]" />
         </Stack.Protected>
       </Stack>
+      {status === 'ready' ? <BannerStrip /> : null}
     </>
   );
 }

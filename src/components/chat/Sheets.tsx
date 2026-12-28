@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -87,10 +88,15 @@ function PersonLine({ p, note, right, onPress }: { p: Pick<Profile, 'id' | 'disp
 export function InfoSheet({ m, chat, onClose }: { m: Message | null; chat?: Chat; onClose: () => void }) {
   const { colors } = useTheme();
   const at = m ? time(m.createdAt) : 0;
+  // The exact times come from the server. The ticks we have show at once.
+  const { data: times } = useQuery({ queryKey: ['message-info', m?.id], queryFn: () => repo.messageInfo(m!.id), enabled: !!m, refetchInterval: 5000 });
+  const when = (iso?: string) => (iso ? `${dayOf(iso)}, ${clock(iso)}` : undefined);
   const receipts = blueTicks() ? chat?.receipts : chat?.receipts?.map((r) => ({ ...r, readAt: new Date(0).toISOString(), deliveredAt: time(r.readAt) > time(r.deliveredAt) ? r.readAt : r.deliveredAt }));
   const rows = (chat?.members ?? []).map((p) => {
     const r = receipts?.find((x) => x.userId === p.id);
-    return { p, read: !!r && time(r.readAt) >= at, got: !!r && Math.max(time(r.deliveredAt), time(r.readAt)) >= at };
+    const t = times?.find((x) => x.userId === p.id);
+    const line = [t?.readAt && blueTicks() ? `Read ${when(t.readAt)}` : '', t?.deliveredAt ? `Delivered ${when(t.deliveredAt)}` : ''].filter(Boolean).join('\n') || undefined;
+    return { p, line, read: !!r && time(r.readAt) >= at, got: !!r && Math.max(time(r.deliveredAt), time(r.readAt)) >= at };
   });
   const part = (title: string, icon: 'checkmark-done' | 'checkmark', color: string, list: typeof rows) =>
     list.length ? (
@@ -99,7 +105,7 @@ export function InfoSheet({ m, chat, onClose }: { m: Message | null; chat?: Chat
           <Ionicons name={icon} size={18} color={color} />
           <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text2 }}>{title}</Text>
         </View>
-        {list.map((r) => <PersonLine key={r.p.id} p={r.p} />)}
+        {list.map((r) => <PersonLine key={r.p.id} p={r.p} note={r.line} />)}
       </View>
     ) : null;
   return (

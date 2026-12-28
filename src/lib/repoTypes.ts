@@ -1,6 +1,7 @@
 import type {
   ChatEvents,
   ChatVerdict,
+  MessageInfo,
   ChatPrivacy,
   Outgoing,
   Seen,
@@ -147,6 +148,10 @@ export interface Repo {
   /** Uploads the photo or voice first. Resolves to the time the server gave it. Safe to repeat with the same id. */
   sendMessage(chatId: string, out: Outgoing): Promise<string>;
   editMessage(id: string, body: string): Promise<void>;
+  /** Your own message: when each person got it and read it. */
+  messageInfo(id: string): Promise<MessageInfo[]>;
+  /** Null takes the photo off. */
+  setGroupPhoto(chatId: string, file: { uri: string; mimeType: string } | null): Promise<void>;
   /** For everyone. A line that says so stays. */
   deleteMessage(m: Message): Promise<void>;
   /** An empty emoji takes yours back. */

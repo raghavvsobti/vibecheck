@@ -13,7 +13,7 @@ import { avatarColor, initials } from '@/lib/format';
 import type { ChatVerdict, Message, Profile, Quote } from '@/lib/types';
 import { useTheme } from '@/theme';
 import { ItemCard } from './ItemCard';
-import { clock, isBigEmoji } from './format';
+import { clock, isBigEmoji, tagNames } from './format';
 import { Ticks, tickWords } from './Ticks';
 import { VoiceNote } from './Voice';
 
@@ -24,16 +24,21 @@ const thump = () => {
   if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 };
 
-/** Text with links you tap. */
-function Linked({ text, color }: { text: string; color: string }) {
-  const parts = text.split(/((?:https?:\/\/|www\.)[^\s<>]+[^\s<>.,!?)\]'"])/gi);
+/** Text with links you tap, and the names of tagged people standing out. */
+function Linked({ text, color, tags }: { text: string; color: string; tags: string[] }) {
+  const names = [...tags].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const parts = text.split(new RegExp(`((?:https?:\\/\\/|www\\.)[^\\s<>]+[^\\s<>.,!?)\\]'"]${names.length ? `|@(?:${names.join('|')})` : ''})`, 'gi'));
   return parts.map((p, i) =>
-    i % 2 ? (
-      <Text key={i} accessibilityRole="link" onPress={() => Linking.openURL(/^https?:/i.test(p) ? p : `https://${p}`).catch(() => {})} style={{ color, textDecorationLine: 'underline' }}>
+    !(i % 2) ? (
+      p
+    ) : p.startsWith('@') ? (
+      <Text key={i} style={{ color, fontWeight: '700' }}>
         {p}
       </Text>
     ) : (
-      p
+      <Text key={i} accessibilityRole="link" onPress={() => Linking.openURL(/^https?:/i.test(p) ? p : `https://${p}`).catch(() => {})} style={{ color, textDecorationLine: 'underline' }}>
+        {p}
+      </Text>
     ),
   );
 }
@@ -51,7 +56,7 @@ export function QuoteBox({ quote, bg, color, bar, onPress }: { quote: Quote; bg:
   );
 }
 
-function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, group, flash, act, verdicts, members, me }: { m: Message; tick: Tick | null; showName: boolean; showFace: boolean; startsDay: string | null; /** The line above what came in since you last looked. */ fresh?: string; group: boolean; flash: number; act: BubbleActions; verdicts?: ChatVerdict[]; members?: Profile[]; me: string }) {
+function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, group, flash, act, verdicts, members, me, myTag }: { m: Message; tick: Tick | null; showName: boolean; showFace: boolean; startsDay: string | null; /** The line above what came in since you last looked. */ fresh?: string; group: boolean; flash: number; act: BubbleActions; verdicts?: ChatVerdict[]; members?: Profile[]; me: string; /** How others tag you. */ myTag?: string }) {
   const { colors } = useTheme();
   const bg = m.mine ? colors.accent : colors.card;
   const fg = m.mine ? colors.onAccent : colors.text;
@@ -62,6 +67,7 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, group, flas
   const image = m.media?.kind === 'image' && !m.deleted ? m.media : null;
   const ratio = image?.w && image.h ? Math.min(1.6, Math.max(0.65, image.w / image.h)) : 1;
   const free = !m.deleted && !m.status;
+  const tags = m.mentions?.length ? ['Everyone', ...tagNames(members ?? []).filter((t) => m.mentions!.includes(t.id)).map((t) => t.tag), ...(m.mentions.includes(me) && myTag ? [myTag] : [])] : [];
   const stuck = m.status === 'failed' || m.status === 'waiting';
 
   // Slide right to reply.
@@ -211,7 +217,7 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, group, flas
                     ) : m.body ? (
                       <View style={{ paddingHorizontal: big ? 4 : 14, paddingTop: image ? 4 : 8, paddingBottom: big ? 20 : 8 }}>
                         <Text style={{ fontSize: big ? 42 : 16, lineHeight: big ? 50 : 21, color: fg }}>
-                          <Linked text={m.body} color={m.mine ? colors.onAccent : colors.link} />
+                          <Linked text={m.body} color={m.mine ? colors.onAccent : colors.link} tags={tags} />
                           {/* Holds a place at the end of the last line, so the time fits next to it when there is room. */}
                           {big ? null : <Text style={{ fontSize: 11, color: 'transparent' }}>{`\u00A0\u00A0\u00A0${m.editedAt ? 'Edited\u00A0' : ''}${clock(m.createdAt).replace(' ', '\u00A0')}${tick ? '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0' : ''}`}</Text>}
                         </Text>

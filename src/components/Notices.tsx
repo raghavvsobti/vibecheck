@@ -9,7 +9,9 @@ import { Toggle } from '@/components/Toggle';
 import { PressScale } from '@/components/ui';
 import { tell } from '@/lib/dialog';
 import { noticeStatus, setHere, startNotices, turnOnNotices, useNoticeTaps } from '@/lib/notices';
+import { bannerPath } from '@/lib/banner';
 import { startChat } from '@/lib/chatLive';
+import { syncNudges } from '@/lib/nudges';
 import { repo } from '@/lib/repo';
 import type { NoticeKind, NoticeStatus } from '@/lib/types';
 import { useAuth } from '@/state/auth';
@@ -37,7 +39,14 @@ export function NoticeListener() {
   }, [me, demo, qc]);
   useNoticeTaps();
   const path = usePathname();
-  useEffect(() => setHere(path), [path]);
+  useEffect(() => {
+    setHere(path);
+    bannerPath(path);
+  }, [path]);
+  // The next days of fun reminders, planned again each time you open the app.
+  useEffect(() => {
+    if (me && !demo) syncNudges();
+  }, [me, demo]);
   return null;
 }
 

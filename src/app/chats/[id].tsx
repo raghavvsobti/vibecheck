@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { Bubble, type BubbleActions } from '@/components/chat/Bubble';
 import { Composer, type ComposerState } from '@/components/chat/Composer';
-import { dayOf, seenText } from '@/components/chat/format';
+import { dayOf, seenText, tagNames } from '@/components/chat/format';
 import { ForwardSheet, InfoSheet, MessageMenu, PhotoViewer, ReactionsSheet, SearchSheet } from '@/components/chat/Sheets';
 import { ChatAvatar, chatTitle } from '@/components/ChatBits';
 import { KeyboardSafe, useKeyboardOpen } from '@/components/KeyboardSafe';
@@ -16,13 +16,15 @@ import { TitlePicker } from '@/components/TitlePicker';
 import { EmptyState, PressScale } from '@/components/ui';
 import { useChats, useChatVerdicts, useFriends, useFriendsSeen, useMessages } from '@/hooks/data';
 import { checkTail, isWhole, lookAt, newId, patchMessage, quoteOf, readLocally, tickOf, time, useTyping } from '@/lib/chatLive';
+import { pickGroupPhoto } from '@/lib/groupPhoto';
 import { hearRefusals, post } from '@/lib/outbox';
 import { repo } from '@/lib/repo';
-import type { ChatVerdict, Message, Outgoing } from '@/lib/types';
+import type { ChatVerdict, Message, Outgoing, Profile } from '@/lib/types';
 import { useAuth } from '@/state/auth';
 import { display, useTheme } from '@/theme';
 
 const NO_VERDICTS: ChatVerdict[] = [];
+const NOBODY: Profile[] = [];
 
 /** One conversation: a friend or a group. Newest message at the bottom. */
 export default function ChatScreen() {
@@ -108,6 +110,7 @@ export default function ChatScreen() {
     });
   }, [messages.data]);
   const receipts = chat?.receipts;
+  const myTag = profile && chat?.isGroup ? tagNames([...chat.members, profile]).find((t) => t.id === me)?.tag : undefined;
 
   // Older pages, as you scroll up.
   const [older, setOlder] = useState<'idle' | 'loading' | 'done'>('idle');
@@ -219,6 +222,10 @@ export default function ChatScreen() {
       after?.();
     }).catch((e) => setError(e instanceof Error ? e.message : 'That did not work. Try again.'));
   };
+  const groupPhoto = async () => {
+    const file = await pickGroupPhoto().catch(() => null);
+    if (file) run(repo.setGroupPhoto(id, file));
+  };
   const setPref = (p: { muted?: boolean; pinned?: boolean }) => run(repo.setChatPrefs(id, p));
 
   const friend = chat && !chat.isGroup ? chat.members[0] : undefined;
@@ -233,6 +240,8 @@ export default function ChatScreen() {
         { label: 'Add a friend', icon: 'person-add-outline', onPress: () => setAdding(true) },
         { label: 'Search', icon: 'search-outline', onPress: () => setSearching(true) },
         { label: chat.muted ? 'Unmute' : 'Mute', icon: chat.muted ? 'notifications-outline' : 'notifications-off-outline', onPress: () => setPref({ muted: !chat.muted }) },
+        { label: chat.photo ? 'Change group photo' : 'Add a group photo', icon: 'image-outline', onPress: groupPhoto },
+        ...(chat.photo ? [{ label: 'Remove group photo', icon: 'close-circle-outline' as const, onPress: () => run(repo.setGroupPhoto(id, null)) }] : []),
         { label: 'Rename group', icon: 'pencil-outline', onPress: () => { setNewName(chat.name ?? ''); setRenaming(true); } },
         { label: 'Leave group', icon: 'exit-outline', destructive: true, onPress: () => run(repo.leaveChat(id), () => router.back()), confirm: { title: 'Leave this group?', message: 'You stop getting its messages. A member can add you back.', action: 'Leave' } },
       ]
@@ -289,7 +298,7 @@ export default function ChatScreen() {
             setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: false }), 150);
           }}
           renderItem={({ item: { m, day, first, last } }) => (
-            <Bubble m={m} tick={m.mine && !m.deleted ? tickOf(m, receipts) : null} startsDay={day} fresh={divider && divider.id === m.id ? (divider.n === 1 ? '1 new message' : `${divider.n} new messages`) : undefined} group={!!chat?.isGroup} showName={!!chat?.isGroup && !m.mine && first} showFace={last} flash={flash && flash.id === m.id ? flash.n : 0} act={act} me={me} members={m.item ? chat?.members : undefined} verdicts={m.item && verdicts.data ? (verdicts.data[m.item.id] ?? NO_VERDICTS) : undefined} />
+            <Bubble m={m} tick={m.mine && !m.deleted ? tickOf(m, receipts) : null} startsDay={day} fresh={divider && divider.id === m.id ? (divider.n === 1 ? '1 new message' : `${divider.n} new messages`) : undefined} group={!!chat?.isGroup} showName={!!chat?.isGroup && !m.mine && first} showFace={last} flash={flash && flash.id === m.id ? flash.n : 0} act={act} me={me} members={m.item || m.mentions?.length ? chat?.members : undefined} myTag={m.mentions?.length ? myTag : undefined} verdicts={m.item && verdicts.data ? (verdicts.data[m.item.id] ?? NO_VERDICTS) : undefined} />
           )}
           ListFooterComponent={older === 'loading' || (rows.length > 0 && rows.length < 25 && !isWhole(id) && !demo) ? <ActivityIndicator accessibilityLabel="Loading older messages" color={colors.muted} style={{ marginVertical: 16 }} /> : undefined}
           ListEmptyComponent={
@@ -312,7 +321,7 @@ export default function ChatScreen() {
 
       {messages.data && (messages.isError || messages.failureCount > 0) ? <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, color: colors.muted, textAlign: 'center', paddingBottom: 4 }}>Slow connection. Trying again.</Text> : null}
       {error ? <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, color: colors.accent, paddingHorizontal: 16, paddingBottom: 4 }}>{error}</Text> : null}
-      <Composer key={id} chatId={id} draft={draft} state={top} clear={clearTop} send={say} onEdit={(m, body) => change(m, { body, editedAt: new Date().toISOString() }, repo.editMessage(m.id, body))} onPick={() => setPicking(true)} onError={setError} bottom={(kbOpen ? 0 : insets.bottom) + 8} />
+      <Composer key={id} chatId={id} people={chat?.isGroup ? chat.members : NOBODY} draft={draft} state={top} clear={clearTop} send={say} onEdit={(m, body) => change(m, { body, editedAt: new Date().toISOString() }, repo.editMessage(m.id, body))} onPick={() => setPicking(true)} onError={setError} bottom={(kbOpen ? 0 : insets.bottom) + 8} />
 
       <MessageMenu
         m={held}

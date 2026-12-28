@@ -12,6 +12,7 @@ import { GuessVibe } from '@/components/home/GuessVibe';
 import { Throwback } from '@/components/home/Throwback';
 import { MatchBanner } from '@/components/home/MatchBanner';
 import { TuneCard, useTuneCard } from '@/components/home/TuneCard';
+import { NudgeCard } from '@/components/Nudges';
 import { UpdateCard } from '@/components/UpdateCard';
 import { Screen } from '@/components/Screen';
 import { DeckSkeleton, FeedSkeleton } from '@/components/Skeleton';
@@ -100,6 +101,7 @@ export default function Home() {
       )}
 
       <UpdateCard />
+      <NudgeCard />
       {/* One banner at a time, so friends' posts stay within a flick. A birthday only lasts a day, so it goes first. */}
       {birthdayToday ? <BirthdayBanner /> : tune ? <TuneCard onClose={dismissTune} /> : <MatchBanner />}
 

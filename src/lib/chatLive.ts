@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { AppState } from 'react-native';
 import { useSyncExternalStore } from 'react';
+import { showBanner } from './banner';
 import { keepChats } from './chatStore';
 import { GONE, mediaName } from './chatText';
 import { anyWaiting, flush } from './outbox';
@@ -108,7 +109,7 @@ export const lookAt = (chatId: string) => {
   looking = chatId;
 };
 export function readLocally(qc: QueryClient, chatId: string) {
-  patchChat(qc, chatId, (c) => (c.unread ? { ...c, unread: 0 } : c));
+  patchChat(qc, chatId, (c) => (c.unread || c.mentioned ? { ...c, unread: 0, mentioned: false } : c));
 }
 
 /** The list of chats: the newest text, on top, unread unless you are looking at it. False when the chat is not in the list yet. */
@@ -131,7 +132,7 @@ export function bumpSent(qc: QueryClient, chatId: string, out: Outgoing, created
 export function showFromNotice(n: Record<string, unknown> | undefined, at: number) {
   const chatId = typeof n?.url === 'string' ? /^\/chats\/([0-9a-f-]+)$/.exec(n.url)?.[1] : undefined;
   if (!n || !chatId || typeof n.message !== 'string' || typeof n.actor !== 'string' || typeof n.body !== 'string') return;
-  const name = String(n.title ?? '').split(' in ')[0] || 'Friend';
+  const name = String(n.title ?? '').split(/ mentioned you in | in | sent you /)[0] || 'Friend';
   const m: Message = { id: n.message, chatId, sender: { id: n.actor, handle: '', displayName: name, isPublic: false }, mine: false, body: n.body, createdAt: new Date(at).toISOString() };
   if (client) put(client, { ...m, sender: person(client, chatId, m.sender.id) ?? m.sender }, true);
   else early.push(m);
@@ -256,7 +257,7 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
       const quoted = m.replyTo ? qc.getQueryData<Message[]>(['messages', m.chatId])?.find((x) => x.id === m.replyTo) : undefined;
       // The live connection carries the message itself. A shared title needs its poster, so that one waits for the fetch.
       if (sender && (!m.hasItem || !isNew)) {
-        const full: Message = { id: m.id, chatId: m.chatId, sender, mine, body: m.body, createdAt: m.createdAt, media: m.media, replyTo: m.replyTo, quote: quoted && quoteOf(quoted), forwarded: m.forwarded, editedAt: m.editedAt, deleted: m.deleted };
+        const full: Message = { id: m.id, chatId: m.chatId, sender, mine, body: m.body, createdAt: m.createdAt, media: m.media, replyTo: m.replyTo, quote: quoted && quoteOf(quoted), forwarded: m.forwarded, editedAt: m.editedAt, deleted: m.deleted, mentions: m.mentions };
         // An edit or a delete only touches a message that is on this phone.
         if (isNew || qc.getQueryData<Message[]>(['messages', m.chatId])?.some((x) => x.id === m.id)) put(qc, full);
       }
@@ -272,6 +273,14 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
         setTypist(m.chatId, m.senderId, false);
         // Reading it says it arrived, too.
         if (looking !== m.chatId) tellDelivered();
+      }
+      if (!mine && looking !== m.chatId) {
+        const c = qc.getQueryData<Chat[]>(['chats'])?.find((x) => x.id === m.chatId);
+        const tagged = !!m.mentions?.includes(me.id);
+        if (tagged) patchChat(qc, m.chatId, (x) => ({ ...x, mentioned: true }));
+        const first = sender?.displayName.split(' ')[0] ?? 'Someone';
+        if (c && sender && (!c.muted || tagged))
+          showBanner({ id: m.id, chatId: m.chatId, from: sender, photo: c.photo?.url, title: c.isGroup ? (tagged ? `${first} mentioned you in ${c.name ?? 'a group'}` : `${first} in ${c.name ?? 'a group'}`) : sender.displayName, text: m.body || (m.media ? mediaName[m.media.kind] : 'Sent you a pick') });
       }
       // It is all here already. Only what the live copy could not carry needs the server: a title, a file, a quote or a face we do not have.
       const known = !!qc.getQueryData(['messages', m.chatId]);

@@ -82,7 +82,7 @@ async function toMessages(rows: any[]): Promise<Message[]> {
     .filter((r) => r.profile)
     .map((r): Message => ({
       id: r.id, chatId: r.chat_id, sender: toProfile(r.profile), mine: r.sender === me, body: r.body ?? '', item: r.item ? toItem(r.item) : undefined, createdAt: r.created_at,
-      media: toMedia(r), replyTo: r.reply_to ?? undefined, quote: quote(r.reply_to), forwarded: !!r.forwarded, editedAt: r.edited_at ?? undefined, deleted: !!r.deleted_at,
+      mentions: r.mentions ?? [], media: toMedia(r), replyTo: r.reply_to ?? undefined, quote: quote(r.reply_to), forwarded: !!r.forwarded, editedAt: r.edited_at ?? undefined, deleted: !!r.deleted_at,
       reactions: ((r.reactions ?? []) as any[]).filter((x) => x.emoji).map((x) => ({ userId: x.user_id, emoji: x.emoji })),
     }))
     .reverse();
@@ -801,6 +801,7 @@ export const supabaseRepo: Repo = {
     const [mem, items] = await Promise.all([
       sb().from('chat_members').select('chat_id,user_id,last_delivered_at,last_read_at,profile:profiles(*)').in('chat_id', rows.map((r) => r.chat_id)).then((r) => check(r) as any[]),
       itemsByIds(rows.filter((r) => !r.last_body && r.last_item).map((r) => r.last_item)),
+      signFiles(rows.map((r) => r.photo).filter(Boolean)).catch(() => {}),
     ]);
     return rows.map((r): Chat => ({
       id: r.chat_id,
@@ -809,6 +810,8 @@ export const supabaseRepo: Repo = {
       members: mem.filter((m) => m.chat_id === r.chat_id && m.user_id !== me && m.profile).map((m) => toProfile(m.profile)),
       receipts: mem.filter((m) => m.chat_id === r.chat_id && m.user_id !== me).map((m) => ({ userId: m.user_id, deliveredAt: m.last_delivered_at, readAt: m.last_read_at })),
       lastId: r.last_id ?? undefined,
+      photo: r.photo ? { path: r.photo, url: links.get(r.photo)?.url } : undefined,
+      mentioned: !!r.mentioned,
       muted: !!r.muted,
       pinned: !!r.pinned,
       lastText: r.last_deleted ? GONE : r.last_body || (r.last_kind ? mediaName[r.last_kind as Media['kind']] : r.last_item ? `Sent ${items.get(r.last_item)?.title ?? 'a pick'}` : undefined),
@@ -863,7 +866,7 @@ export const supabaseRepo: Repo = {
       if (up.error && !/exists|duplicate/i.test(up.error.message)) throw new Error(media.kind === 'image' ? 'The photo did not upload. Try again.' : 'The voice message did not upload. Try again.');
     }
     const row = {
-      id, chat_id: chatId, sender: me, body: out.body.trim().slice(0, 2000), item_id: out.item?.id ?? null, reply_to: out.replyTo ?? null, forwarded: !!out.forwarded,
+      id, chat_id: chatId, sender: me, body: out.body.trim().slice(0, 2000), item_id: out.item?.id ?? null, reply_to: out.replyTo ?? null, forwarded: !!out.forwarded, ...(out.mentions?.length ? { mentions: out.mentions } : {}),
       ...(media ? { media_path: path, media_kind: media.kind, media_ms: media.ms ? Math.round(media.ms) : null, media_w: media.w ? Math.round(media.w) : null, media_h: media.h ? Math.round(media.h) : null } : {}),
     };
     const send = () => sb().from('messages').insert(row).select('created_at').single();
@@ -875,6 +878,19 @@ export const supabaseRepo: Repo = {
   },
   async editMessage(id, body) {
     check(await sb().rpc('edit_message', { mid: id, new_body: body }));
+  },
+  async messageInfo(id) {
+    return ((check(await sb().rpc('message_info', { mid: id })) ?? []) as any[]).map((r) => ({ userId: r.user_id, deliveredAt: r.delivered_at ?? undefined, readAt: r.read_at ?? undefined }));
+  },
+  async setGroupPhoto(chatId, file) {
+    const me = await uid();
+    let path: string | null = null;
+    if (file) {
+      path = `${chatId}/${me}/group-${Date.now()}.jpg`;
+      const up = await sb().storage.from('chat').upload(path, Platform.OS === 'web' ? await (await fetch(file.uri)).arrayBuffer() : await new File(file.uri).arrayBuffer(), { contentType: file.mimeType });
+      if (up.error) throw new Error('The photo did not upload. Try again.');
+    }
+    check(await sb().rpc('set_group_photo', { cid: chatId, path }));
   },
   async deleteMessage(m) {
     check(await sb().rpc('delete_message', { mid: m.id }));
@@ -925,7 +941,7 @@ export const supabaseRepo: Repo = {
     // Every chat at once. The server only sends rows from chats you are in, and friends who share when they were here.
     return listen(
       [
-        { table: 'messages', onRow: (m, isNew) => on.message({ id: m.id, chatId: m.chat_id, senderId: m.sender, body: m.body ?? '', hasItem: !!m.item_id, createdAt: m.created_at, media: toMedia(m), replyTo: m.reply_to ?? undefined, forwarded: !!m.forwarded, editedAt: m.edited_at ?? undefined, deleted: !!m.deleted_at }, isNew) },
+        { table: 'messages', onRow: (m, isNew) => on.message({ id: m.id, chatId: m.chat_id, senderId: m.sender, body: m.body ?? '', hasItem: !!m.item_id, createdAt: m.created_at, media: toMedia(m), replyTo: m.reply_to ?? undefined, forwarded: !!m.forwarded, editedAt: m.edited_at ?? undefined, deleted: !!m.deleted_at, mentions: m.mentions ?? [] }, isNew) },
         { table: 'chat_members', onRow: (m) => on.member({ chatId: m.chat_id, userId: m.user_id, deliveredAt: m.last_delivered_at, readAt: m.last_read_at, typingAt: m.typing_at }) },
         { table: 'message_reactions', onRow: (r) => on.reaction({ chatId: r.chat_id, messageId: r.message_id, userId: r.user_id, emoji: r.emoji }) },
         { table: 'checkins', onRow: (r) => on.verdict(r.item_id) },
