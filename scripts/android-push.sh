@@ -52,7 +52,7 @@ adb shell input keyevent HOME; sleep 3
 adb shell am start -a android.settings.SETTINGS >/dev/null
 for _ in $(seq 1 30); do adb shell am kill $PKG; sleep 2; [ -z "$(adb shell pidof $PKG)" ] && break; done
 node scripts/check-firebase.mjs send "$PHONE" chat; ok "sent a chat message through Firebase" $?
-within 60 "Text from the push"; ok "the chat notification arrived with the app closed" $?
+within 60 "chat-test"; ok "the chat notification arrived with the app closed" $?
 adb shell cmd statusbar expand-notifications; sleep 3; shot 4-chat-arrived
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui3.xml >/dev/null
 XY=$(grep -oE 'text="Text from the push"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' shots/ui3.xml | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')
