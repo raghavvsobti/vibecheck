@@ -35,8 +35,8 @@ class PasteImagesView(context: Context, appContext: AppContext) : ExpoView(conte
     listen()
   }
 
+  // React Native has already placed the field. The Android layout of this view would shrink it to its text, so it does not run.
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-    super.onLayout(changed, l, t, r, b)
     listen()
   }
 

@@ -67,6 +67,7 @@
       "expo-secure-store",
       "./plugins/with-apk-updates.js",
       "./plugins/with-fresh-connections.js",
+      "./plugins/with-steady-start.js",
       "expo-background-task",
       [
         "expo-audio",

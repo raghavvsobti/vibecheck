@@ -158,8 +158,11 @@ curl -fsS $S/test/calls | jq -e '[.[] | select(.path | test("object/chat/.*jpg")
 
 # 9b. A message while you are elsewhere in the app slides in from the top.
 adb shell am start -a android.intent.action.VIEW -d 'vibecheck://lists' $PKG >/dev/null; sleep 5
-say "from another chat"; sleep 2; shot 25-banner; sees 'from another chat. Open the chat'; ok "a message slides in over another screen" $?
+say "from another chat"; sleep 1; sees 'from another chat. Open the chat'; R=$?; say "and one more"; sleep 1; shot 25-banner; [ $R = 0 ]; ok "a message slides in over another screen" $?
 adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 5
+press 'Message'; sleep 2; shot 26-field
+set -- $(where 'Message'); W=$(($3 - $1)); echo "the message field is $W wide"; [ "$W" -gt 500 ]; ok "the message field keeps its width" $?
+adb shell input keyevent BACK; sleep 1
 # 10. No signal: the message waits. Close the app, get the signal back, open it: it goes by itself, and the chat was there all along.
 adb reverse --remove tcp:54399; sleep 2
 press 'Message'; adb shell input text 'written%soffline'; sleep 1; press 'Send'; sleep 14; shot 21-waiting
