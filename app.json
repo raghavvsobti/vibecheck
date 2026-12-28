@@ -49,7 +49,7 @@
         {
           "photosPermission": "VibeCheck uses your photos so you can pick a profile picture.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "VibeCheck uses the microphone when you record a voice message."
         }
       ],
       "@maplibre/maplibre-react-native",
