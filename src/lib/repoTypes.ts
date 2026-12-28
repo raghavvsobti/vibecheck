@@ -1,5 +1,6 @@
 import type {
   ChatEvents,
+  ChatVerdict,
   ChatPrivacy,
   Outgoing,
   Seen,
@@ -150,6 +151,8 @@ export interface Repo {
   deleteMessage(m: Message): Promise<void>;
   /** An empty emoji takes yours back. */
   reactMessage(m: Message, emoji: string): Promise<void>;
+  /** What the people in this chat said about these titles: item id to verdicts, newest per person. Only what you may see. */
+  chatVerdicts(userIds: string[], itemIds: string[]): Promise<Record<string, ChatVerdict[]>>;
   searchMessages(chatId: string, text: string): Promise<Message[]>;
   /** Tells the sender that messages reached this phone. */
   markDelivered(): Promise<void>;

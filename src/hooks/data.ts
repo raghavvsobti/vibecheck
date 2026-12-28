@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { cachedItem } from '@/lib/cachedItem';
 import { recommend } from '@/lib/recommend';
@@ -173,7 +173,7 @@ export function usePostCheckIn() {
   const inv = useInvalidate();
   return useMutation({
     mutationFn: (i: CheckInInput) => repo.postCheckIn(i),
-    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts']), 'item', 'profile', 'history', 'my-items'),
+    onSuccess: (_d, i) => inv('feed', 'activity', ...(i.promptId ? [] : ['prompts']), 'item', 'profile', 'history', 'my-items', 'chat-verdicts'),
   });
 }
 
@@ -181,13 +181,13 @@ export function useUpdateCheckIn() {
   const inv = useInvalidate();
   return useMutation({
     mutationFn: (a: { id: string; input: CheckInInput }) => repo.updateCheckIn(a.id, a.input),
-    onSuccess: () => inv('feed', 'activity', 'item', 'profile', 'history', 'picks'),
+    onSuccess: () => inv('feed', 'activity', 'item', 'profile', 'history', 'picks', 'chat-verdicts'),
   });
 }
 
 export function useDeleteCheckIn() {
   const inv = useInvalidate();
-  return useMutation({ mutationFn: (id: string) => repo.deleteCheckIn(id), onSuccess: () => inv('feed', 'activity', 'item', 'profile', 'history', 'picks') });
+  return useMutation({ mutationFn: (id: string) => repo.deleteCheckIn(id), onSuccess: () => inv('feed', 'activity', 'item', 'profile', 'history', 'picks', 'chat-verdicts') });
 }
 
 export const useHighlights = (id: string) => useQuery({ queryKey: ['profile', 'highlights', id], queryFn: () => repo.highlights(id) });
@@ -296,7 +296,8 @@ export function useRecommend() {
   const inv = useInvalidate();
   return useMutation({
     mutationFn: (a: { item: Item; to: string[]; message?: string }) => repo.recommend(a.item, a.to, a.message),
-    onSuccess: () => inv('activity'),
+    // The pick also lands in the chat with each friend.
+    onSuccess: () => inv('activity', 'chats', 'messages'),
   });
 }
 
@@ -396,6 +397,13 @@ export function useSendMessage(chatId: string) {
       qc.invalidateQueries({ queryKey: ['chats'] });
     },
   });
+}
+
+/** Who in this chat has seen the titles shared in it, and what they thought. */
+export function useChatVerdicts(chat: Chat | undefined, messages: Message[] | undefined) {
+  const items = [...new Set((messages ?? []).flatMap((m) => (m.item && !m.deleted ? [m.item.id] : [])))].slice(-60).sort();
+  const people = (chat?.members ?? []).map((p) => p.id);
+  return useQuery({ queryKey: ['chat-verdicts', chat?.id, items], queryFn: () => repo.chatVerdicts(people, items), enabled: !!chat && items.length > 0, staleTime: 20_000, refetchInterval: 60_000, placeholderData: keepPreviousData });
 }
 
 /** Who is online and when friends were last here. Updates arrive live; the slow check notices who left without a word. */

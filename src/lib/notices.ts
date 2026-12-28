@@ -36,8 +36,13 @@ export const setHere = (path: string) => {
     if (url !== path) router.push(url as '/activity');
   }
   // Opening a chat clears its notification.
-  if (path.startsWith('/chats/')) Notifications.dismissNotificationAsync(`chat-${path.slice(7)}`).catch(() => {});
+  if (path.startsWith('/chats/')) clearFor(path).catch(() => {});
 };
+
+/** Messages, picks and reactions of one chat. */
+async function clearFor(path: string) {
+  for (const n of await Notifications.getPresentedNotificationsAsync()) if (n.request.content.data?.url === path) await Notifications.dismissNotificationAsync(n.request.identifier);
+}
 
 Notifications.setNotificationHandler({
   handleNotification: async (n) => {

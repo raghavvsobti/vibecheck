@@ -212,6 +212,9 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
     seen(userId, s) {
       if (userId !== me.id) qc.setQueryData<Record<string, Seen>>(['seen'], (old) => ({ ...old, [userId]: s }));
     },
+    verdict() {
+      qc.invalidateQueries({ queryKey: ['chat-verdicts'] });
+    },
     state(now) {
       if (now === up) return;
       up = now;

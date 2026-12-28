@@ -1,19 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { Link } from 'expo-router';
 import { memo, useEffect } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
-import { Poster } from '@/components/Poster';
 import { Text } from '@/components/Text';
-import { Avatar, PressScale } from '@/components/ui';
+import { Avatar } from '@/components/ui';
 import type { Tick } from '@/lib/chatLive';
 import { GONE, mediaName } from '@/lib/chatText';
 import { avatarColor, initials } from '@/lib/format';
-import { categoryLabel, type Message, type Quote } from '@/lib/types';
-import { display, useTheme } from '@/theme';
+import type { ChatVerdict, Message, Profile, Quote } from '@/lib/types';
+import { useTheme } from '@/theme';
+import { ItemCard } from './ItemCard';
 import { clock, isBigEmoji } from './format';
 import { Ticks, tickWords } from './Ticks';
 import { VoiceNote } from './Voice';
@@ -52,7 +51,7 @@ export function QuoteBox({ quote, bg, color, bar, onPress }: { quote: Quote; bg:
   );
 }
 
-function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act }: { m: Message; tick: Tick | null; showName: boolean; showFace: boolean; startsDay: string | null; /** The line above what came in since you last looked. */ fresh?: string; flash: number; act: BubbleActions }) {
+function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act, verdicts, members, me }: { m: Message; tick: Tick | null; showName: boolean; showFace: boolean; startsDay: string | null; /** The line above what came in since you last looked. */ fresh?: string; flash: number; act: BubbleActions; verdicts?: ChatVerdict[]; members?: Profile[]; me: string }) {
   const { colors } = useTheme();
   const bg = m.mine ? colors.accent : colors.card;
   const fg = m.mine ? colors.onAccent : colors.text;
@@ -135,19 +134,21 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act 
             <View style={{ maxWidth: '80%', gap: 3, alignItems: m.mine ? 'flex-end' : 'flex-start' }}>
               {showName ? <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted, paddingHorizontal: 6 }}>{m.sender.displayName.split(' ')[0]}</Text> : null}
               {m.item && !m.deleted ? (
-                <Link href={`/item/${m.item.id}`} asChild>
-                  <PressScale haptic={false} onLongPress={menu} accessibilityLabel={`${m.item.title}, open details`} style={{ width: 230, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.card }}>
-                    <Poster item={m.item} height={128} radius={0} backdrop />
-                    <View style={{ padding: 10, gap: 1 }}>
-                      <Text numberOfLines={1} style={{ ...display, fontSize: 17, color: colors.text }}>{m.item.title}</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, color: colors.muted }}>{[categoryLabel[m.item.category], m.item.subtitle].filter(Boolean).join(', ')}</Text>
-                        {!m.body ? <Text style={{ fontSize: 11, color: colors.muted }}>{clock(m.createdAt)}</Text> : null}
-                        {!m.body && tick ? <Ticks tick={tick} on={colors.card} color={colors.muted} size={15} /> : null}
+                <ItemCard
+                  item={m.item}
+                  verdicts={verdicts}
+                  members={members}
+                  me={me}
+                  onHold={menu}
+                  foot={
+                    m.body ? null : (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                        <Text style={{ fontSize: 11, color: colors.muted }}>{clock(m.createdAt)}</Text>
+                        {tick ? <Ticks tick={tick} on={colors.card} color={colors.muted} size={15} /> : null}
                       </View>
-                    </View>
-                  </PressScale>
-                </Link>
+                    )
+                  }
+                />
               ) : null}
               {m.body || m.media || m.deleted || !m.item ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

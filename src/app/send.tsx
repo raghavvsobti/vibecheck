@@ -72,7 +72,7 @@ export default function Send() {
         <Animated.View entering={ZoomIn.duration(DUR.base).easing(ease)} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="paper-plane" size={34} color={colors.onAccent} />
         </Animated.View>
-        <Animated.Text entering={fade(120)} style={{ ...display, fontSize: 20, color: colors.text }}>{`Sent to ${sentTo}`}</Animated.Text>
+        <Animated.Text entering={fade(120)} style={{ ...display, fontSize: 20, color: colors.text }}>{`Sent to ${sentTo}. It is in your chat.`}</Animated.Text>
       </View>
     );
   }

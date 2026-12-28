@@ -14,12 +14,14 @@ import { KeyboardSafe, useKeyboardOpen } from '@/components/KeyboardSafe';
 import { Text, TextInput } from '@/components/Text';
 import { TitlePicker } from '@/components/TitlePicker';
 import { EmptyState, PressScale } from '@/components/ui';
-import { useChats, useFriends, useFriendsSeen, useMessages, useSendMessage } from '@/hooks/data';
+import { useChats, useChatVerdicts, useFriends, useFriendsSeen, useMessages, useSendMessage } from '@/hooks/data';
 import { newId, patchMessage, quoteOf, tickOf, time, useTyping } from '@/lib/chatLive';
 import { repo } from '@/lib/repo';
-import type { Message, Outgoing } from '@/lib/types';
+import type { ChatVerdict, Message, Outgoing } from '@/lib/types';
 import { useAuth } from '@/state/auth';
 import { display, useTheme } from '@/theme';
+
+const NO_VERDICTS: ChatVerdict[] = [];
 
 /** One conversation: a friend or a group. Newest message at the bottom. */
 export default function ChatScreen() {
@@ -35,6 +37,7 @@ export default function ChatScreen() {
   const messages = useMessages(id);
   const send = useSendMessage(id);
   const friends = useFriends();
+  const verdicts = useChatVerdicts(chat, messages.data);
   const seen = useFriendsSeen();
   const typists = useTyping(id);
   const [menu, setMenu] = useState(false);
@@ -256,7 +259,7 @@ export default function ChatScreen() {
             const firstOfRun = !above || above.sender.id !== item.sender.id || startsDay;
             const lastOfRun = !below || below.sender.id !== item.sender.id || dayOf(below.createdAt) !== day;
             return (
-              <Bubble m={item} tick={item.mine && !item.deleted ? tickOf(item, receipts) : null} startsDay={startsDay ? day : null} fresh={divider?.id === item.id ? (divider.n === 1 ? '1 new message' : `${divider.n} new messages`) : undefined} showName={!!chat?.isGroup && !item.mine && firstOfRun} showFace={lastOfRun} flash={flash?.id === item.id ? flash.n : 0} act={act} />
+              <Bubble m={item} tick={item.mine && !item.deleted ? tickOf(item, receipts) : null} startsDay={startsDay ? day : null} fresh={divider?.id === item.id ? (divider.n === 1 ? '1 new message' : `${divider.n} new messages`) : undefined} showName={!!chat?.isGroup && !item.mine && firstOfRun} showFace={lastOfRun} flash={flash?.id === item.id ? flash.n : 0} act={act} me={me} members={item.item ? chat?.members : undefined} verdicts={item.item && verdicts.data ? (verdicts.data[item.item.id] ?? NO_VERDICTS) : undefined} />
             );
           }}
           ListFooterComponent={older === 'loading' ? <ActivityIndicator color={colors.muted} style={{ marginVertical: 16 }} /> : undefined}

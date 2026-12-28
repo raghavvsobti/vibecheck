@@ -15,6 +15,7 @@ import {
   type Chat,
   type LivePerson,
   type ChatPrivacy,
+  type ChatVerdict,
   type Media,
   type Message,
   type Reaction,
@@ -608,7 +609,14 @@ export const demoRepo: Repo = {
     const s = await S();
     keep(s, item);
     const createdAt = new Date().toISOString();
-    for (const to of toIds) if (s.friendIds.includes(to)) s.recs.push({ id: `r-${Date.now()}-${to}`, fromId: ME, toId: to, itemId: item.id, message, createdAt });
+    demoChats(s);
+    for (const to of toIds) {
+      if (!s.friendIds.includes(to)) continue;
+      s.recs.push({ id: `r-${Date.now()}-${to}`, fromId: ME, toId: to, itemId: item.id, message, createdAt });
+      let c = s.chats!.find((x) => !x.isGroup && x.memberIds[0] === to);
+      if (!c) s.chats!.push((c = { id: `chat-${to}`, isGroup: false, memberIds: [to], readAt: createdAt }));
+      s.messages!.push({ id: `p-${Date.now()}-${to}`, chatId: c.id, senderId: ME, body: message ?? '', itemId: item.id, createdAt });
+    }
     await save();
   },
 
@@ -801,6 +809,16 @@ export const demoRepo: Repo = {
     demoChats(s);
     if (before) return [];
     return (s.messages ?? []).filter((m) => m.chatId === chatId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((m) => demoMessage(s, m));
+  },
+  async chatVerdicts(userIds, itemIds) {
+    const s = await S();
+    const out: Record<string, ChatVerdict[]> = {};
+    for (const c of [...s.checkIns].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+      if (!itemIds.includes(c.itemId) || !(c.userId === ME || userIds.includes(c.userId))) continue;
+      const l = (out[c.itemId] ??= []);
+      if (!l.some((x) => x.userId === c.userId)) l.push({ id: c.id, userId: c.userId, verdict: c.verdict, note: c.note });
+    }
+    return out;
   },
   async searchMessages(chatId, text) {
     const s = await S();

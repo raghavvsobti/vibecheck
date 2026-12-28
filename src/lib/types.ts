@@ -195,6 +195,7 @@ export type Message = {
 };
 /** A message on its way out. Its id is made here, so sending twice never makes two. */
 export type Outgoing = { id: string; body: string; item?: Item; media?: Media & { mimeType?: string }; replyTo?: string; quote?: Quote; forwarded?: boolean };
+export type ChatVerdict = { /** The check-in it came from. */ id: string; userId: string; verdict: Verdict; note?: string };
 export type Seen = { online: boolean; at: string };
 export type ChatPrivacy = { lastSeen: boolean; read: boolean };
 /** A message as the live connection delivers it, before we know more about its sender. */
@@ -205,6 +206,8 @@ export type ChatEvents = {
   member: (m: { chatId: string; userId: string; deliveredAt: string; readAt: string; typingAt: string | null }) => void;
   reaction: (r: { chatId: string; messageId: string; userId: string; emoji: string }) => void;
   seen: (userId: string, s: Seen) => void;
+  /** Someone logged or changed a verdict. */
+  verdict: (itemId: string) => void;
   state: (up: boolean) => void;
 };
 

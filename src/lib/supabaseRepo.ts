@@ -16,6 +16,7 @@ import {
   type CheckIn,
   type CheckInInput,
   type Chat,
+  type ChatVerdict,
   type LivePerson,
   type Media,
   type Message,
@@ -827,6 +828,15 @@ export const supabaseRepo: Repo = {
     if (before) q = q.lt('created_at', before);
     return toMessages(check(await q) as any[]);
   },
+  async chatVerdicts(userIds, itemIds) {
+    const rows = check(await sb().from('checkins').select('id,user_id,item_id,verdict,note').in('user_id', [await uid(), ...userIds]).in('item_id', itemIds).order('created_at', { ascending: false })) as any[];
+    const out: Record<string, ChatVerdict[]> = {};
+    for (const r of rows) {
+      const l = (out[r.item_id] ??= []);
+      if (!l.some((x) => x.userId === r.user_id)) l.push({ id: r.id, userId: r.user_id, verdict: r.verdict, note: r.note ?? undefined });
+    }
+    return out;
+  },
   async searchMessages(chatId, text) {
     const like = text.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
     if (!like) return [];
@@ -913,6 +923,7 @@ export const supabaseRepo: Repo = {
         { table: 'messages', onRow: (m, isNew) => on.message({ id: m.id, chatId: m.chat_id, senderId: m.sender, body: m.body ?? '', hasItem: !!m.item_id, createdAt: m.created_at, media: toMedia(m), replyTo: m.reply_to ?? undefined, forwarded: !!m.forwarded, editedAt: m.edited_at ?? undefined, deleted: !!m.deleted_at }, isNew) },
         { table: 'chat_members', onRow: (m) => on.member({ chatId: m.chat_id, userId: m.user_id, deliveredAt: m.last_delivered_at, readAt: m.last_read_at, typingAt: m.typing_at }) },
         { table: 'message_reactions', onRow: (r) => on.reaction({ chatId: r.chat_id, messageId: r.message_id, userId: r.user_id, emoji: r.emoji }) },
+        { table: 'checkins', onRow: (r) => on.verdict(r.item_id) },
         { table: 'last_seen', onRow: (r) => on.seen(r.user_id, { online: r.online, at: r.at }) },
       ],
       on.state,
