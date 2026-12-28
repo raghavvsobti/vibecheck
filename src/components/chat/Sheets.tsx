@@ -90,7 +90,7 @@ export function InfoSheet({ m, chat, onClose }: { m: Message | null; chat?: Chat
   const at = m ? time(m.createdAt) : 0;
   // The exact times come from the server. The ticks we have show at once.
   const { data: times } = useQuery({ queryKey: ['message-info', m?.id], queryFn: () => repo.messageInfo(m!.id), enabled: !!m, refetchInterval: 5000 });
-  const when = (iso?: string) => (iso ? `${dayOf(iso)}, ${clock(iso)}` : undefined);
+  const when = (iso: string) => `${dayOf(iso).replace(/^(T|Y)/, (c) => c.toLowerCase())}, ${clock(iso)}`;
   const receipts = blueTicks() ? chat?.receipts : chat?.receipts?.map((r) => ({ ...r, readAt: new Date(0).toISOString(), deliveredAt: time(r.readAt) > time(r.deliveredAt) ? r.readAt : r.deliveredAt }));
   const rows = (chat?.members ?? []).map((p) => {
     const r = receipts?.find((x) => x.userId === p.id);

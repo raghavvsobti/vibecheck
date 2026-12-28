@@ -234,7 +234,7 @@ export function Composer({ chatId, people, draft, state, clear, send, onEdit, on
                   submit();
                 } else if (k.key === 'Escape' && top) clear();
               }}
-              style={{ minHeight: 44, maxHeight: 120, fontSize: 16, color: colors.text, backgroundColor: colors.card, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11 }}
+              style={{ width: '100%', minHeight: 44, maxHeight: 120, fontSize: 16, color: colors.text, backgroundColor: colors.card, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11 }}
             />
             </PasteImages>
             {text.trim() || edit ? (

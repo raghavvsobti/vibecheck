@@ -138,6 +138,8 @@ server.on('connection', (w) => {
 
 // Just enough of the live connection: join a channel, answer the heartbeat, pass on new notices.
 new (ws.WebSocketServer ?? ws.Server)({ server }).on('connection', (ws) => {
+  // A connection we froze on purpose ends in the middle of a word.
+  ws.on('error', () => {});
   if (mode === 'off') return ws.terminate();
   sockets.add(ws);
   const mine = new Set();
@@ -172,4 +174,5 @@ new (ws.WebSocketServer ?? ws.Server)({ server }).on('connection', (ws) => {
     mine.forEach((p) => live.delete(p) || liveMessages.delete(p));
   });
 });
+process.on('uncaughtException', (e) => console.log('kept going after', e.message));
 server.listen(PORT, () => console.log(`fake supabase on ${PORT}`));

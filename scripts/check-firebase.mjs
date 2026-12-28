@@ -53,7 +53,7 @@ try {
 if (!ok('Google accepts the private key', !!pass, 'Google does not accept the private key. Generate a new one in Firebase and update FIREBASE_SERVICE_ACCOUNT.')) process.exit(1);
 
 const PICK = { title: 'Aisha sent you a pick', message: 'Dune: Part Two', channelId: 'updates', tag: 'pick-test', body: JSON.stringify({ url: '/activity', id: 1 }) };
-const CHAT = { title: 'Asha', message: 'Text from the push', channelId: 'updates', tag: 'chat-test', body: JSON.stringify({ url: '/chats/00000000-0000-0000-0000-0000000000c1', id: 2, message: '00000000-0000-0000-0000-0000000000f1', actor: '00000000-0000-0000-0000-000000000002' }) };
+const CHAT = { title: 'Asha', message: 'Text from the push', channelId: 'updates', tag: 'chat-test', categoryId: 'message', body: JSON.stringify({ url: '/chats/00000000-0000-0000-0000-0000000000c1', id: 2, message: '00000000-0000-0000-0000-0000000000f1', actor: '00000000-0000-0000-0000-000000000002' }) };
 const send = async (token, dry, data = PICK) => {
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sender.project_id}/messages:send`, {
     method: 'POST',
