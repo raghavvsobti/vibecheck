@@ -143,7 +143,7 @@ adb shell dumpsys input_method | grep -iq 'contentMimeTypes=.*image/'; ok "the k
 adb shell input keyevent BACK; sleep 1
 # 8b. In the middle of a chat every connection goes dead without a word, as on 5G. The next message still goes out in a few seconds.
 for n in 1 2; do
-  press 'Message'; adb shell input text "dead%sline%s$n"; sleep 1
+  press 'Message'; sleep 2; adb shell input text "dead%sline%s$n"; sleep 2
   curl -fsS -X POST "$S/test/freeze"; echo; press 'Send'; T=$(now); sleep 10
   MS=$(curl -fsS $S/test/calls | jq --arg b "dead line $n" --argjson t "$T" '[.[] | select(.path == "/rest/v1/messages" and .body.body == $b) | .at - $t][0] // 99999')
   echo "dead connection $n: message out after $MS ms"; shot 24-dead-$n
@@ -186,7 +186,7 @@ sees 'sent while asleep'; ok "a link opens its chat right after an answer from t
 # 10. No signal: the message waits. Close the app, get the signal back, open it: it goes by itself, and the chat was there all along.
 # Without the cut, a line already open keeps working and the message goes out.
 adb reverse --remove tcp:54399; curl -s -X POST "$S/test/cut"; sleep 2
-press 'Message'; adb shell input text 'written%soffline'; sleep 1; press 'Send'; sleep 14; shot 21-waiting
+press 'Message'; sleep 2; adb shell input text 'written%soffline'; sleep 2; press 'Send'; sleep 14; shot 21-waiting
 sees 'Sends when you have a signal'; ok "with no signal the message waits" $?
 adb shell input keyevent BACK; sleep 2; adb shell am force-stop $PKG; sleep 2
 adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 12; shot 22-offline-open

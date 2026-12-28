@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
+import { getLinkingURL } from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
@@ -309,18 +310,21 @@ if (early) tapped(early);
 /** Tapping a notification opens the right screen, also when the tap is what started the app. */
 let linkChecked = false;
 /**
- * Android gets a fraction of a second at start to say which link opened the app. On a busy phone it is late, and the app
- * shows Home. This asks again without a hurry.
+ * A link that Android hands over too early or too late. When it closed the app by itself, it reopens it on the link of
+ * last time, and the new one arrives before anybody listens. On a busy phone it also takes longer to name the link than
+ * the app waits. Both end on the wrong screen, so look once more after the start.
  */
 async function lostLink(go: (path: string) => void) {
   if (Platform.OS !== 'android' || linkChecked) return;
   linkChecked = true;
-  const url = await Linking.getInitialURL();
+  const newest = getLinkingURL();
+  const first = await Linking.getInitialURL();
   // Friend invites come this way too.
-  const m = url?.match(/^vibecheck:\/\/+((?:chats|item|friend|invite|party)\/[\w-]+)$/);
+  const m = newest?.match(/^vibecheck:\/\/+((?:chats|item|friend|invite|party)\/[\w-]+)$/);
   if (!m) return;
   await new Promise((r) => setTimeout(r, 800));
-  if (here === '/') go(`/${m[1]}`);
+  // The same link as at the start, and we are somewhere else: you went there yourself.
+  if (newest !== first || here === '/') go(`/${m[1]}`);
 }
 
 export function useNoticeTaps() {
