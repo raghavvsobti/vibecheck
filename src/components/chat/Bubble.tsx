@@ -217,16 +217,10 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, group, flas
                     ) : m.body ? (
                       <View style={{ paddingHorizontal: big ? 4 : 14, paddingTop: image ? 4 : 8, paddingBottom: big ? 20 : 8 }}>
                         <Text style={{ fontSize: big ? 42 : 16, lineHeight: big ? 50 : 21, color: fg }}>
-<<<<<<< HEAD
                           <Linked text={m.body} color={m.mine ? colors.onAccent : colors.link} tags={tags} />
-                          {/* Holds a place at the end of the last line, so the time fits next to it when there is room. */}
-                          {big ? null : <Text style={{ fontSize: 11, color: 'transparent' }}>{`\u00A0\u00A0\u00A0${m.editedAt ? 'Edited\u00A0' : ''}${clock(m.createdAt).replace(' ', '\u00A0')}${tick ? '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0' : ''}`}</Text>}
-=======
-                          <Linked text={m.body} color={m.mine ? colors.onAccent : colors.link} />
                           {/* Holds a place at the end of the last line, so the time fits next to it when there is room.
                               In the bubble's own color: inside other text, Android draws "transparent" as visible. */}
                           {big ? null : <Text style={{ fontSize: 11, color: bg }}>{`\u00A0\u00A0\u00A0${m.editedAt ? 'Edited\u00A0' : ''}${clock(m.createdAt).replace(' ', '\u00A0')}${tick ? '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0' : ''}`}</Text>}
->>>>>>> main
                         </Text>
                         <View pointerEvents="none" style={{ position: 'absolute', right: big ? 4 : 12, bottom: big ? 2 : 7 }}>{meta(false)}</View>
                       </View>
