@@ -55,7 +55,8 @@ function put(qc: QueryClient, m: Message, cutOff = false) {
 export function merge(old: Message[] | undefined, now: Message[]): Message[] {
   if (!old?.length) return now;
   const ids = new Set(now.map((m) => m.id));
-  const url = new Map(old.map((m) => [m.id, m.media?.url]));
+  // Only a photo from this phone beats the server's link. An old server link may have run out.
+  const url = new Map(old.map((m) => [m.id, m.media?.url?.startsWith('http') ? undefined : m.media?.url]));
   const first = now[0] ? time(now[0].createdAt) : Infinity;
   const older = now.length >= 100 ? old.filter((m) => !ids.has(m.id) && !m.status && time(m.createdAt) < first) : [];
   const leaving = old.filter((m) => !ids.has(m.id) && m.status);

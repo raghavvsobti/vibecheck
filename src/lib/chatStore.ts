@@ -18,8 +18,10 @@ let owner = '';
 let drafts: Record<string, string> = {};
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-// Links to files stop working after a day. The place on the server stays.
-const lean = (m: Message): Message => ({ ...m, media: m.media && { ...m.media, url: m.status || !m.media.path ? m.media.url : undefined }, quote: m.quote && { ...m.quote, url: undefined } });
+// A server link stops working after a day, but the phone finds the photo it already loaded by its path. Files the app made
+// itself may be gone after a restart, so those links only stay on messages that still have to go out.
+const kept = (url: string | undefined) => (url?.startsWith('http') ? url : undefined);
+const lean = (m: Message): Message => ({ ...m, media: m.media && { ...m.media, url: m.status ? m.media.url : kept(m.media.url) }, quote: m.quote && { ...m.quote, url: undefined } });
 
 async function save(qc: QueryClient) {
   const me = owner;
