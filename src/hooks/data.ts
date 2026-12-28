@@ -4,11 +4,10 @@ import { cachedItem } from '@/lib/cachedItem';
 import { recommend } from '@/lib/recommend';
 import { usePassed } from '@/state/prefs';
 import { getNear, onNearChange, type NearPlace } from '@/lib/near';
-import { chatsEvery, checkHeard, merge, mergeChats, messagesEvery, patchMessage } from '@/lib/chatLive';
+import { chatsEvery, checkLast, loadMessages, mergeChats, messagesEvery } from '@/lib/chatLive';
 import { repo } from '@/lib/repo';
 import { emptyInfo } from '../../supabase/functions/_shared/freeMedia';
-import { useAuth } from '@/state/auth';
-import { listKindFor, type Category, type Chat, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Outgoing, type Provider, Item, ListKind, PartyInput, type Reaction, type Taste, WatchEventInput } from '@/lib/types';
+import { listKindFor, type Category, type Chat, type CheckIn, type CheckInInput, type ItemDetails, type ItemInfo, type ListEntry, type Message, type Provider, Item, ListKind, PartyInput, type Reaction, type Taste, WatchEventInput } from '@/lib/types';
 
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -348,7 +347,7 @@ export function useReact() {
 /** Pass true from the screen that lists them: it looks again on opening and keeps checking. Every other reader shares its answer. */
 export function useChats(poll = false) {
   const qc = useQueryClient();
-  return useQuery({ queryKey: ['chats'], queryFn: async () => { const now = await repo.chats(); return mergeChats(qc.getQueryData<Chat[]>(['chats']), now); }, refetchInterval: poll ? chatsEvery : false, refetchOnMount: poll ? 'always' : true });
+  return useQuery({ queryKey: ['chats'], queryFn: async () => { const now = await repo.chats(); checkLast(qc, now); return mergeChats(qc.getQueryData<Chat[]>(['chats']), now); }, refetchInterval: poll ? chatsEvery : false, refetchOnMount: poll ? 'always' : true });
 }
 /** Unread messages across all chats, for the header badge. */
 export const useUnreadChats = () => (useChats().data ?? []).reduce((n, c) => n + c.unread, 0);
@@ -359,43 +358,12 @@ export function useMessages(chatId: string) {
   const key = ['messages', chatId];
   return useQuery({
     queryKey: key,
-    queryFn: async () => {
-      const now = await repo.messages(chatId);
-      checkHeard(qc.getQueryData<Message[]>(key), now, () => qc.invalidateQueries({ queryKey: key }));
-      return merge(qc.getQueryData<Message[]>(key), now);
-    },
+    queryFn: () => loadMessages(qc, chatId),
+    gcTime: Infinity,
     enabled: !!chatId,
     staleTime: 0,
     refetchOnMount: 'always',
     refetchInterval: messagesEvery,
-  });
-}
-
-/** Send a message. The bubble shows at once with a clock, and stays with a retry when it does not go through. */
-export function useSendMessage(chatId: string) {
-  const qc = useQueryClient();
-  const { profile } = useAuth();
-  const key = ['messages', chatId];
-  return useMutation({
-    mutationKey: ['send', chatId],
-    // One at a time, so messages land in the order you wrote them.
-    scope: { id: `send-${chatId}` },
-    // With no signal, say so at once instead of waiting quietly.
-    networkMode: 'always',
-    mutationFn: (out: Outgoing) => repo.sendMessage(chatId, out),
-    onMutate: async (out) => {
-      await qc.cancelQueries({ queryKey: key });
-      if (!profile) return;
-      const m: Message = { ...out, chatId, sender: profile, mine: true, createdAt: new Date().toISOString(), status: 'sending', reactions: [] };
-      qc.setQueryData<Message[]>(key, (old) => [...(old ?? []).filter((x) => x.id !== out.id), m]);
-    },
-    onSuccess: (createdAt, out) => patchMessage(qc, chatId, out.id, (m) => ({ ...m, createdAt, status: undefined })),
-    onError: (_e, out) => patchMessage(qc, chatId, out.id, (m) => ({ ...m, status: 'failed' })),
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: ['send', chatId] }) !== 1) return;
-      qc.invalidateQueries({ queryKey: key });
-      qc.invalidateQueries({ queryKey: ['chats'] });
-    },
   });
 }
 

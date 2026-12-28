@@ -49,7 +49,7 @@ const rpc = {
   open_dm: () => CHAT,
   chat_list: () => {
     const last = messages.at(-1);
-    return last ? [{ chat_id: CHAT, is_group: false, name: null, last_message_at: last.created_at, last_body: last.body, last_item: null, last_sender: last.sender, unread: messages.filter((m) => m.sender !== ME && m.created_at > readAt).length }] : [];
+    return last ? [{ chat_id: CHAT, is_group: false, name: null, last_message_at: last.created_at, last_body: last.body, last_item: null, last_sender: last.sender, last_id: last.id, unread: messages.filter((m) => m.sender !== ME && m.created_at > readAt).length }] : [];
   },
 };
 
@@ -103,7 +103,7 @@ const server = http.createServer((req, res) => {
     }
     if (url.pathname === '/rest/v1/chat_members') {
       if (req.method === 'PATCH') readAt = body.last_read_at;
-      return send(people.map((p) => ({ chat_id: CHAT, user_id: p.id })));
+      return send(people.map((p) => ({ chat_id: CHAT, user_id: p.id, last_read_at: '2026-01-01T00:00:00Z', last_delivered_at: '2026-01-01T00:00:00Z', profile: p })));
     }
     if (url.pathname === '/test/notice') {
       const n = { id: notices.length + 1, user_id: ME, kind: 'picks', pushed_at: null, created_at: new Date().toISOString(), ...body };

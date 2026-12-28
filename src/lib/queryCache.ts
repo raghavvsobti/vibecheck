@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dehydrate, hydrate, type DehydratedState, type QueryClient } from '@tanstack/react-query';
+import { forgetChats } from './chatStore';
 import type { Profile } from './types';
 
 /**
  * Keeps the last thing each main screen showed on the phone, so the app opens on real content
  * and refreshes behind it. It also means Home opens with no signal.
- * Chats, messages, live locations and people searches are never written.
+ * Live locations and people searches are never written. Chats have their own place (see chatStore).
  */
 const KEY = 'vibecheck-screens';
 /** Raise this when the shape of saved data changes. Older copies are then ignored. */
@@ -41,6 +42,7 @@ export function setScreensOwner(p: Profile | null) {
 
 export async function forgetScreens() {
   owner = null;
+  await forgetChats();
   await AsyncStorage.removeItem(KEY).catch(() => {});
 }
 

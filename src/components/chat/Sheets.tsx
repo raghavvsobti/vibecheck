@@ -20,6 +20,7 @@ import { clock, dayOf } from './format';
 import { readBlue } from './Ticks';
 
 export const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+const MORE = ['🔥', '🎉', '👏', '💯', '😍', '🤣', '😅', '😎', '🥳', '🤩', '😋', '🤔', '🙄', '😬', '😴', '🥱', '😭', '😱', '🤯', '😡', '🤢', '🥺', '😇', '🤗', '🫶', '🤝', '👌', '✌️', '🤞', '💪', '👀', '💀', '👎', '💔', '✨', '🌟', '🍿', '🎬', '📚', '🎮', '🍕', '☕'];
 
 /** Hold a message: react on top, everything else below. */
 export function MessageMenu({ m, now, me, chat, onClose, on }: { m: Message | null; /** When the menu opened. */ now: number; me: string; chat?: Chat; onClose: () => void; on: { react: (e: string) => void; reply: () => void; forward: () => void; edit: () => void; remove: () => void; info: () => void } }) {
@@ -28,6 +29,11 @@ export function MessageMenu({ m, now, me, chat, onClose, on }: { m: Message | nu
   const [last, setLast] = useState(m);
   if (m && m !== last) setLast(m);
   const x = m ?? last;
+  const [all, setAll] = useState(false);
+  const close = () => {
+    setAll(false);
+    onClose();
+  };
   const mine = x?.reactions?.find((r) => r.userId === me)?.emoji;
   const age = x ? now - time(x.createdAt) : 0;
   const options: SheetOption[] = x
@@ -43,15 +49,20 @@ export function MessageMenu({ m, now, me, chat, onClose, on }: { m: Message | nu
   return (
     <ActionSheet
       visible={!!m}
-      onClose={onClose}
-      options={options}
+      onClose={close}
+      options={all ? [] : options}
       header={
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          {EMOJI.map((e) => (
-            <PressScale key={e} onPress={() => { on.react(mine === e ? '' : e); onClose(); }} accessibilityRole="button" accessibilityLabel={mine === e ? `Take back ${e}` : `React ${e}`} accessibilityState={{ selected: mine === e }} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: mine === e ? colors.fill : 'transparent' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          {(all ? [...EMOJI, ...MORE] : mine && !EMOJI.includes(mine) ? [mine, ...EMOJI.slice(0, 5)] : EMOJI).map((e) => (
+            <PressScale key={e} onPress={() => { on.react(mine === e ? '' : e); close(); }} accessibilityRole="button" accessibilityLabel={mine === e ? `Take back ${e}` : `React ${e}`} accessibilityState={{ selected: mine === e }} style={{ width: 46, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: mine === e ? colors.fill : 'transparent' }}>
               <Text style={{ fontSize: 28, lineHeight: 36 }}>{e}</Text>
             </PressScale>
           ))}
+          {all ? null : (
+            <PressScale onPress={() => setAll(true)} accessibilityRole="button" accessibilityLabel="More emoji" style={{ width: 40, height: 40, marginTop: 4, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
+              <Ionicons name="add" size={22} color={colors.text} />
+            </PressScale>
+          )}
         </View>
       }
     />

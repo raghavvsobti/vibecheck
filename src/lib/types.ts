@@ -190,8 +190,8 @@ export type Message = {
   editedAt?: string;
   deleted?: boolean;
   reactions?: { userId: string; emoji: string }[];
-  /** Only on your own phone: still going out, or it did not go through. */
-  status?: 'sending' | 'failed';
+  /** Only on your own phone: going out, waiting for a signal, or refused. */
+  status?: 'sending' | 'waiting' | 'failed';
 };
 /** A message on its way out. Its id is made here, so sending twice never makes two. */
 export type Outgoing = { id: string; body: string; item?: Item; media?: Media & { mimeType?: string }; replyTo?: string; quote?: Quote; forwarded?: boolean };

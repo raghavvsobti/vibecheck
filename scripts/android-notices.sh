@@ -116,7 +116,7 @@ sees 'sent while asleep'; R=$?; W=$((($(now) - T) / 1000)); echo "after sleep: o
 [ $R = 0 ] && [ $W -lt 13 ]; ok "after sleep the chat shows the new message" $?
 
 # 8. The rest of the chat, by hand: slide to reply, hold for the menu, a voice message.
-where() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui8.xml >/dev/null; grep -oE "(content-desc|text)=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" shots/ui8.xml | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   '; }
+where() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui8.xml >/dev/null; grep -oE "(content-desc|text)=\"[^\"]*($1)[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" shots/ui8.xml | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   '; }
 press() { set -- $(where "$1"); [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
 set -- $(where 'sent while asleep, ')
@@ -136,6 +136,24 @@ curl -fsS -X POST "$S/test/message" -H 'Content-Type: application/json' -d '{"bo
 sees 'Watched it?'; ok "a shared title asks if you watched it" $?
 press 'Log Adhure Hum Adhure Tum: Loved it'; sleep 4; shot 17-logged
 sees 'You: Loved it'; ok "one tap logs it" $?
+# 9. A photo from the gallery.
+python3 -c "import struct,zlib;w,h=2400,1600;r=b''.join(b'\\0'+bytes((x*255//w,y*255//h,120))*1 if False else b'\\0'+b''.join(bytes((x*255//w,y*255//h,120)) for x in range(w)) for y in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));open('shots/test.png','wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(r))+c(b'IEND',b''))"
+adb push shots/test.png /sdcard/Pictures/test.png >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/test.png >/dev/null; adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1; sleep 5
+press 'Attach a photo or a pick'; sleep 2; shot 18-attach; press 'Photo'; sleep 6; shot 19-picker
+press 'Photo taken|Media taken'; sleep 2; press 'Add|Done|Select'; sleep 8; shot 20-photo
+curl -fsS $S/test/calls | jq -e '[.[] | select(.path | test("object/chat/.*jpg"))][0].bytes > 3000' >/dev/null; ok "a photo from the gallery goes out, made smaller" $?
+
+# 10. No signal: the message waits. Close the app, get the signal back, open it: it goes by itself, and the chat was there all along.
+adb reverse --remove tcp:54399; sleep 2
+press 'Message'; adb shell input text 'written%soffline'; sleep 1; press 'Send'; sleep 14; shot 21-waiting
+sees 'Sends when you have a signal'; ok "with no signal the message waits" $?
+adb shell input keyevent BACK; sleep 2; adb shell am force-stop $PKG; sleep 2
+adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 12; shot 22-offline-open
+sees 'sent while asleep'; ok "a chat opens with no signal, after a restart" $?
+sees 'written offline'; ok "and the unsent message is still there" $?
+adb reverse tcp:54399 tcp:54399; sleep 25; shot 23-sent
+curl -fsS $S/test/calls | jq -e '[.[] | select(.path == "/rest/v1/messages" and .body.body == "written offline")] | length == 1' >/dev/null; ok "it goes out by itself, once" $?
 grep -q 'mark_read' <(curl -fsS $S/test/calls); ok "the friend is told you read it" $?
 
 adb logcat -d > shots/logcat.txt

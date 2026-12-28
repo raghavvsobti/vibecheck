@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
@@ -17,7 +17,7 @@ import { clock, isBigEmoji } from './format';
 import { Ticks, tickWords } from './Ticks';
 import { VoiceNote } from './Voice';
 
-export type BubbleActions = { reply: (m: Message) => void; menu: (m: Message) => void; retry: (m: Message) => void; jump: (id: string) => void; photo: (m: Message) => void; reactions: (m: Message) => void };
+export type BubbleActions = { reply: (m: Message) => void; menu: (m: Message) => void; retry: (m: Message) => void; jump: (id: string) => void; photo: (m: Message) => void; reactions: (m: Message) => void; heart: (m: Message) => void };
 
 const REPLY_AT = 56;
 const thump = () => {
@@ -51,7 +51,7 @@ export function QuoteBox({ quote, bg, color, bar, onPress }: { quote: Quote; bg:
   );
 }
 
-function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act, verdicts, members, me }: { m: Message; tick: Tick | null; showName: boolean; showFace: boolean; startsDay: string | null; /** The line above what came in since you last looked. */ fresh?: string; flash: number; act: BubbleActions; verdicts?: ChatVerdict[]; members?: Profile[]; me: string }) {
+function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, group, flash, act, verdicts, members, me }: { m: Message; tick: Tick | null; showName: boolean; showFace: boolean; startsDay: string | null; /** The line above what came in since you last looked. */ fresh?: string; group: boolean; flash: number; act: BubbleActions; verdicts?: ChatVerdict[]; members?: Profile[]; me: string }) {
   const { colors } = useTheme();
   const bg = m.mine ? colors.accent : colors.card;
   const fg = m.mine ? colors.onAccent : colors.text;
@@ -62,6 +62,7 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act,
   const image = m.media?.kind === 'image' && !m.deleted ? m.media : null;
   const ratio = image?.w && image.h ? Math.min(1.6, Math.max(0.65, image.w / image.h)) : 1;
   const free = !m.deleted && !m.status;
+  const stuck = m.status === 'failed' || m.status === 'waiting';
 
   // Slide right to reply.
   const x = useSharedValue(0);
@@ -94,10 +95,21 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act,
   const lit = useAnimatedStyle(() => ({ opacity: glow.value * 0.35 }));
 
   const menu = () => {
-    if (m.status === 'failed') return act.retry(m);
+    if (stuck) return act.retry(m);
     if (!free) return;
     thump();
     act.menu(m);
+  };
+  // Two quick taps: a heart.
+  const lastTap = useRef(0);
+  const tap = () => {
+    if (stuck) return act.retry(m);
+    const now = Date.now();
+    if (free && now - lastTap.current < 280) {
+      lastTap.current = 0;
+      thump();
+      act.heart(m);
+    } else lastTap.current = now;
   };
   const what = m.deleted ? GONE : [m.quote ? `Reply to ${m.quote.name}: ${m.quote.text}.` : '', m.item ? `Shared ${m.item.title}.` : '', m.media ? mediaName[m.media.kind] : '', m.body].filter(Boolean).join(' ');
   const counts = [...(m.reactions ?? []).reduce((c, r) => c.set(r.emoji, (c.get(r.emoji) ?? 0) + 1), new Map<string, number>())];
@@ -130,7 +142,7 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act,
             </View>
           </Animated.View>
           <Animated.View style={[{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, justifyContent: m.mine ? 'flex-end' : 'flex-start', paddingHorizontal: 12 }, slide]}>
-            {!m.mine ? <View style={{ width: 28 }}>{showFace ? <Avatar initials={initials(m.sender.displayName)} color={avatarColor(m.sender.id)} uri={m.sender.avatarUrl} size={28} /> : null}</View> : null}
+            {!m.mine && group ? <View style={{ width: 28 }}>{showFace ? <Avatar initials={initials(m.sender.displayName)} color={avatarColor(m.sender.id)} uri={m.sender.avatarUrl} size={28} /> : null}</View> : null}
             <View style={{ maxWidth: '80%', gap: 3, alignItems: m.mine ? 'flex-end' : 'flex-start' }}>
               {showName ? <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted, paddingHorizontal: 6 }}>{m.sender.displayName.split(' ')[0]}</Text> : null}
               {m.item && !m.deleted ? (
@@ -156,11 +168,11 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act,
                   <Pressable
                     onLongPress={menu}
                     delayLongPress={280}
-                    onPress={m.status === 'failed' ? menu : undefined}
+                    onPress={tap}
                     {...(Platform.OS === 'web' ? { onContextMenu: (e: { preventDefault: () => void }) => { e.preventDefault(); menu(); } } : null)}
                     accessible={m.media?.kind !== 'audio'}
                     accessibilityLabel={`${m.mine ? 'You' : m.sender.displayName}: ${what}, ${clock(m.createdAt)}${tick ? `, ${tickWords[tick]}` : ''}`}
-                    accessibilityHint={free ? 'Hold for reactions, reply and more' : undefined}
+                    accessibilityHint={free ? 'Tap twice for a heart. Hold for reactions, reply and more' : undefined}
                     accessibilityActions={free ? [{ name: 'longpress', label: 'Message options' }] : undefined}
                     onAccessibilityAction={menu}
                     style={[{ flexShrink: 1, borderRadius: 20, overflow: 'hidden', backgroundColor: big ? 'transparent' : bg, opacity: m.status === 'sending' ? 0.8 : 1 }, big ? null : tail]}
@@ -177,7 +189,7 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act,
                       </View>
                     ) : null}
                     {image ? (
-                      <Pressable onPress={() => (m.status === 'failed' ? act.retry(m) : act.photo(m))} onLongPress={menu} delayLongPress={280} accessibilityRole="imagebutton" accessibilityLabel="Open photo" style={{ padding: 4 }}>
+                      <Pressable onPress={() => (stuck ? act.retry(m) : act.photo(m))} onLongPress={menu} delayLongPress={280} accessibilityRole="imagebutton" accessibilityLabel="Open photo" style={{ padding: 4 }}>
                         <View style={{ width: 236, height: Math.round(236 / ratio), borderRadius: 17, overflow: 'hidden', backgroundColor: shade, alignItems: 'center', justifyContent: 'center' }}>
                           {image.url ? <Image source={{ uri: image.url, cacheKey: image.path }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" cachePolicy="memory-disk" transition={120} /> : <Ionicons name="image-outline" size={34} color={soft} />}
                           {m.status === 'sending' ? <ActivityIndicator color="#FFF" size="large" /> : null}
@@ -209,7 +221,7 @@ function BubbleBase({ m, tick, showName, showFace, startsDay, fresh, flash, act,
                   {Platform.OS === 'web' && free && !m.mine ? <MenuButton onPress={menu} /> : null}
                 </View>
               ) : null}
-              {m.status === 'failed' ? <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted }}>Not sent. Tap to try again.</Text> : null}
+              {stuck ? <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted }}>{m.status === 'failed' ? 'Not sent. Tap to try again.' : 'Sends when you have a signal'}</Text> : null}
               {counts.length ? (
                 <Pressable onPress={() => act.reactions(m)} accessibilityRole="button" accessibilityLabel={`Reactions: ${counts.map(([e, n]) => `${n} ${e}`).join(', ')}`} hitSlop={8} style={[{ position: 'absolute', bottom: -15, flexDirection: 'row', alignItems: 'center', gap: 3, height: 25, borderRadius: 13, paddingHorizontal: 7, backgroundColor: colors.card, borderWidth: 2, borderColor: colors.bg, left: m.mine && Platform.OS === 'web' ? 42 : 10 }]}>
                   {counts.slice(0, 4).map(([e]) => <Text key={e} style={{ fontSize: 13 }}>{e}</Text>)}

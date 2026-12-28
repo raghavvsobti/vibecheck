@@ -1,9 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { AppState } from 'react-native';
 import { useSyncExternalStore } from 'react';
+import { keepChats } from './chatStore';
 import { GONE, mediaName } from './chatText';
+import { anyWaiting, flush } from './outbox';
 import { repo } from './repo';
-import type { Chat, LiveMessage, Message, Profile, Quote, Seen } from './types';
+import type { Chat, LiveMessage, Message, Outgoing, Profile, Quote, Seen } from './types';
 
 /**
  * Chat over a websocket, for every chat you are in. Messages, ticks, typing, reactions and who is online come that way
@@ -16,8 +18,9 @@ let doubt = false;
 const heard = new Set<string>();
 
 const good = () => up && !doubt;
-export const messagesEvery = () => (good() ? 10_000 : 4_000);
-export const chatsEvery = () => (good() ? 30_000 : 8_000);
+/** The whole chat again is a big download. While live works the small list of chats is the check (see checkLast). */
+export const messagesEvery = () => (good() ? 5 * 60_000 : 4_000);
+export const chatsEvery = () => (good() ? 12_000 : 8_000);
 export const time = (iso: string) => Date.parse(iso);
 
 /** An id for a message you are about to send. */
@@ -29,6 +32,7 @@ export const newId = (): string =>
   });
 
 let client: QueryClient | null = null;
+let meId = '';
 /** From a tap that came before the app was ready. */
 let early: Message[] = [];
 
@@ -68,6 +72,11 @@ export function mergeChats(old: Chat[] | undefined, now: Chat[]): Chat[] {
   });
 }
 
+export async function loadMessages(qc: QueryClient, chatId: string): Promise<Message[]> {
+  const now = await repo.messages(chatId);
+  return merge(qc.getQueryData<Message[]>(['messages', chatId]), now);
+}
+
 /** Someone from this chat, from what is already on the phone. */
 function person(qc: QueryClient, chatId: string, id: string): Profile | undefined {
   return (
@@ -88,17 +97,29 @@ export const quoteOf = (m: Message): Quote => ({
 
 const patchChat = (qc: QueryClient, chatId: string, change: (c: Chat) => Chat) => qc.setQueryData<Chat[]>(['chats'], (old) => old?.map((c) => (c.id === chatId ? change(c) : c)));
 
-/** The list of chats: the newest text, on top, unread unless you are looking at it. */
-function bump(qc: QueryClient, m: LiveMessage, mine: boolean) {
-  const open = !!qc.getQueryCache().find({ queryKey: ['messages', m.chatId] })?.getObserversCount();
-  qc.setQueryData<Chat[]>(['chats'], (old) => {
-    const c = old?.find((x) => x.id === m.chatId);
-    if (!old || !c || time(c.lastAt) >= time(m.createdAt)) return old;
-    const next: Chat = { ...c, lastId: m.id, lastText: m.body || (m.media ? mediaName[m.media.kind] : c.lastText), lastSenderId: m.senderId, lastAt: m.createdAt, unread: mine || open ? c.unread : c.unread + 1 };
-    const rest = old.filter((x) => x !== c);
-    const at = next.pinned ? 0 : rest.filter((x) => x.pinned).length;
-    return [...rest.slice(0, at), next, ...rest.slice(at)];
-  });
+/** The chat you are looking at right now. */
+let looking = '';
+export const lookAt = (chatId: string) => {
+  looking = chatId;
+};
+export function readLocally(qc: QueryClient, chatId: string) {
+  patchChat(qc, chatId, (c) => (c.unread ? { ...c, unread: 0 } : c));
+}
+
+/** The list of chats: the newest text, on top, unread unless you are looking at it. False when the chat is not in the list yet. */
+function bump(qc: QueryClient, m: Pick<LiveMessage, 'id' | 'chatId' | 'senderId' | 'body' | 'media' | 'createdAt'>, mine: boolean, title?: string): boolean {
+  const old = qc.getQueryData<Chat[]>(['chats']);
+  const c = old?.find((x) => x.id === m.chatId);
+  if (!old || !c) return false;
+  if (time(c.lastAt) > time(m.createdAt) || c.lastId === m.id) return true;
+  const next: Chat = { ...c, lastId: m.id, lastText: m.body || (m.media ? mediaName[m.media.kind] : title ? `Sent ${title}` : c.lastText), lastSenderId: m.senderId, lastAt: m.createdAt, unread: mine || looking === m.chatId ? 0 : c.unread + 1 };
+  const rest = old.filter((x) => x !== c);
+  const at = next.pinned ? 0 : rest.filter((x) => x.pinned).length;
+  qc.setQueryData<Chat[]>(['chats'], [...rest.slice(0, at), next, ...rest.slice(at)]);
+  return true;
+}
+export function bumpSent(qc: QueryClient, chatId: string, out: Outgoing, createdAt: string) {
+  if (!bump(qc, { id: out.id, chatId, senderId: meId, body: out.body, media: out.media, createdAt }, true, out.item?.title)) qc.invalidateQueries({ queryKey: ['chats'] });
 }
 
 /** A notification about a message holds its text and sender. Shows it in the chat, also when the network is not ready yet. */
@@ -141,7 +162,7 @@ export const useTyping = (chatId: string): string[] =>
   );
 
 // --- Ticks -----------------------------------------------------------------------------
-export type Tick = 'sending' | 'failed' | 'sent' | 'delivered' | 'read';
+export type Tick = 'sending' | 'waiting' | 'failed' | 'sent' | 'delivered' | 'read';
 let blue = true;
 /** With your own read receipts off, you do not see other people's. */
 export const blueTicks = (on?: boolean) => (on === undefined ? blue : (blue = on));
@@ -153,6 +174,34 @@ export function tickOf(m: Pick<Message, 'status' | 'createdAt'>, receipts: Chat[
   if (blue && receipts.every((r) => time(r.readAt) >= at)) return 'read';
   if (receipts.every((r) => Math.max(time(r.deliveredAt), time(r.readAt)) >= at)) return 'delivered';
   return 'sent';
+}
+
+const fetching = new Map<string, ReturnType<typeof setTimeout>>();
+/** Several in a row become one request. */
+function fetchSoon(qc: QueryClient, chatId: string) {
+  if (fetching.has(chatId)) return;
+  fetching.set(chatId, setTimeout(() => {
+    fetching.delete(chatId);
+    qc.invalidateQueries({ queryKey: ['messages', chatId], refetchType: 'all' });
+  }, 60));
+}
+
+/** The list names the newest message of each chat. One that is not on this phone means the live connection missed it. */
+export function checkLast(qc: QueryClient, now: Chat[]) {
+  for (const c of now) {
+    const have = qc.getQueryData<Message[]>(['messages', c.id]);
+    if (!c.lastId || !have || have.some((m) => m.id === c.lastId)) continue;
+    fetchSoon(qc, c.id);
+    if (good() && c.lastSenderId !== meId && !heard.has(c.lastId)) {
+      const id = c.lastId;
+      // The live copy sometimes lands a moment after the list.
+      setTimeout(() => {
+        if (heard.has(id)) return;
+        doubt = true;
+        qc.invalidateQueries({ queryKey: ['messages'] });
+      }, 3000);
+    }
+  }
 }
 
 let telling: ReturnType<typeof setTimeout> | null = null;
@@ -168,6 +217,10 @@ const BEAT = 45_000;
 
 export function startChat(qc: QueryClient, me: Profile): () => void {
   client = qc;
+  meId = me.id;
+  // Chats not on screen refresh too, and stay as long as the app runs.
+  qc.setQueryDefaults(['messages'], { queryFn: ({ queryKey }) => loadMessages(qc, String(queryKey[1])), gcTime: Infinity });
+  qc.setQueryDefaults(['chats'], { gcTime: Infinity });
   early.forEach((m) => put(qc, m, true));
   early = [];
   const lastTyped = new Map<string, string | null>();
@@ -186,16 +239,23 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
         // An edit or a delete only touches a message that is on this phone.
         if (isNew || qc.getQueryData<Message[]>(['messages', m.chatId])?.some((x) => x.id === m.id)) put(qc, full);
       }
-      if (!isNew) return void qc.invalidateQueries({ queryKey: ['chats'] });
+      // An edit or delete of the newest message also changes the list.
+      if (!isNew) {
+        if (qc.getQueryData<Chat[]>(['chats'])?.find((c) => c.id === m.chatId)?.lastId === m.id) patchChat(qc, m.chatId, (c) => ({ ...c, lastText: m.deleted ? GONE : m.body || c.lastText }));
+        return;
+      }
       heard.add(m.id);
       doubt = false;
-      bump(qc, m, mine);
+      const listed = bump(qc, m, mine);
       if (!mine) {
         setTypist(m.chatId, m.senderId, false);
-        tellDelivered();
+        // Reading it says it arrived, too.
+        if (looking !== m.chatId) tellDelivered();
       }
-      qc.invalidateQueries({ queryKey: ['messages', m.chatId], refetchType: 'all' });
-      qc.invalidateQueries({ queryKey: ['chats'] });
+      // It is all here already. Only what the live copy could not carry needs the server: a title, a file, a quote or a face we do not have.
+      const known = !!qc.getQueryData(['messages', m.chatId]);
+      if (known && (!sender || m.hasItem || (m.media && !mine) || (m.replyTo && !quoted))) fetchSoon(qc, m.chatId);
+      if (!listed || (m.hasItem && !m.body)) qc.invalidateQueries({ queryKey: ['chats'] });
     },
     member(r) {
       if (r.userId === me.id) return;
@@ -218,8 +278,9 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
     state(now) {
       if (now === up) return;
       up = now;
-      // Back: fetch what came in meanwhile. Gone: start looking more often.
+      // Back: fetch what came in meanwhile, and send what waited. Gone: start looking more often.
       refresh();
+      if (now) flush(qc);
     },
   });
 
@@ -231,14 +292,22 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
   tellDelivered();
   repo.chatPrivacy().then((p) => blueTicks(p.read), () => {});
   const pulse = setInterval(beat, BEAT);
+  // Still nothing after a while: try the waiting ones anyway.
+  const again = setInterval(() => {
+    if (here() && anyWaiting(qc)) flush(qc);
+  }, 12_000);
+  const unkeep = keepChats(qc, me.id, () => flush(qc));
   const state = AppState.addEventListener('change', (s) => {
     if (s === 'active') {
       beat();
       tellDelivered();
+      flush(qc);
     } else if (s === 'background') repo.iAm(false).catch(() => {});
   });
   return () => {
     clearInterval(pulse);
+    clearInterval(again);
+    unkeep();
     state.remove();
     client = null;
     up = false;
@@ -246,19 +315,4 @@ export function startChat(qc: QueryClient, me: Profile): () => void {
     heard.clear();
     stop();
   };
-}
-
-/** Compares a fresh list with the one on screen. A friend's message the live connection never mentioned means it is not to be trusted. */
-export function checkHeard(before: Message[] | undefined, now: Message[], lookAgain: () => void) {
-  if (!before || !good()) return;
-  const known = new Set(before.map((m) => m.id));
-  const last = before.length ? time(before[before.length - 1].createdAt) : 0;
-  const fresh = now.slice(-20).filter((m) => !m.mine && !known.has(m.id) && time(m.createdAt) > last);
-  if (!fresh.length) return;
-  // The live copy sometimes lands a moment after the list.
-  setTimeout(() => {
-    if (!good() || fresh.every((m) => heard.has(m.id))) return;
-    doubt = true;
-    lookAgain();
-  }, 3000);
 }

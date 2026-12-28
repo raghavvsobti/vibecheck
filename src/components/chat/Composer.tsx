@@ -8,6 +8,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { Text, TextInput } from '@/components/Text';
 import { PressScale } from '@/components/ui';
 import { newId, quoteOf } from '@/lib/chatLive';
+import { draftOf, keepDraft } from '@/lib/chatStore';
 import { repo } from '@/lib/repo';
 import type { Media, Message, Outgoing } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -15,7 +16,8 @@ import { QuoteBox } from './Bubble';
 import { mayRecord, VoiceRecorder } from './Voice';
 
 /** Phone photos are 4 to 12 MB. In a chat 1600 pixels is plenty. */
-async function shrink(a: ImagePicker.ImagePickerAsset): Promise<Media & { mimeType: string }> {
+type Shot = { uri: string; width: number; height: number };
+async function shrink(a: Shot): Promise<Media & { mimeType: string }> {
   const big = Math.max(a.width, a.height) > 1600;
   const ctx = ImageManipulator.manipulate(a.uri);
   if (big) ctx.resize(a.width >= a.height ? { width: 1600 } : { height: 1600 });
@@ -28,7 +30,7 @@ export type ComposerState = { reply: Message | null; edit: Message | null };
 /** Text field with everything around it: attach, reply, edit, voice, send. */
 export function Composer({ chatId, draft, state, clear, send, onEdit, onPick, onError, bottom }: { chatId: string; draft?: string; state: ComposerState; clear: () => void; send: (out: Outgoing) => void; onEdit: (m: Message, body: string) => void; onPick: () => void; onError: (e: string) => void; bottom: number }) {
   const { colors } = useTheme();
-  const [text, setText] = useState(draft ?? '');
+  const [text, setText] = useState(() => draft ?? draftOf(chatId));
   const [attach, setAttach] = useState(false);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,6 +66,7 @@ export function Composer({ chatId, draft, state, clear, send, onEdit, onPick, on
   const typed = (t: string) => {
     setText(t);
     if (edit) return;
+    keepDraft(chatId, t);
     if (!t.trim()) return stopTyping();
     if (Date.now() - told.current > 4000) {
       told.current = Date.now();
@@ -79,25 +82,39 @@ export function Composer({ chatId, draft, state, clear, send, onEdit, onPick, on
   const submit = () => {
     const body = text.trim();
     if (!body) return;
-    stopTyping();
+    // The message itself ends "typing" on the other side.
+    if (quiet.current) clearTimeout(quiet.current);
+    told.current = 0;
     if (edit) {
       if (body !== edit.body) onEdit(edit, body);
       return clear();
     }
     setText('');
+    keepDraft(chatId, '');
     send(out({ body }));
     clear();
   };
   const photo = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 1, allowsMultipleSelection: true, selectionLimit: 10 });
-    if (res.canceled) return;
+    if (!res.canceled) await sendPhotos(res.assets);
+  };
+  const camera = async () => {
+    const p = await ImagePicker.requestCameraPermissionsAsync();
+    if (!p.granted) return onError('The camera is off. Allow it for VibeCheck in your phone settings.');
+    const res = await ImagePicker.launchCameraAsync({ mediaTypes: 'images', quality: 1 });
+    if (!res.canceled) await sendPhotos(res.assets);
+  };
+  const sendPhotos = async (assets: Shot[]) => {
     setBusy(true);
     // What you typed goes with the first photo.
     let caption = text.trim();
-    for (const a of res.assets) {
+    for (const a of assets) {
       try {
         send(out({ body: caption, media: await shrink(a) }));
-        if (caption) setText('');
+        if (caption) {
+          setText('');
+          keepDraft(chatId, '');
+        }
         caption = '';
         clear();
       } catch {
@@ -109,6 +126,27 @@ export function Composer({ chatId, draft, state, clear, send, onEdit, onPick, on
   const record = async () => {
     if (await mayRecord()) setRecording(true);
   };
+
+  // On a computer: paste a picture straight into the chat.
+  const paste = useRef(sendPhotos);
+  useEffect(() => {
+    paste.current = sendPhotos;
+  });
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onPaste = async (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+      if (!files.length) return;
+      e.preventDefault();
+      const shots = await Promise.all(files.map(async (f) => {
+        const pic = await createImageBitmap(f).catch(() => null);
+        return pic ? { uri: URL.createObjectURL(f), width: pic.width, height: pic.height } : null;
+      }));
+      paste.current(shots.filter((x): x is Shot => !!x));
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
 
   const round = { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' } as const;
   const top = edit ?? reply;
@@ -183,6 +221,7 @@ export function Composer({ chatId, draft, state, clear, send, onEdit, onPick, on
         onClose={() => setAttach(false)}
         header={<Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, textAlign: 'center' }}>Send something</Text>}
         options={[
+          ...(Platform.OS === 'web' ? [] : [{ label: 'Camera', icon: 'camera-outline' as const, onPress: camera }]),
           { label: 'Photo', icon: 'image-outline', onPress: photo },
           { label: 'Movie, place or book', icon: 'film-outline', onPress: onPick },
         ]}

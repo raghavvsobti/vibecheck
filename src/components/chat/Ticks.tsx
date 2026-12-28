@@ -2,8 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Tick } from '@/lib/chatLive';
 import { useTheme } from '@/theme';
 
-const NAME = { sending: 'time-outline', failed: 'alert-circle', sent: 'checkmark', delivered: 'checkmark-done', read: 'checkmark-done' } as const;
-export const tickWords: Record<Tick, string> = { sending: 'Sending', failed: 'Not sent', sent: 'Sent', delivered: 'Delivered', read: 'Read' };
+const NAME = { sending: 'time-outline', waiting: 'time-outline', failed: 'alert-circle', sent: 'checkmark', delivered: 'checkmark-done', read: 'checkmark-done' } as const;
+export const tickWords: Record<Tick, string> = { sending: 'Sending', waiting: 'Waiting for a signal', failed: 'Not sent', sent: 'Sent', delivered: 'Delivered', read: 'Read' };
 
 const bright = (hex: string) => {
   const n = parseInt(hex.slice(1, 7), 16);

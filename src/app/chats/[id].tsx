@@ -14,8 +14,9 @@ import { KeyboardSafe, useKeyboardOpen } from '@/components/KeyboardSafe';
 import { Text, TextInput } from '@/components/Text';
 import { TitlePicker } from '@/components/TitlePicker';
 import { EmptyState, PressScale } from '@/components/ui';
-import { useChats, useChatVerdicts, useFriends, useFriendsSeen, useMessages, useSendMessage } from '@/hooks/data';
-import { newId, patchMessage, quoteOf, tickOf, time, useTyping } from '@/lib/chatLive';
+import { useChats, useChatVerdicts, useFriends, useFriendsSeen, useMessages } from '@/hooks/data';
+import { lookAt, newId, patchMessage, quoteOf, readLocally, tickOf, time, useTyping } from '@/lib/chatLive';
+import { hearRefusals, post } from '@/lib/outbox';
 import { repo } from '@/lib/repo';
 import type { ChatVerdict, Message, Outgoing } from '@/lib/types';
 import { useAuth } from '@/state/auth';
@@ -35,7 +36,6 @@ export default function ChatScreen() {
   const chats = useChats();
   const chat = chats.data?.find((c) => c.id === id);
   const messages = useMessages(id);
-  const send = useSendMessage(id);
   const friends = useFriends();
   const verdicts = useChatVerdicts(chat, messages.data);
   const seen = useFriendsSeen();
@@ -56,7 +56,7 @@ export default function ChatScreen() {
   const [photo, setPhoto] = useState<Message | null>(null);
   const [reacted, setReacted] = useState<Message | null>(null);
   const [flash, setFlash] = useState<{ id: string; n: number } | null>(null);
-  const list = useRef<FlatList<Message>>(null);
+  const list = useRef<FlatList>(null);
 
   // Only what you see counts as read: this chat on top, and the app in front.
   const focused = useIsFocused();
@@ -78,11 +78,29 @@ export default function ChatScreen() {
   }
   const placed = divider !== undefined;
   useEffect(() => {
+    if (!looking) return;
+    lookAt(id);
+    return () => lookAt('');
+  }, [id, looking]);
+  useEffect(() => {
     if (!id || !looking || !newest || !placed) return;
-    repo.markRead(id).then(() => qc.invalidateQueries({ queryKey: ['chats'] })).catch(() => {});
+    readLocally(qc, id);
+    // A burst of messages is one "read".
+    const t = setTimeout(() => repo.markRead(id).catch(() => {}), 150);
+    return () => clearTimeout(t);
   }, [id, looking, newest, placed, qc]);
 
-  const rows = useMemo(() => [...(messages.data ?? [])].reverse(), [messages.data]);
+  // The list is upside down: the next index is the older message. Dates are worked out once, not on every draw.
+  const rows = useMemo(() => {
+    const list = [...(messages.data ?? [])].reverse();
+    const days = list.map((m) => dayOf(m.createdAt));
+    return list.map((m, i) => {
+      const above = list[i + 1];
+      const below = list[i - 1];
+      const startsDay = !above || days[i + 1] !== days[i];
+      return { m, day: startsDay ? days[i] : null, first: !above || above.sender.id !== m.sender.id || startsDay, last: !below || below.sender.id !== m.sender.id || days[i - 1] !== days[i] };
+    });
+  }, [messages.data]);
   const receipts = chat?.receipts;
 
   // Older pages, as you scroll up.
@@ -131,16 +149,25 @@ export default function ChatScreen() {
     const far = e.nativeEvent.contentOffset.y > 400;
     if (far === away) return;
     setAway(far);
-    setAwayFrom(rows[0]?.id);
+    setAwayFrom(rows[0]?.m.id);
   };
-  const missed = away && awayFrom ? rows.slice(0, Math.max(0, rows.findIndex((m) => m.id === awayFrom))).filter((m) => !m.mine).length : 0;
+  const missed = away && awayFrom ? rows.slice(0, Math.max(0, rows.findIndex((r) => r.m.id === awayFrom))).filter((r) => !r.m.mine).length : 0;
   const toBottom = () => list.current?.scrollToOffset({ offset: 0, animated: true });
 
   const say = (out: Outgoing) => {
+    if (!profile) return;
     setError('');
-    send.mutate(out, { onError: (e) => setError(/slow down|only message friends|row-level/i.test(e.message) ? (/row-level/i.test(e.message) ? 'You cannot write in this chat anymore.' : e.message) : '') });
+    post(qc, id, out, profile);
+    // You answered, so nothing above is new anymore.
+    setDivider(null);
     if (away) toBottom();
   };
+  useEffect(() => {
+    hearRefusals((chatId, why) => {
+      if (chatId === id) setError(/row-level/i.test(why) ? 'You cannot write in this chat anymore.' : why || 'Not sent. Tap the message to try again.');
+    });
+    return () => hearRefusals(null);
+  }, [id]);
   const react = (m: Message, e: string) => {
     const was = m.reactions;
     patchMessage(qc, id, m.id, (x) => ({ ...x, reactions: [...(x.reactions ?? []).filter((r) => r.userId !== me), ...(e ? [{ userId: me, emoji: e }] : [])] }));
@@ -159,9 +186,9 @@ export default function ChatScreen() {
   const clearTop = useCallback(() => setTop({ reply: null, edit: null }), []);
 
   // Bubbles redraw only when their own message changes, so what they call must stay the same.
-  const latest = useRef({ jump, say });
+  const latest = useRef({ jump, say, react });
   useEffect(() => {
-    latest.current = { jump, say };
+    latest.current = { jump, say, react };
   });
   const act = useMemo<BubbleActions>(
     () => ({
@@ -174,8 +201,9 @@ export default function ChatScreen() {
       jump: (to) => latest.current.jump(to),
       photo: setPhoto,
       reactions: setReacted,
+      heart: (m) => latest.current.react(m, m.reactions?.some((r) => r.userId === me && r.emoji === '❤️') ? '' : '❤️'),
     }),
-    [],
+    [me],
   );
 
   const run = (p: Promise<unknown>, after?: () => void) => {
@@ -236,9 +264,13 @@ export default function ChatScreen() {
           ref={list}
           inverted
           data={rows}
-          keyExtractor={(m) => m.id}
+          keyExtractor={(r) => r.m.id}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
           contentContainerStyle={{ paddingVertical: 10 }}
+          windowSize={11}
+          maxToRenderPerBatch={14}
+          updateCellsBatchingPeriod={30}
           onScroll={onScroll}
           scrollEventThrottle={64}
           // Stay on the message you are reading when new ones come in below.
@@ -250,18 +282,9 @@ export default function ChatScreen() {
             list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
             setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: false }), 150);
           }}
-          renderItem={({ item, index }) => {
-            // The list is upside down: the next index is the older message.
-            const above = rows[index + 1];
-            const below = rows[index - 1];
-            const day = dayOf(item.createdAt);
-            const startsDay = !above || dayOf(above.createdAt) !== day;
-            const firstOfRun = !above || above.sender.id !== item.sender.id || startsDay;
-            const lastOfRun = !below || below.sender.id !== item.sender.id || dayOf(below.createdAt) !== day;
-            return (
-              <Bubble m={item} tick={item.mine && !item.deleted ? tickOf(item, receipts) : null} startsDay={startsDay ? day : null} fresh={divider?.id === item.id ? (divider.n === 1 ? '1 new message' : `${divider.n} new messages`) : undefined} showName={!!chat?.isGroup && !item.mine && firstOfRun} showFace={lastOfRun} flash={flash?.id === item.id ? flash.n : 0} act={act} me={me} members={item.item ? chat?.members : undefined} verdicts={item.item && verdicts.data ? (verdicts.data[item.item.id] ?? NO_VERDICTS) : undefined} />
-            );
-          }}
+          renderItem={({ item: { m, day, first, last } }) => (
+            <Bubble m={m} tick={m.mine && !m.deleted ? tickOf(m, receipts) : null} startsDay={day} fresh={divider && divider.id === m.id ? (divider.n === 1 ? '1 new message' : `${divider.n} new messages`) : undefined} group={!!chat?.isGroup} showName={!!chat?.isGroup && !m.mine && first} showFace={last} flash={flash && flash.id === m.id ? flash.n : 0} act={act} me={me} members={m.item ? chat?.members : undefined} verdicts={m.item && verdicts.data ? (verdicts.data[m.item.id] ?? NO_VERDICTS) : undefined} />
+          )}
           ListFooterComponent={older === 'loading' ? <ActivityIndicator color={colors.muted} style={{ marginVertical: 16 }} /> : undefined}
           ListEmptyComponent={
             <View style={{ transform: [{ scaleY: -1 }] }}>

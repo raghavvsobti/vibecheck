@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { showFromNotice } from './chatLive';
 import { safePath } from './noticePath';
 import { repo } from './repo';
-import type { NoticeStatus } from './types';
+import type { Notice, NoticeStatus } from './types';
 
 /** Notifications in the browser, through web push. The browser shows them even when the site is closed. */
 const ON = 'vibecheck-web-push';
@@ -60,13 +60,13 @@ export async function turnOnNotices(): Promise<NoticeStatus> {
   return noticeStatus();
 }
 
-export function startNotices(onNews: () => void): () => void {
+export function startNotices(onNews: (n?: Pick<Notice, 'url' | 'tag'>) => void): () => void {
   if (supported() && Notification.permission === 'granted' && flag.get()) connect().catch(() => {});
   // A push also reaches open pages through the service worker.
   const news = (e: MessageEvent) => {
     if (e.data?.type !== 'news') return;
     showFromNotice(e.data.notice, Date.now());
-    onNews();
+    onNews(e.data.notice);
   };
   if (supported()) navigator.serviceWorker.addEventListener('message', news);
   const stop = repo.onNotice(onNews);

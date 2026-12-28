@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet } from '@/components/ActionSheet';
@@ -13,7 +13,8 @@ import { Text, TextInput } from '@/components/Text';
 import { EmptyState, PressScale, RetryButton } from '@/components/ui';
 import { useChats, useFriendsSeen } from '@/hooks/data';
 import { useRefresh } from '@/hooks/refresh';
-import { tickOf, useTyping } from '@/lib/chatLive';
+import { loadMessages, tickOf, useTyping } from '@/lib/chatLive';
+import { draftOf } from '@/lib/chatStore';
 import { GONE } from '@/lib/chatText';
 import { tell } from '@/lib/dialog';
 import { repo } from '@/lib/repo';
@@ -34,7 +35,9 @@ function Row({ chat, seen, onHold }: { chat: Chat; seen?: Seen; onHold: (c: Chat
   const mine = !!chat.lastSenderId && !chat.members.some((m) => m.id === chat.lastSenderId);
   const tick = mine && chat.lastText && chat.lastText !== GONE ? tickOf({ createdAt: chat.lastAt }, chat.receipts) : null;
   const typing = typists.length ? (chat.isGroup ? `${chat.members.find((m) => m.id === typists[0])?.displayName.split(' ')[0] ?? 'Someone'} is typing…` : 'typing…') : null;
-  const preview = typing ?? (chat.lastText ? `${who ? `${who}: ` : ''}${chat.lastText}` : chat.isGroup ? 'Group started. Say hi.' : 'Say hi.');
+  // What you wrote and did not send yet.
+  const draft = typing || fresh ? '' : draftOf(chat.id);
+  const preview = typing ?? (draft ? `Draft: ${draft}` : null) ?? (chat.lastText ? `${who ? `${who}: ` : ''}${chat.lastText}` : chat.isGroup ? 'Group started. Say hi.' : 'Say hi.');
   return (
     <PressScale haptic={false} onPress={() => router.push(`/chats/${chat.id}`)} onLongPress={() => onHold(chat)} accessibilityRole="button" accessibilityHint="Hold to pin or mute" accessibilityLabel={`${chatTitle(chat)}${fresh ? `, ${chat.unread} new` : ''}${seen?.online ? ', online' : ''}, ${tick ? `${tickWords[tick]}: ` : ''}${preview}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
       <View>
@@ -44,8 +47,8 @@ function Row({ chat, seen, onHold }: { chat: Chat; seen?: Seen; onHold: (c: Chat
       <View style={{ flex: 1, gap: 3 }}>
         <Text numberOfLines={1} style={{ fontSize: 17, fontWeight: fresh ? '700' : '600', color: colors.text }}>{chatTitle(chat)}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          {tick && !typing ? <Ticks tick={tick} on={colors.bg} color={colors.muted} size={17} /> : null}
-          <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: fresh || typing ? '600' : '400', color: typing ? colors.ok : fresh ? colors.text : colors.muted }}>{preview}</Text>
+          {tick && !typing && !draft ? <Ticks tick={tick} on={colors.bg} color={colors.muted} size={17} /> : null}
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: fresh || typing ? '600' : '400', color: typing ? colors.ok : draft ? colors.link : fresh ? colors.text : colors.muted }}>{preview}</Text>
         </View>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 5 }}>
@@ -77,6 +80,12 @@ export default function Chats() {
   const [open, setOpen] = useState(false);
   const words = q.trim().toLowerCase();
   const list = (chats.data ?? []).filter((c) => !words || chatTitle(c).toLowerCase().includes(words) || c.members.some((m) => m.displayName.toLowerCase().includes(words)) || c.lastText?.toLowerCase().includes(words));
+  // Coming back from a chat shows its draft. Opening one of the top chats takes no wait.
+  const focused = useIsFocused();
+  const top = (chats.data ?? []).slice(0, 5).map((c) => c.id).join();
+  useEffect(() => {
+    if (focused) top.split(',').filter(Boolean).forEach((id) => { if (!qc.getQueryData(['messages', id])) qc.prefetchQuery({ queryKey: ['messages', id], queryFn: () => loadMessages(qc, id) }); });
+  }, [focused, top, qc]);
   const change = (p: Promise<unknown>) => p.catch(() => tell('That did not work', 'Check your connection and try again.')).finally(() => qc.invalidateQueries({ queryKey: ['chats'] }));
   const hold = useCallback((c: Chat) => {
     setHeld(c);
@@ -96,6 +105,7 @@ export default function Chats() {
       </View>
       <FlatList
         data={list}
+        extraData={focused}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           (chats.data?.length ?? 0) > 4 ? (

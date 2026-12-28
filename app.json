@@ -21,7 +21,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.raghavvsobti.vibecheck"
+      "package": "com.raghavvsobti.vibecheck",
+      "allowBackup": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -48,7 +49,7 @@
         "expo-image-picker",
         {
           "photosPermission": "VibeCheck uses your photos so you can pick a profile picture.",
-          "cameraPermission": false,
+          "cameraPermission": "VibeCheck uses the camera when you take a photo for a chat.",
           "microphonePermission": "VibeCheck uses the microphone when you record a voice message."
         }
       ],

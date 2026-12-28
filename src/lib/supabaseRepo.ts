@@ -8,6 +8,7 @@ import type { Repo } from './repoTypes';
 import { getNear } from './near';
 import { GONE, mediaName } from './chatText';
 import { listen } from './live';
+import { NoSignal } from './noSignal';
 import { supabase } from './supabase';
 import {
   listKindFor,
@@ -797,16 +798,15 @@ export const supabaseRepo: Repo = {
     const me = await uid();
     const rows = (check(await sb().rpc('chat_list')) ?? []) as any[];
     if (!rows.length) return [];
-    const members = async () => {
-      const m = check(await sb().from('chat_members').select('chat_id,user_id,last_delivered_at,last_read_at').in('chat_id', rows.map((r) => r.chat_id))) as any[];
-      return [m, await profilesByIds(m.map((x) => x.user_id))] as const;
-    };
-    const [[mem, people], items] = await Promise.all([members(), itemsByIds(rows.filter((r) => !r.last_body && r.last_item).map((r) => r.last_item))]);
+    const [mem, items] = await Promise.all([
+      sb().from('chat_members').select('chat_id,user_id,last_delivered_at,last_read_at,profile:profiles(*)').in('chat_id', rows.map((r) => r.chat_id)).then((r) => check(r) as any[]),
+      itemsByIds(rows.filter((r) => !r.last_body && r.last_item).map((r) => r.last_item)),
+    ]);
     return rows.map((r): Chat => ({
       id: r.chat_id,
       isGroup: !!r.is_group,
       name: r.name ?? undefined,
-      members: mem.filter((m) => m.chat_id === r.chat_id && m.user_id !== me).map((m) => people.get(m.user_id)).filter((p): p is Profile => !!p),
+      members: mem.filter((m) => m.chat_id === r.chat_id && m.user_id !== me && m.profile).map((m) => toProfile(m.profile)),
       receipts: mem.filter((m) => m.chat_id === r.chat_id && m.user_id !== me).map((m) => ({ userId: m.user_id, deliveredAt: m.last_delivered_at, readAt: m.last_read_at })),
       lastId: r.last_id ?? undefined,
       muted: !!r.muted,
@@ -843,7 +843,9 @@ export const supabaseRepo: Repo = {
     return (await toMessages(check(await sb().from('messages').select(MESSAGE).eq('chat_id', chatId).ilike('body', `%${like}%`).order('created_at', { ascending: false }).limit(50)) as any[])).reverse();
   },
   async sendMessage(chatId, out) {
-    const me = await uid();
+    const me = await uid().catch((e) => {
+      throw e.message === 'Not signed in' ? e : new NoSignal(e.message);
+    });
     const { id, media } = out;
     let path: string | null = null;
     if (media) {
@@ -854,6 +856,7 @@ export const supabaseRepo: Repo = {
         ? await sb().storage.from('chat').copy(media.path, path)
         : await sb().storage.from('chat').upload(path, Platform.OS === 'web' ? await (await fetch(media.url!)).arrayBuffer() : await new File(media.url!).arrayBuffer(), { contentType: type });
       // A second try finds the file already there.
+      if (up.error && /network|fetch|timed? ?out|abort/i.test(`${up.error.name} ${up.error.message}`)) throw new NoSignal(up.error.message);
       if (up.error && !/exists|duplicate/i.test(up.error.message)) throw new Error(media.kind === 'image' ? 'The photo did not upload. Try again.' : 'The voice message did not upload. Try again.');
     }
     const row = {
@@ -864,6 +867,7 @@ export const supabaseRepo: Repo = {
     let r = await send();
     // No answer. The message carries its own id, so a second try cannot post it twice.
     if (r.error && !r.error.code) r = await send();
+    if (r.error && !r.error.code) throw new NoSignal(r.error.message);
     // The first try did arrive after all.
     if (r.error?.code === '23505') return (check(await sb().from('messages').select('created_at').eq('id', id).single()) as any).created_at;
     return (check(r) as any).created_at;

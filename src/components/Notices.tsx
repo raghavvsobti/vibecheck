@@ -24,7 +24,10 @@ export function NoticeListener() {
   const me = profile?.id;
   useEffect(() => {
     if (!me || demo) return;
-    return startNotices(() => FRESH.forEach((k) => qc.invalidateQueries({ queryKey: [k] })));
+    // The chat has its own live connection with the message in it. Refreshing the whole app for each one costs data and battery.
+    return startNotices((n) => {
+      if (!n?.url.startsWith('/chats/') || n.tag.startsWith('pick-')) FRESH.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    });
   }, [me, demo, qc]);
   useEffect(() => {
     if (!profile || demo) return;

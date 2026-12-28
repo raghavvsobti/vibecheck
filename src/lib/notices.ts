@@ -146,7 +146,7 @@ async function connect() {
 }
 
 /** Runs while you are signed in. `onNews` refreshes the screens. Returns a function that stops it. */
-export function startNotices(onNews: () => void): () => void {
+export function startNotices(onNews: (n?: Pick<Notice, 'url' | 'tag'>) => void): () => void {
   let alive = true;
   const setUp = async () => {
     await makeChannel();
@@ -162,7 +162,7 @@ export function startNotices(onNews: () => void): () => void {
 
   const stop = repo.onNotice(async (n) => {
     if (!alive) return;
-    onNews();
+    onNews(n);
     const p = await Notifications.getPermissionsAsync().catch(() => null);
     if (p?.granted && !(await AsyncStorage.getItem(TOKEN))) await show(n).catch(() => {});
     // With push, the background check still looks at this one, in case the push did not arrive. In the app you have seen it.
@@ -177,7 +177,8 @@ export function startNotices(onNews: () => void): () => void {
   // A push that lands while the app is open: show what it is about, too.
   const arrived = Notifications.addNotificationReceivedListener((n) => {
     fromNotice(n);
-    onNews();
+    const url = n.request.content.data?.url;
+    onNews(typeof url === 'string' ? { url, tag: n.request.identifier } : undefined);
   });
   const rotated = Notifications.addPushTokenListener(() => connect().catch(() => {}));
   return () => {
