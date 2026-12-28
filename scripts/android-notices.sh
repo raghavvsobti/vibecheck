@@ -128,7 +128,9 @@ adb shell input keyevent BACK; sleep 1
 set -- $(where 'sent while asleep, '); [ $# = 4 ] && adb shell input swipe $((($1 + $3) / 2)) $((($2 + $4) / 2)) $((($1 + $3) / 2)) $((($2 + $4) / 2)) 700; sleep 2; shot 13-menu
 sees 'Forward'; ok "holding a message opens its menu" $?
 adb shell input keyevent BACK; sleep 2
-press 'Record a voice message'; sleep 4; shot 14-recording; press 'Send voice message'; sleep 5; shot 15-voice
+# The clock keeps ticking, so the screen never holds still long enough to be read. The send button is where the microphone was.
+set -- $(where 'Record a voice message'); MIC="$((($1 + $3) / 2)) $((($2 + $4) / 2))"
+adb shell input tap $MIC; sleep 4; shot 14-recording; adb shell input tap $MIC; sleep 6; shot 15-voice
 curl -fsS $S/test/calls | jq -e '[.[] | select(.path | test("object/chat/.*m4a"))][0].bytes > 1000' >/dev/null; ok "a voice message records and uploads" $?
 sees 'Play voice message'; ok "and shows in the chat" $?
 # A shared title: the card asks whether you watched it, and one tap logs it.
@@ -179,7 +181,8 @@ curl -fsS $S/test/calls | jq -c '[.[] | select(.path | endswith("answer_doing"))
 curl -fsS $S/test/calls | jq -e '[.[] | select((.path | endswith("answer_doing")) and .body.v == "loved")] | length == 1' >/dev/null; ok "one tap on the notification logs it, once" $?
 ! showing "How was Adhure"; ok "and the question goes away" $?
 adb shell cmd statusbar collapse; sleep 1
-adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 15
+adb shell am start -a android.intent.action.VIEW -d "vibecheck:/$CHAT" $PKG >/dev/null; sleep 15; shot 30-link
+sees 'sent while asleep'; ok "a link opens its chat right after an answer from the notification" $?
 # 10. No signal: the message waits. Close the app, get the signal back, open it: it goes by itself, and the chat was there all along.
 # Without the cut, a line already open keeps working and the message goes out.
 adb reverse --remove tcp:54399; curl -s -X POST "$S/test/cut"; sleep 2

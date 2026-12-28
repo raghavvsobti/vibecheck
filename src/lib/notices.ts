@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundTask from 'expo-background-task';
@@ -307,6 +307,22 @@ const early = Notifications.getLastNotificationResponse();
 if (early) tapped(early);
 
 /** Tapping a notification opens the right screen, also when the tap is what started the app. */
+let linkChecked = false;
+/**
+ * Android gets a fraction of a second at start to say which link opened the app. On a busy phone it is late, and the app
+ * shows Home. This asks again without a hurry.
+ */
+async function lostLink(go: (path: string) => void) {
+  if (Platform.OS !== 'android' || linkChecked) return;
+  linkChecked = true;
+  const url = await Linking.getInitialURL();
+  // Friend invites come this way too.
+  const m = url?.match(/^vibecheck:\/\/+((?:chats|item|friend|invite|party)\/[\w-]+)$/);
+  if (!m) return;
+  await new Promise((r) => setTimeout(r, 800));
+  if (here === '/') go(`/${m[1]}`);
+}
+
 export function useNoticeTaps() {
   useEffect(() => {
     const go = (url: string) => {
@@ -324,6 +340,7 @@ export function useNoticeTaps() {
     const look = () => saved().catch(() => {});
     open = go;
     look();
+    lostLink(go).catch(() => {});
     // The other copy may still be writing it down.
     const again = [setTimeout(look, 700), setTimeout(look, 2500)];
     const state = AppState.addEventListener('change', (s) => {
