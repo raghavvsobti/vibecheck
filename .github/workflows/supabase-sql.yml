@@ -111,3 +111,12 @@ jobs:
           # Counts only: which screens notifications opened today, and whether anything would keep the reader from seeing the message.
           ./run.sh "select n.kind, split_part(n.url, '/', 2) as opens, count(*) as sent, count(n.pushed_at) as pushed, count(m.id) as with_message, count(cm.user_id) as reader_in_chat, count(*) filter (where m.id is not null and public.has_blocked(m.sender, n.user_id)) as sender_hidden from public.notices n left join public.messages m on m.id = n.message_id left join public.chat_members cm on cm.chat_id = m.chat_id and cm.user_id = n.user_id where n.created_at > now() - interval '24 hours' group by 1, 2"
           ./run.sh "select count(*) as picks, count(message) filter (where message <> '') as picks_with_note from public.recommendations where created_at > now() - interval '24 hours'"
+
+      # How fast is a chat message on the server itself? Timings only, no message text.
+      - name: Speed check
+        run: |
+          curl -sS "https://api.supabase.com/v1/projects/$REF" -H "Authorization: Bearer $TOKEN" | jq -c '{region}'
+          ./run.sh "select left(regexp_replace(query, '\s+', ' ', 'g'), 90) as what, calls, round(mean_exec_time::numeric, 1) as avg_ms, round(max_exec_time::numeric) as max_ms, round(stddev_exec_time::numeric, 1) as spread_ms from extensions.pg_stat_statements where query ilike '%pgrst%' and (query ilike '%\"messages\"%' or query ilike '%mark_read%' or query ilike '%set_typing%' or query ilike '%mark_delivered%' or query ilike '%chat_list%' or query ilike '%i_am%' or query ilike '%chat_members%') order by calls desc limit 14" || true
+          ./run.sh "select count(*) filter (where state = 'active') as active, count(*) as connections, current_setting('max_connections') as max, count(*) filter (where wait_event_type = 'Lock') as waiting_on_locks, max(extract(epoch from now() - xact_start))::int as oldest_tx_s from pg_stat_activity" || true
+          ./run.sh "select deadlocks, conflicts, round(100.0 * blks_hit / nullif(blks_hit + blks_read, 0), 1) as cache_pct from pg_stat_database where datname = current_database()" || true
+          for i in 1 2 3 4 5; do curl -sS -o /dev/null -w 'data API: connect %{time_connect}s, tls %{time_appconnect}s, answer %{time_total}s, http/%{http_version}\n' "https://$REF.supabase.co/rest/v1/items?select=id&limit=1" -H "apikey: $ANON"; done
