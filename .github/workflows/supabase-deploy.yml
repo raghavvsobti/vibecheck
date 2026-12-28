@@ -68,6 +68,13 @@ jobs:
             echo "No optional API keys set. Search uses the free sources."
           fi
 
+      - name: Check the Firebase keys
+        if: env.FIREBASE_SERVICE_ACCOUNT_JSON != ''
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/check-firebase.mjs
+
       - name: Deploy the search function
         run: supabase functions deploy media --project-ref "$REF" --use-api --yes
 

@@ -1,11 +1,12 @@
 name: Android notifications
 
 # Signs in to a stand-in server on an emulator, closes the app, and checks that a friend's pick still shows up as a notification.
+# The "push" half does the same with a real notification through Firebase. It needs the two Firebase secrets, see docs/push.md.
 # It never publishes an APK. Screenshots and logs are in the "android-notices" artifact of the run.
 on:
   push:
     branches: [main, 'check/**']
-    paths: ['src/lib/notices.ts', 'src/components/Notices.tsx', 'index.js', 'package.json', 'scripts/android-notices.sh', 'scripts/fake-supabase.mjs', '.github/workflows/android-notices.yml']
+    paths: ['src/lib/notices.ts', 'src/components/Notices.tsx', 'index.js', 'package.json', 'scripts/android-notices.sh', 'scripts/android-push.sh', 'scripts/check-firebase.mjs', 'scripts/fake-supabase.mjs', '.github/workflows/android-notices.yml']
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  keys:
+    name: Firebase keys
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-firebase.mjs
+
   emulator:
+    name: Emulator, ${{ matrix.mode }}
+    # Runs also when the keys are missing: the part without Firebase needs none.
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [notices, push]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -48,6 +69,15 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Add Firebase
+        if: matrix.mode == 'push'
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          [ -n "$GOOGLE_SERVICES_JSON" ] || { echo "::error::No GOOGLE_SERVICES_JSON secret"; exit 1; }
+          echo "$GOOGLE_SERVICES_JSON" > google-services.json
+          node -e "const f='app.json',j=require('./'+f);j.expo.android.googleServicesFile='./google-services.json';require('fs').writeFileSync(f,JSON.stringify(j,null,2)+'\n')"
 
       - name: Generate native Android project
         run: |
@@ -87,6 +117,9 @@ jobs:
 
       - name: Close the app and send a pick
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GOOGLE_SERVICES_JSON: ${{ matrix.mode == 'push' && secrets.GOOGLE_SERVICES_JSON || '' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ matrix.mode == 'push' && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
         with:
           api-level: 34
           target: google_apis
@@ -94,11 +127,11 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 4096
-          script: bash scripts/android-notices.sh
+          script: bash scripts/android-${{ matrix.mode }}.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-notices
+          name: android-${{ matrix.mode }}
           path: shots/
           retention-days: 14
