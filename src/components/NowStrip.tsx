@@ -38,7 +38,7 @@ export function NowStrip() {
   if (!data) return null;
   return (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
+      <View style={{ gap: 10 }}>
         {data.mine ? (
           <Mine d={data.mine} />
         ) : (
@@ -46,20 +46,24 @@ export function NowStrip() {
             <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
               <Ionicons name="add" size={22} color={colors.text} />
             </View>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{"I'm on..."}</Text>
               <Text style={{ fontSize: 13, color: colors.muted }}>Watching, eating, visiting</Text>
             </View>
           </PressScale>
         )}
-        {data.friends.map((d) => (
-          <PressScale key={d.id} haptic={false} onPress={() => router.push(`/item/${d.item.id}`)} accessibilityRole="button" accessibilityLabel={`${d.user.displayName} is ${doingWord[d.item.category]} ${d.item.title}`} style={{ height: 68, maxWidth: 270, borderRadius: 22, paddingLeft: 10, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card }}>
-            <Avatar initials={initials(d.user.displayName)} color={avatarColor(d.user.id)} uri={d.user.avatarUrl} size={40} />
-            <Words top={`${d.user.displayName.split(' ')[0]} is ${doingWord[d.item.category]}`} title={d.item.title} />
-            <Poster item={d.item} width={36} height={52} radius={9} />
-          </PressScale>
-        ))}
-      </ScrollView>
+        {data.friends.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
+            {data.friends.map((d) => (
+              <PressScale key={d.id} haptic={false} onPress={() => router.push(`/item/${d.item.id}`)} accessibilityRole="button" accessibilityLabel={`${d.user.displayName} is ${doingWord[d.item.category]} ${d.item.title}`} style={{ height: 68, maxWidth: 270, borderRadius: 22, paddingLeft: 10, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card }}>
+                <Avatar initials={initials(d.user.displayName)} color={avatarColor(d.user.id)} uri={d.user.avatarUrl} size={40} />
+                <Words top={`${d.user.displayName.split(' ')[0]} is ${doingWord[d.item.category]}`} title={d.item.title} />
+                <Poster item={d.item} width={36} height={52} radius={9} />
+              </PressScale>
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
       <Modal visible={picking} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setPicking(false)}>
         <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 8, paddingHorizontal: 16, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -98,7 +102,7 @@ function Mine({ d }: { d: Doing }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <PressScale onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`You are ${doingWord[d.item.category]} ${d.item.title}. Tap when you are done.`} style={{ height: 68, maxWidth: 290, borderRadius: 22, paddingLeft: 8, paddingRight: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.accent }}>
+      <PressScale onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`You are ${doingWord[d.item.category]} ${d.item.title}. Tap when you are done.`} style={{ height: 68, borderRadius: 22, paddingLeft: 8, paddingRight: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.accent }}>
         <Poster item={d.item} width={36} height={52} radius={9} />
         <Words top={`You are ${doingWord[d.item.category]}, ${since(d.startedAt)}`} title={d.item.title} on={colors.onAccent} />
       </PressScale>
