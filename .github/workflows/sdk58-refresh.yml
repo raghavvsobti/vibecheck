@@ -23,6 +23,7 @@ jobs:
       - run: npx expo install expo-asset --npm
       - run: npx expo install --fix --npm
       - run: npm ci
+      - run: npm audit --json | node -e "let a=JSON.parse(require('fs').readFileSync(0)); for(let [k,v] of Object.entries(a.vulnerabilities)) console.log('AuditFinding', k,v.severity,v.fixAvailable)"
       - run: npx --yes expo-doctor
       - run: npm run typecheck && npm run lint && npm run check:play
       - name: Commit validated dependency files only
