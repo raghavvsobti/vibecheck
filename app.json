@@ -33,6 +33,7 @@
       "nextflix"
     ],
     "plugins": [
+      "expo-asset",
       [
         "expo-router",
         {
