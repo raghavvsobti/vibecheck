@@ -1,0 +1,53 @@
+name: Play release checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app.config.js'
+      - 'metro.config.js'
+      - 'eas.json'
+      - 'package.json'
+      - 'src/**'
+      - 'supabase/**'
+      - 'landing/**'
+      - 'scripts/*play*'
+      - '.github/workflows/play-readiness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:play
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Export Play Android bundle and inspect source map
+        env:
+          EXPO_PUBLIC_DISTRIBUTION: play
+        run: |
+          npx expo export --platform android --output-dir play-export --source-maps
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const found = [];
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
+              const file = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(file);
+              else if (file.endsWith('.map')) found.push(JSON.parse(fs.readFileSync(file,'utf8')));
+            }
+          }
+          walk('play-export');
+          const sources = found.flatMap(m => m.sources || []);
+          if (!sources.some(s => /appUpdate\.play\.ts$/.test(s)) || sources.some(s => /\/appUpdate\.ts$/.test(s))) {
+            throw Error('Play export must contain the no-op updater and no sideload updater');
+          }
+          NODE

@@ -193,7 +193,7 @@ export default function MapScreen() {
     setNote('');
     const ok = await setSharing(!sharing);
     setBusy(false);
-    if (!ok) setNote('Location is off for VibeCheck. Allow it in your phone settings to share.');
+    if (!ok) setNote('Location sharing is unavailable. Check your account eligibility, connection and phone permissions.');
     else {
       setNote(sharing ? 'Ghost mode. Friends no longer see you.' : 'Friends now see the area you are in while the app is open.');
       liveQ.refetch();

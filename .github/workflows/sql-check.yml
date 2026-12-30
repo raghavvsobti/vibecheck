@@ -6,6 +6,10 @@ on:
     branches: [main, 'check/**']
     paths: ['supabase/*.sql', '.github/workflows/sql-check.yml']
 
+  pull_request:
+    branches: [main]
+    paths: ['supabase/*.sql', 'scripts/*safety*.sql', '.github/workflows/sql-check.yml']
+
 permissions:
   contents: read
 
@@ -29,3 +33,4 @@ jobs:
           q scripts/sql-stubs.sql
           q supabase/schema.sql
           for round in 1 2; do for f in supabase/upgrade-*.sql supabase/grants.sql; do echo "$round $f"; q "$f"; done; done
+          q scripts/play-safety-test.sql

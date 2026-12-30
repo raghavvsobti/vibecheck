@@ -1,3 +1,4 @@
+import { openReport } from '@/lib/safety';
 import { repo } from '@/lib/repo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -78,6 +79,7 @@ export default function FriendProfile() {
             },
           },
         ];
+  if (!isSelf && repo.mode === 'supabase') moreOptions.unshift({ label: 'Report account', icon: 'flag-outline', onPress: () => openReport('profile', profile.id) });
   const first = isSelf ? 'Your' : `${profile.displayName.split(' ')[0]}'s`;
   const items = list.data ?? [];
 

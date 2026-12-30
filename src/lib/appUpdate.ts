@@ -20,7 +20,7 @@ const LATER_KEY = 'vibecheck-update-later';
 /** GitHub allows 60 unsigned calls an hour per network. One check every 30 minutes stays far below that. */
 const EVERY = 30 * 60 * 1000;
 
-export const updatesSupported = Platform.OS === 'android' && BUILD > 0;
+export const updatesSupported = Platform.OS === 'android' && BUILD > 0 && process.env.EXPO_PUBLIC_DISTRIBUTION !== 'play';
 
 export type Release = { build: number; url: string; size: number };
 export type UpdateState =
@@ -76,6 +76,7 @@ const apkFile = (build: number) => new File(Paths.cache, `vibecheck-${build}.apk
 
 /** Download the APK, then open Android's installer. Android asks once to allow installs from VibeCheck. */
 export async function installUpdate() {
+  if (!updatesSupported) return;
   if (state.phase !== 'available' && state.phase !== 'failed' && state.phase !== 'installing') return;
   const release = state.release;
   const file = apkFile(release.build);

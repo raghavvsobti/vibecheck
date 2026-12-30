@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -79,6 +80,7 @@ export default function StoryScreen() {
               <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: fg, opacity: 0.8 }}>{`${verbFor[c.item.category]}, ${timeAgo(c.createdAt)}`}</Text>
             </View>
           </PressScale>
+          <ReportButton kind="checkin" id={c.id} owner={c.user.id} compact color={fg} />
           <PressScale onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}>
             <Ionicons name="close" size={22} color={fg} />
           </PressScale>

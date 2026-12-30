@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
@@ -386,6 +387,7 @@ function Verdicts({ data }: { data: NonNullable<ReturnType<typeof useItemDetails
               <Text style={{ fontWeight: '600', color: colors.text }}>{n.user.displayName.split(' ')[0]}</Text>
               {`, ${verdictLabel[n.verdict]}\n${n.note ?? ''}`}
             </Text>
+            <ReportButton kind="checkin" id={n.id} owner={n.user.id} compact />
           </View>
         </View>
       ))}

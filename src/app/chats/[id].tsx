@@ -1,3 +1,4 @@
+import { openReport } from '@/lib/safety';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
@@ -245,6 +246,7 @@ export default function ChatScreen() {
         { label: chat.muted ? 'Unmute' : 'Mute', icon: chat.muted ? 'notifications-outline' : 'notifications-off-outline', onPress: () => setPref({ muted: !chat.muted }) },
         { label: chat.photo ? 'Change group photo' : 'Add a group photo', icon: 'image-outline', onPress: groupPhoto },
         ...(chat.photo ? [{ label: 'Remove group photo', icon: 'close-circle-outline' as const, onPress: () => run(repo.setGroupPhoto(id, null)) }] : []),
+        ...(repo.mode === 'supabase' ? [{ label: 'Report group', icon: 'flag-outline' as const, onPress: () => openReport('chat', id) }] : []),
         { label: 'Rename group', icon: 'pencil-outline', onPress: () => { setNewName(chat.name ?? ''); setRenaming(true); } },
         { label: 'Leave group', icon: 'exit-outline', destructive: true, onPress: () => run(repo.leaveChat(id), () => router.back()), confirm: { title: 'Leave this group?', message: 'You stop getting its messages. A member can add you back.', action: 'Leave' } },
       ]

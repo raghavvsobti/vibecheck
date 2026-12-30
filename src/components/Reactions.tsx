@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton';
 import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -62,6 +63,7 @@ export const Reactions = memo(function Reactions({ checkIn, readOnly }: { checkI
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <Pill kind="same" count={r.same} on={r.mine === 'same'} onPress={() => tap('same')} />
       <Pill kind="noway" count={r.noway} on={r.mine === 'noway'} onPress={() => tap('noway')} />
+      <ReportButton kind="checkin" id={checkIn.id} owner={checkIn.user.id} compact />
     </View>
   );
 });

@@ -347,6 +347,16 @@ export const supabaseRepo: Repo = {
     await sb().auth.signOut();
   },
   async deleteAccount() {
+    // Remove actual Storage objects, not just metadata, before deleting the identity.
+    for (;;) {
+      const rows = check(await sb().rpc('my_storage_paths')) as { bucket: string; path: string }[];
+      if (!rows.length) break;
+      for (const bucket of [...new Set(rows.map(r => r.bucket))]) {
+        const paths = rows.filter(r => r.bucket === bucket).map(r => r.path);
+        const removed = check(await sb().storage.from(bucket).remove(paths));
+        if (!removed || removed.length !== paths.length) throw new Error('Some files could not be removed. Please retry account deletion.');
+      }
+    }
     check(await sb().rpc('delete_my_account'));
     await sb().auth.signOut();
   },

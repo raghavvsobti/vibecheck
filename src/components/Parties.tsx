@@ -1,3 +1,5 @@
+import { openReport } from '@/lib/safety';
+import { repo } from '@/lib/repo';
 import { shareText as shareLine } from '@/lib/share';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -164,6 +166,7 @@ function PartyCard({ party: p }: { party: Party }) {
         options={[
           { label: 'Share invite card', icon: 'image-outline', onPress: shareCard },
           { label: 'Share as text', icon: 'logo-whatsapp', onPress: shareText },
+          ...(p.me !== 'host' && repo.mode === 'supabase' ? [{ label: 'Report plan', icon: 'flag-outline' as const, onPress: () => openReport('party', p.id) }] : []),
           ...(p.me !== 'host' ? [] : [{
             label: 'Cancel plan',
             icon: 'close-circle-outline' as const,

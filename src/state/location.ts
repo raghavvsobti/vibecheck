@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { useAuth } from '@/state/auth';
+import { supabase } from '@/lib/supabase';
 import { repo } from '@/lib/repo';
 
 const KEY = 'vibecheck-share-location';
@@ -32,20 +34,25 @@ export async function currentSpot(ask: boolean): Promise<Spot | null> {
  */
 export function useShareLocation(): [boolean, (on: boolean) => Promise<boolean>] {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['pref', KEY], queryFn: async () => (await AsyncStorage.getItem(KEY)) === '1', staleTime: Infinity });
+  const { profile, demo } = useAuth();
+  const key = KEY + ':' + (profile?.id || 'none');
+  const { data } = useQuery({ queryKey: ['pref', key], queryFn: async () => (await AsyncStorage.getItem(key)) === '1', staleTime: Infinity, enabled: !!profile });
+  const eligibility = useQuery({ queryKey: ['share-eligibility', profile?.id], enabled: !!profile, queryFn: async () => demo ? true : (await supabase?.rpc('can_share_live_location'))?.data === true, staleTime: 30000 });
+  const allowed = eligibility.data === true;
   const set = async (on: boolean) => {
     if (on) {
+      if (!allowed) return false;
       const at = await currentSpot(true);
       if (!at) return false;
-      await repo.shareLocation({ lat: blur(at.lat), lon: blur(at.lon) }).catch(() => {});
+      try { await repo.shareLocation({ lat: blur(at.lat), lon: blur(at.lon) }); } catch { return false; }
     } else {
-      await repo.shareLocation(null).catch(() => {});
+      try { await repo.shareLocation(null); } catch { return false; }
     }
-    qc.setQueryData(['pref', KEY], on);
-    await AsyncStorage.setItem(KEY, on ? '1' : '0').catch(() => {});
+    qc.setQueryData(['pref', key], on);
+    await AsyncStorage.setItem(key, on ? '1' : '0').catch(() => {});
     return true;
   };
-  return [!!data, set];
+  return [!!profile && allowed && !!data, set];
 }
 
 /** While the app is open and sharing is on, refresh your spot every few minutes. Nothing runs in the background. */
