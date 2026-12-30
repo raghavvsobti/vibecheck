@@ -7,6 +7,7 @@ create table if not exists private.community_consent (
   version text not null,
   accepted_at timestamptz not null default now()
 );
+alter table private.community_consent add column if not exists age_band text check (age_band in ('13-15','16-17','18+'));
 create table if not exists private.community_reports (
   id uuid primary key default gen_random_uuid(),
   reporter_id uuid references auth.users(id) on delete set null,
@@ -28,15 +29,22 @@ revoke all on private.community_reports, private.community_consent from public, 
 
 create or replace function public.community_terms_status()
 returns text language sql stable security definer set search_path = pg_catalog, public, private as $$
-  select version from private.community_consent where user_id = auth.uid()
-$$;
-create or replace function public.accept_community_terms(terms_version text)
+  select version from private.community_consent where user_id = auth.uid() and age_band is not null
+$;
+drop function if exists public.accept_community_terms(text);
+create or replace function public.accept_community_terms(terms_version text, declared_age_band text)
 returns void language plpgsql security definer set search_path = pg_catalog, public, private as $$
 begin
   if auth.uid() is null then raise exception 'Sign in required'; end if;
   if terms_version is distinct from '2026-12-30' then raise exception 'Update your app to read the current terms'; end if;
-  insert into private.community_consent(user_id,version) values(auth.uid(),terms_version)
-  on conflict(user_id) do update set version=excluded.version,accepted_at=now();
+  if declared_age_band is null or declared_age_band not in ('13-15','16-17','18+') then raise exception 'Age eligibility required'; end if;
+  -- Preserve the original band: a minor cannot promote their account by re-accepting terms.
+  insert into private.community_consent(user_id,version,age_band) values(auth.uid(),terms_version,declared_age_band)
+  on conflict(user_id) do update set version=excluded.version,accepted_at=now(),age_band=coalesce(private.community_consent.age_band,excluded.age_band);
+  if exists(select 1 from private.community_consent where user_id=auth.uid() and age_band <> '18+') then
+    update public.profiles set is_public=false where id=auth.uid();
+    delete from public.live_locations where user_id=auth.uid();
+  end if;
 end
 $$;
 
@@ -117,5 +125,36 @@ begin
   delete from auth.users where id=me;
 end
 $$;
-revoke all on function public.community_terms_status(),public.accept_community_terms(text),public.submit_community_report(text,uuid,text,text),public.my_storage_paths(),public.delete_my_account() from public,anon;
-grant execute on function public.community_terms_status(),public.accept_community_terms(text),public.submit_community_report(text,uuid,text,text),public.my_storage_paths(),public.delete_my_account() to authenticated;
+revoke all on function public.community_terms_status(),public.accept_community_terms(text,text),public.submit_community_report(text,uuid,text,text),public.my_storage_paths(),public.delete_my_account() from public,anon;
+grant execute on function public.community_terms_status(),public.accept_community_terms(text,text),public.submit_community_report(text,uuid,text,text),public.my_storage_paths(),public.delete_my_account() to authenticated;
+
+-- Server-side restrictions for teen and unclassified accounts. These apply even to old clients.
+create or replace function public.can_share_live_location() returns boolean language sql stable security definer
+set search_path=pg_catalog,private as $$
+  select exists(select 1 from private.community_consent where user_id=auth.uid() and age_band='18+' and version='2026-12-30')
+$$;
+revoke all on function public.can_share_live_location() from public,anon;
+grant execute on function public.can_share_live_location() to authenticated;
+drop policy if exists "share own location" on public.live_locations;
+create policy "share own location" on public.live_locations for insert to authenticated
+with check (user_id=auth.uid() and public.can_share_live_location());
+drop policy if exists "update own location" on public.live_locations;
+create policy "update own location" on public.live_locations for update to authenticated
+using (user_id=auth.uid() and public.can_share_live_location())
+with check (user_id=auth.uid() and public.can_share_live_location());
+-- Remove previously published spots where no adult age band was recorded.
+delete from public.live_locations l where not exists (select 1 from private.community_consent c where c.user_id=l.user_id and c.age_band='18+');
+
+create or replace function public.enforce_teen_profile_privacy() returns trigger language plpgsql security definer
+set search_path=pg_catalog,private as $$
+begin
+  if exists(select 1 from private.community_consent where user_id=new.id and age_band in ('13-15','16-17')) then
+    new.is_public := false;
+  end if;
+  return new;
+end
+$$;
+drop trigger if exists enforce_teen_profile_privacy on public.profiles;
+create trigger enforce_teen_profile_privacy before insert or update on public.profiles
+for each row execute function public.enforce_teen_profile_privacy();
+revoke all on function public.enforce_teen_profile_privacy() from public,anon,authenticated;

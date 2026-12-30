@@ -10,7 +10,10 @@ do $$
 declare a uuid; b uuid;
 begin
   if public.community_terms_status() is not null then raise exception 'Unexpected prior consent'; end if;
-  perform public.accept_community_terms('2026-12-30');
+  perform public.accept_community_terms('2026-12-30','13-15');
+  if public.can_share_live_location() then raise exception 'Teen live location enabled'; end if;
+  perform public.accept_community_terms('2026-12-30','18+');
+  if public.can_share_live_location() then raise exception 'Teen self-promotion allowed'; end if;
   if public.community_terms_status() <> '2026-12-30' then raise exception 'Consent not stored'; end if;
   a := public.submit_community_report('profile','00000000-0000-0000-0000-0000000000a2','Harassment or bullying','test');
   b := public.submit_community_report('profile','00000000-0000-0000-0000-0000000000a2','Harassment or bullying','test');
@@ -27,7 +30,7 @@ begin
   exception when others then
     if sqlerrm='Missing message accepted' then raise; end if;
   end;
-  if has_table_privilege('authenticated','private.community_reports','SELECT') then raise exception 'Private report schema exposed'; end if;
+  if has_table_privilege('authenticated',(select c.oid from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname='community_reports'),'SELECT') then raise exception 'Private report schema exposed'; end if;
 end $$;
 reset role;
 do $$ begin

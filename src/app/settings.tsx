@@ -201,7 +201,7 @@ export default function Settings() {
                 value={sharing}
                 onValueChange={(v) =>
                   setSharing(v).then((ok) => {
-                    if (!ok) tell('Location is off', Platform.OS === 'web' ? 'Allow location for this site in your browser, then turn this on.' : 'Allow location for VibeCheck in your phone settings, then turn this on.');
+                    if (!ok) tell('Location is off', Platform.OS === 'web' ? 'Check account eligibility, connection and browser permission.' : 'Check account eligibility, connection and phone permissions.');
                   })
                 }
                 trackColor={{ true: colors.accent }}
