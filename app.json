@@ -22,7 +22,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.raghavvsobti.vibecheck",
-      "allowBackup": false
+      "allowBackup": false,
+      "versionCode": 100
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -76,6 +77,12 @@
           "enableBackgroundPlayback": false
         }
       ]
-    ]
+    ],
+    "owner": "raghavvsobtii",
+    "extra": {
+      "eas": {
+        "projectId": "5bdf6ba9-e304-478b-8f91-d43e2d565816"
+      }
+    }
   }
 }
