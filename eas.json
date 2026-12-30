@@ -18,8 +18,10 @@
         "buildType": "app-bundle",
         "env": {
           "EXPO_PUBLIC_DISTRIBUTION": "play"
-        }
-      }
+        },
+        "image": "latest"
+      },
+      "environment": "production"
     }
   },
   "submit": {
