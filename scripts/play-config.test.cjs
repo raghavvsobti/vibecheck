@@ -21,6 +21,9 @@ test('EAS Android production selects store bundle and excludes sideloading', () 
   assert.equal(a.distribution, 'store');
   assert.equal(a.buildType, 'app-bundle');
   assert.equal(a.env.EXPO_PUBLIC_DISTRIBUTION, 'play');
+  // Keep the Play AAB task and all default ABIs while reducing worker memory pressure.
+  assert.equal(a.gradleCommand, ':app:bundleRelease --max-workers=1 --no-parallel --stacktrace');
+  assert.equal(a.env.CMAKE_BUILD_PARALLEL_LEVEL, '2');
 });
 test('Play build stops on missing Supabase production configuration', () => {
   const env = { ...process.env, EXPO_PUBLIC_DISTRIBUTION: 'play', EXPO_PUBLIC_SUPABASE_URL: '', EXPO_PUBLIC_SUPABASE_ANON_KEY: '' };

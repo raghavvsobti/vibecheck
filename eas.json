@@ -17,9 +17,11 @@
         "distribution": "store",
         "buildType": "app-bundle",
         "env": {
-          "EXPO_PUBLIC_DISTRIBUTION": "play"
+          "EXPO_PUBLIC_DISTRIBUTION": "play",
+          "CMAKE_BUILD_PARALLEL_LEVEL": "2"
         },
-        "image": "latest"
+        "image": "latest",
+        "gradleCommand": ":app:bundleRelease --max-workers=1 --no-parallel --stacktrace"
       },
       "environment": "production"
     }
