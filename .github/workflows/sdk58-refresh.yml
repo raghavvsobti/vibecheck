@@ -1,0 +1,36 @@
+name: SDK 58 dependency refresh
+on:
+  push:
+    branches: [fix/sdk58-doctor]
+    paths: [.github/workflows/sdk58-refresh.yml]
+permissions:
+  contents: write
+jobs:
+  align:
+    if: github.repository == 'raghavvsobti/vibecheck' && github.actor == 'raghavvsobti'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo install expo@~58.1.5 expo-asset --npm
+      - run: npx expo install --fix --npm
+      - run: npm ci
+      - run: npx --yes expo-doctor
+      - run: npm run typecheck && npm run lint && npm run check:play
+      - name: Commit validated dependency files only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add package.json package-lock.json
+          git commit -m "Align Expo SDK 58 dependencies and install expo-asset directly"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/fix/sdk58-doctor
