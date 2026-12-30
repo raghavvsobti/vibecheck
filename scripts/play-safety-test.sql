@@ -14,6 +14,13 @@ begin
   if public.can_share_live_location() then raise exception 'Teen live location enabled'; end if;
   perform public.accept_community_terms('2026-12-30','18+');
   if public.can_share_live_location() then raise exception 'Teen self-promotion allowed'; end if;
+  update public.profiles set is_public=true where id=auth.uid();
+  if (select is_public from public.profiles where id=auth.uid()) then raise exception 'Teen public profile enabled'; end if;
+  begin
+    insert into public.live_locations(user_id,lat,lon) values(auth.uid(),1,1);
+    raise exception 'Teen direct location insert accepted';
+  exception when insufficient_privilege then null;
+  end;
   if public.community_terms_status() <> '2026-12-30' then raise exception 'Consent not stored'; end if;
   a := public.submit_community_report('profile','00000000-0000-0000-0000-0000000000a2','Harassment or bullying','test');
   b := public.submit_community_report('profile','00000000-0000-0000-0000-0000000000a2','Harassment or bullying','test');

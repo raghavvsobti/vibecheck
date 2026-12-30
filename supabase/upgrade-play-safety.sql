@@ -30,7 +30,7 @@ revoke all on private.community_reports, private.community_consent from public, 
 create or replace function public.community_terms_status()
 returns text language sql stable security definer set search_path = pg_catalog, public, private as $$
   select version from private.community_consent where user_id = auth.uid() and age_band is not null
-$;
+$$;
 drop function if exists public.accept_community_terms(text);
 create or replace function public.accept_community_terms(terms_version text, declared_age_band text)
 returns void language plpgsql security definer set search_path = pg_catalog, public, private as $$
