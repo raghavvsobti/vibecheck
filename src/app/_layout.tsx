@@ -18,6 +18,7 @@ import { useLocationBeacon } from '@/state/location';
 import { FRAME_MAX, framed } from '@/lib/frame';
 import { loadSkiaWeb } from '@/lib/skiaWeb';
 import { NoticeListener } from '@/components/Notices';
+import { CommunityGate } from '@/components/CommunityGate';
 import { BannerStrip } from '@/components/chat/BannerStrip';
 import { useUpdateWatcher } from '@/lib/appUpdate';
 import { display, ink, ThemeProvider, useTheme } from '@/theme';
@@ -95,6 +96,7 @@ function RootStack() {
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="check-in" options={MODAL} />
           <Stack.Screen name="settings" options={MODAL} />
+          <Stack.Screen name="report" options={MODAL} />
           <Stack.Screen name="edit-profile" options={MODAL} />
           <Stack.Screen name="party/new" options={MODAL} />
           <Stack.Screen name="pick" options={MODAL} />
@@ -164,9 +166,9 @@ export default function RootLayout() {
         <ThemeProvider>
           <QueryClientProvider client={client}>
             <AuthProvider>
-              <WebFrame>
+              <CommunityGate><WebFrame>
                 <RootStack />
-              </WebFrame>
+              </WebFrame></CommunityGate>
             </AuthProvider>
           </QueryClientProvider>
         </ThemeProvider>

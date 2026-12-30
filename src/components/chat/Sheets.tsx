@@ -1,3 +1,4 @@
+import { openReport } from '@/lib/safety';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
@@ -42,6 +43,7 @@ export function MessageMenu({ m, now, me, chat, onClose, on }: { m: Message | nu
         { label: 'Reply', icon: 'arrow-undo-outline', onPress: on.reply },
         ...(x.body ? [{ label: 'Copy', icon: 'copy-outline' as const, onPress: () => void Clipboard.setStringAsync(x.body) }] : []),
         { label: 'Forward', icon: 'arrow-redo-outline', onPress: on.forward },
+        ...(!x.mine && !x.deleted && repo.mode === 'supabase' ? [{ label: 'Report message', icon: 'flag-outline' as const, onPress: () => openReport('message', x.id) }, { label: 'Report sender', icon: 'person-outline' as const, onPress: () => openReport('profile', x.sender.id) }] : []),
         ...(x.mine && x.body && !x.media && !x.item && age < 15 * 60_000 ? [{ label: 'Edit', icon: 'pencil-outline' as const, onPress: on.edit }] : []),
         ...(x.mine && chat ? [{ label: 'Info', icon: 'information-circle-outline' as const, onPress: on.info }] : []),
         ...(x.mine && age < 2 * 86400_000 ? [{ label: 'Delete for everyone', icon: 'trash-outline' as const, destructive: true, onPress: on.remove, confirm: { title: 'Delete for everyone?', message: 'The chat shows a line that a message was deleted. Someone may have read it already.', action: 'Delete' } }] : []),

@@ -39,13 +39,15 @@ Give a quick verdict on something you tried, maintain top-ten lists, and save id
 
 Location sharing is optional. Manage who can see your profile, block accounts and control your settings.
 
-- Pricing suggestion: free download, subject to owner confirmation.
+- Pricing: free download, owner confirmed; premium monetization can be evaluated later.
+- Approved public support, safety and deletion contact: raghavvsobtii@gmail.com.
+- Owner prefers English, teens and adults (proposed 13+). Verify age-appropriate features and legal age/consent rules before selecting 13–15 and 16–17; see docs/play-moderation.md.
 - Upload the existing branded icon exported to 512×512, new 1024×500 feature graphic, and genuine mobile screenshots. Do not use copyrighted third-party posters in promotional assets without permission.
 
 ## Release blockers before closed/production review
 
 1. Confirm a public support email, developer identity, app name/trademark availability, launch countries, pricing, and target audience. Do not guess declarations.
-2. Publish accurate privacy policy and discoverable external account-deletion request page, linked from the app and Play listing. In-app Settings already calls `delete_my_account`; audit all storage objects, chat content, location, backups and other related data for complete deletion and disclose retention.
+2. Review the drafted landing/privacy.html, landing/community.html and landing/delete-account.html with owner, verify retention and operational commitments, deploy and test public URLs. Publish accurate privacy policy and discoverable external account-deletion request page, linked from the app and Play listing. In-app Settings already calls `delete_my_account`; audit all storage objects, chat content, location, backups and other related data for complete deletion and disclose retention.
 3. Social/UGC policy: in-app blocking exists. Implement in-app reporting for users AND individual objectionable content (profiles, messages, check-ins, stories, etc.), enforce acceptance of terms/community guidelines before posting, and actually monitor and act on reports. Confirm block rules and moderation authorization on live backend.
 4. Child safety: publish explicit CSAE prohibition, support in-app feedback/reporting, designate a child safety contact, establish reviewed escalation/removal and lawful mandatory-reporting processes. Age targeting does not by itself remove social-app requirements.
 5. Data safety declaration must match real behavior: identity/account info, user content (messages, posts, photos/voice), location sharing, app activity, device/push identifiers, usage of Supabase, media providers, map/geocoding services and notifications. Inventory actual collection, processing, sharing, encryption and retention; do not select "no data collected."

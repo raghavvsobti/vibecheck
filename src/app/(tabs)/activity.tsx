@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -233,6 +234,7 @@ function EventRow({ event, fresh }: { event: ActivityEvent; fresh: boolean }) {
               <Text style={{ fontSize: 13, color: colors.muted }}>{when}</Text>
             </View>
           </PressScale>
+          {event.type === 'rec' || event.type === 'checkin' ? <ReportButton kind={event.type === 'rec' ? 'recommendation' : 'checkin'} id={event.id} owner={who.id} compact /> : null}
           {item ? (
             <PressScale haptic={false} onPress={open} importantForAccessibility="no" aria-hidden tabIndex={-1} style={{ alignSelf: 'flex-start' }}>
               <Poster item={item} width={48} height={70} radius={10} />

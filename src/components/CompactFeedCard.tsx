@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton';
 import { memo } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -42,6 +43,7 @@ export const CompactFeedCard = memo(function CompactFeedCard({ checkIn, mine = f
         {checkIn.note ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{`"${checkIn.note}"`}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
           <VerdictPill verdict={checkIn.verdict} />
+          {!mine ? <ReportButton kind="checkin" id={checkIn.id} owner={user.id} compact /> : null}
           <View style={{ flex: 1 }} />
           {mine ? (
             <PressScale

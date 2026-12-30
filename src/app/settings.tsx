@@ -1,3 +1,4 @@
+import { POLICY_LINKS, openPolicy, openReport } from '@/lib/safety';
 import { ask, tell } from '@/lib/dialog';
 import { Toggle } from '@/components/Toggle';
 import * as DocumentPicker from 'expo-document-picker';
@@ -233,6 +234,16 @@ export default function Settings() {
           <Row label="Blocked accounts" detail="People you blocked can't find you or see your check-ins." onPress={() => router.push('/blocked')} />
           <Row label="Sign out" onPress={() => (sharing ? setSharing(false) : Promise.resolve(true)).then(() => signOut()).then(() => router.dismissAll())} />
           <Row label="Delete account" danger onPress={confirmDelete} />
+        </Group>
+      </View>
+
+      <View>
+        <SectionLabel>Safety and support</SectionLabel>
+        <Group>
+          {!demo ? <Row label="Report a safety concern" onPress={() => openReport('safety')} /> : null}
+          <Row label="Terms and community guidelines" onPress={() => openPolicy(POLICY_LINKS.terms)} />
+          <Row label="Privacy policy" onPress={() => openPolicy(POLICY_LINKS.privacy)} />
+          <Row label="Account deletion help" onPress={() => openPolicy(POLICY_LINKS.deletion)} />
         </Group>
       </View>
 

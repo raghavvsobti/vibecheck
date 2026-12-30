@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton';
 import { memo } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, router } from 'expo-router';
@@ -79,6 +80,7 @@ export const FeedCard = memo(function FeedCard({ checkIn, mine = false }: { chec
         <PressScale onPress={() => router.push({ pathname: '/send', params: { itemId: item.id } })} accessibilityRole="button" accessibilityLabel={`Send ${item.title} to friends`} style={round}>
           <Ionicons name="paper-plane-outline" size={20} color={colors.text} />
         </PressScale>
+        {!mine ? <ReportButton kind="checkin" id={checkIn.id} owner={user.id} compact /> : null}
         {!mine ? (
           <PressScale onPress={() => router.push({ pathname: '/check-in', params: { itemId: item.id } })} accessibilityRole="button" accessibilityLabel={`Check in ${item.title} yourself`} style={round}>
             <Ionicons name="checkmark-done" size={21} color={colors.text} />

@@ -7,7 +7,9 @@ on:
       - 'metro.config.js'
       - 'eas.json'
       - 'package.json'
-      - 'src/lib/appUpdate*'
+      - 'src/**'
+      - 'supabase/**'
+      - 'landing/**'
       - 'scripts/*play*'
       - '.github/workflows/play-readiness.yml'
   workflow_dispatch:

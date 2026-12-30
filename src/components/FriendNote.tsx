@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -74,6 +75,7 @@ export function SentToYou({ item }: { item: Item }) {
               <Text style={{ fontSize: 13, color: colors.muted }}>{timeAgo(e.createdAt)}</Text>
             </View>
             <ReplyButton to={e.from} item={item} />
+            <ReportButton kind="recommendation" id={e.id} owner={e.from.id} compact />
           </View>
           {e.message ? <FriendNote text={e.message} /> : null}
         </View>

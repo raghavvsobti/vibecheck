@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -96,6 +97,7 @@ export function HistoryList({ userId, category, isSelf }: { userId: string; cate
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
                     <VerdictPill verdict={c.verdict} />
+                    {!isSelf ? <ReportButton kind="checkin" id={c.id} owner={c.user.id} compact /> : null}
                     {isSelf ? (
                       <PressScale
                         onPress={() => router.push({ pathname: '/check-in', params: { editId: c.id } })}
