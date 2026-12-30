@@ -21,8 +21,8 @@ test('EAS Android production selects store bundle and excludes sideloading', () 
   assert.equal(a.distribution, 'store');
   assert.equal(a.buildType, 'app-bundle');
   assert.equal(a.env.EXPO_PUBLIC_DISTRIBUTION, 'play');
-  // Keep the Play AAB task and all default ABIs while reducing worker memory pressure.
-  assert.equal(a.gradleCommand, ':app:bundleRelease --max-workers=1 --no-parallel --stacktrace');
+  // Match the proven ARM64 APK build; keep the signed Play AAB task and bounded worker concurrency.
+  assert.equal(a.gradleCommand, ':app:bundleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=1 --no-parallel --stacktrace');
   assert.equal(a.env.CMAKE_BUILD_PARALLEL_LEVEL, '2');
 });
 test('Play build stops on missing Supabase production configuration', () => {
