@@ -26,6 +26,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+        env:
+          EXPO_PUBLIC_DISTRIBUTION: play
+      - name: Verify Skia pool and Ninja scheduling
+        run: |
+          file=node_modules/@shopify/react-native-skia/android/CMakeLists.txt
+          EXPO_PUBLIC_DISTRIBUTION=play node scripts/play-skia.cjs
+          test "$(grep -c 'JOB_POOLS vibecheck_skia=1' "$file")" = 1
+          dir=$(mktemp -d)
+          head -3 "$file" > "$dir/CMakeLists.txt"
+          echo 'cmake_minimum_required(VERSION 3.22)
+          project(probe CXX)
+          add_library(probe SHARED probe.cpp)' >> "$dir/CMakeLists.txt"
+          touch "$dir/probe.cpp"
+          cmake -G Ninja -S "$dir" -B "$dir/build"
+          test "$(grep -c 'pool = vibecheck_skia' "$dir/build/build.ninja")" = 2
       - run: npm run check:play
       - run: npm run typecheck
       - run: npm run lint
