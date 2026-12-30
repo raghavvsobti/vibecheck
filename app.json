@@ -33,6 +33,9 @@
       "nextflix"
     ],
     "plugins": [
+      "expo-asset",
+      "expo-sharing",
+      "expo-status-bar",
       [
         "expo-router",
         {
