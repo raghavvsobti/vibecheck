@@ -66,7 +66,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "build:web": "node -e \"require('fs').copyFileSync(require.resolve('canvaskit-wasm/bin/full/canvaskit.wasm'),'public/canvaskit.wasm')\" && expo export --platform web --output-dir web/dist",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "eas-build-pre-install": "node scripts/check-play-build.cjs",
+    "check:play": "node --test scripts/play-config.test.cjs"
   },
   "private": true
 }
