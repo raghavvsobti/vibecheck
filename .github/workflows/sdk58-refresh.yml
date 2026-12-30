@@ -19,7 +19,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx expo install expo@~58.1.5 expo-asset --npm
+      - run: npx expo install expo@~58.1.5 --npm
+      - run: npx expo install expo-asset --npm
       - run: npx expo install --fix --npm
       - run: npm ci
       - run: npx --yes expo-doctor
